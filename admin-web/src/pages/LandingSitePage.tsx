@@ -193,8 +193,12 @@ export function LandingSitePage({
   const [isNotFound, setIsNotFound] = useState<boolean>(Boolean(ssrData?.isNotFound));
   const [maintenance, setMaintenance] = useState<PublicMaintenancePayload | null>(null);
   const [loading, setLoading] = useState(!previewConfig && !ssrData);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [preloaderState, setPreloaderState] = useState<"visible" | "hiding" | "gone">(
-    previewConfig || ssrData ? "gone" : "visible"
+    previewConfig || ssrData || normalizeClientPath(initialPath ?? window.location.pathname) === "/contact"
+      ? "gone"
+      : "visible"
   );
   const [cookieConsent, setCookieConsent] = useState<"accepted" | "declined" | "pending">(() => {
     try {
@@ -234,9 +238,14 @@ export function LandingSitePage({
       return;
     }
     let cancelled = false;
-    const minTimer = ssrData ? Promise.resolve() : new Promise<void>((res) => window.setTimeout(res, 650));
+    setLoadError(null);
+    const isInitialContact = normalizeClientPath(initialPath ?? window.location.pathname) === "/contact";
+    const minTimer = ssrData || isInitialContact ? Promise.resolve() : new Promise<void>((res) => window.setTimeout(res, 550));
     const req = fetch("/api/v1/support/public/landing/", { cache: "no-store" })
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error("HTTP_" + r.status);
+        return r.json();
+      })
       .then((json) => {
         if (cancelled) return;
         if (json?.data?.config) setConfig(json.data.config as LandingConfig);
@@ -244,12 +253,16 @@ export function LandingSitePage({
         if (Array.isArray(json?.data?.public_pages)) setPublicPages(json.data.public_pages as PublicSitePageSummary[]);
         if (json?.data?.seo_meta) setSeoMeta(json.data.seo_meta as PublicSeoMetaPayload);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled && !ssrData) {
+          setLoadError("تعذر تحميل بيانات المنصة من الخادم حالياً. يرجى التحقق من اتصال الإنترنت والمحاولة مجدداً.");
+        }
+      });
 
     Promise.all([req, minTimer]).finally(() => {
       if (cancelled) return;
       setLoading(false);
-      if (!ssrData) {
+      if (!ssrData && !isInitialContact) {
         setPreloaderState("hiding");
         window.setTimeout(() => {
           if (!cancelled) setPreloaderState("gone");
@@ -259,7 +272,7 @@ export function LandingSitePage({
     return () => {
       cancelled = true;
     };
-  }, [previewConfig]);
+  }, [previewConfig, reloadNonce]);
 
   // Fetch dynamic page content whenever route changes to a custom/legal slug
   useEffect(() => {
@@ -342,20 +355,29 @@ export function LandingSitePage({
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  // Close mobile drawer on Escape & lock body scroll when open
+  // Leak-proof scroll lock management for mobile drawer & modal (NEVER leaves body stuck with overflow:hidden)
   useEffect(() => {
+    const shouldLock = mobileNavOpen || modalOpen;
+    document.body.style.overflow = shouldLock ? "hidden" : "";
+    document.documentElement.style.overflow = shouldLock ? "hidden" : "";
     if (!mobileNavOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setMobileNavOpen(false);
     }
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = "";
+      document.documentElement.style.overflow = "";
       window.removeEventListener("keydown", onKey);
     };
-  }, [mobileNavOpen]);
+  }, [mobileNavOpen, modalOpen]);
+
+  // Always guarantee natural page scrolling after any route change
+  useEffect(() => {
+    setMobileNavOpen(false);
+    document.body.style.overflow = "";
+    document.documentElement.style.overflow = "";
+  }, [route]);
 
   // SEO Meta Tags, Canonical, OpenGraph, Twitter Card sync on SPA navigation
   useEffect(() => {
@@ -430,6 +452,8 @@ export function LandingSitePage({
 
   function navigateTo(href: string, openInNewTab = false) {
     setMobileNavOpen(false);
+    document.body.style.overflow = "";
+    document.documentElement.style.overflow = "";
     if (!href) return;
     if (openInNewTab || href.startsWith("http://") || href.startsWith("https://")) {
       window.open(href, "_blank", "noopener,noreferrer");
@@ -445,7 +469,7 @@ export function LandingSitePage({
       setTimeout(() => {
         const el = document.getElementById(targetId);
         if (el) el.scrollIntoView({ behavior: "smooth" });
-        else window.scrollTo({ top: 0, behavior: "smooth" });
+        else window.scrollTo({ top: 0, behavior: "auto" });
       }, 45);
       return;
     }
@@ -453,7 +477,7 @@ export function LandingSitePage({
     setActiveNavHref(cleanPath);
     if (!previewConfig) window.history.pushState({}, "", cleanPath);
     setRoute(cleanPath);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "auto" });
   }
 
   async function handleContactSubmit(e: FormEvent) {
@@ -508,7 +532,87 @@ export function LandingSitePage({
     );
   }
 
+  if (!config && loadError) {
+    return (
+      <div className="jb-site" dir="rtl">
+        <header className="jb-nav">
+          <div className="jb-container jb-nav-inner">
+            <a href="/" className="jb-brand-link" aria-label="جيبلي | JEEBLI">
+              <img src="/jeebli-logo.png" alt="جيبلي | JEEBLI" className="jb-brand-logo-img" />
+            </a>
+          </div>
+        </header>
+        <main className="jb-section jb-section-tint">
+          <div className="jb-container">
+            <div className="jb-notfound-card">
+              <div className="jb-eyebrow-pill">تنبيه اتصال</div>
+              <h1 style={{ margin: "0 0 10px", fontSize: "26px", fontWeight: 900, color: "#0A2351" }}>
+                تعذر تحميل الصفحة مؤقتاً
+              </h1>
+              <p style={{ margin: "0 auto 22px", maxWidth: "460px", color: "#475569", lineHeight: 1.8 }}>
+                {loadError}
+              </p>
+              <button
+                type="button"
+                className="jb-nav-cta"
+                onClick={() => {
+                  setLoading(true);
+                  setLoadError(null);
+                  setReloadNonce((n) => n + 1);
+                }}
+              >
+                إعادة المحاولة
+              </button>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   if (loading || !config) {
+    if (route === "/contact") {
+      return (
+        <div className="jb-site" dir="rtl">
+          <header className="jb-nav">
+            <div className="jb-container jb-nav-inner">
+              <a href="/" className="jb-brand-link" aria-label="جيبلي | JEEBLI">
+                <img src="/jeebli-logo.png" alt="جيبلي | JEEBLI" className="jb-brand-logo-img" />
+              </a>
+              <div className="jb-nav-actions">
+                <span className="jb-nav-cta" style={{ pointerEvents: "none" }}>
+                  تحميل التطبيقات
+                </span>
+              </div>
+            </div>
+          </header>
+          <main className="jb-section jb-section-tint jb-contact-section">
+            <div className="jb-container">
+              <div className="jb-section-head">
+                <span className="jb-eyebrow-pill">نحن هنا لخدمتك</span>
+                <h1>تواصل معنا</h1>
+                <p>جارٍ تحميل صفحة التواصل...</p>
+              </div>
+              <div className="jb-contact-grid">
+                <div className="jb-contact-panel">
+                  <div className="jb-skeleton-block" style={{ height: "24px", width: "55%", marginBottom: "16px" }} />
+                  <div className="jb-skeleton-block" style={{ height: "54px", marginBottom: "12px" }} />
+                  <div className="jb-skeleton-block" style={{ height: "54px", marginBottom: "12px" }} />
+                  <div className="jb-skeleton-block" style={{ height: "42px", width: "70%" }} />
+                </div>
+                <div className="jb-contact-panel">
+                  <div className="jb-skeleton-block" style={{ height: "24px", width: "45%", marginBottom: "16px" }} />
+                  <div className="jb-skeleton-block" style={{ height: "48px", marginBottom: "12px" }} />
+                  <div className="jb-skeleton-block" style={{ height: "48px", marginBottom: "12px" }} />
+                  <div className="jb-skeleton-block" style={{ height: "110px", marginBottom: "14px" }} />
+                  <div className="jb-skeleton-block" style={{ height: "48px", borderRadius: "999px" }} />
+                </div>
+              </div>
+            </div>
+          </main>
+        </div>
+      );
+    }
     return (
       <div className="jb-preloader" dir="rtl" aria-label="جارٍ تحميل منصة جيبلي">
         <div className="jb-preloader-ring">
@@ -1358,8 +1462,21 @@ export function LandingSitePage({
       {/* ==================== MAIN CONTENT ==================== */}
       <main>
         {route === "/contact" ? (
-          <section className="jb-section jb-section-tint" style={{ paddingTop: "42px" }}>
+          <section className="jb-section jb-section-tint jb-contact-section" style={{ paddingTop: "32px" }}>
             <div className="jb-container">
+              <nav className="jb-breadcrumb" aria-label="مسار التنقل">
+                <a
+                  href="/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateTo("/");
+                  }}
+                >
+                  الرئيسية
+                </a>
+                <span>/</span>
+                <span>{config.contact.title || "تواصل معنا"}</span>
+              </nav>
               <div className="jb-section-head">
                 <span className="jb-eyebrow-pill">نحن هنا لخدمتك</span>
                 <h1>{config.contact.title || "تواصل معنا"}</h1>

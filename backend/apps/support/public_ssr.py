@@ -325,14 +325,37 @@ def _render_ssr_semantic_body(
         )
     elif route_path == "/contact":
         contact = landing_cfg.get("contact") or {}
+        c_vis = contact.get("visibility") or {}
+        wa_val = "" if c_vis.get("whatsapp") is False else str(contact.get("whatsapp") or "").strip()
+        phone_val = "" if c_vis.get("phone") is False else str(contact.get("phone") or "").strip()
+        email_val = "" if c_vis.get("email") is False else str(contact.get("email") or "").strip()
+        addr_val = "" if c_vis.get("address") is False else str(contact.get("address") or "").strip()
+        hours_val = "" if c_vis.get("working_hours") is False else str(contact.get("working_hours") or "").strip()
+        details_parts = []
+        if wa_val:
+            details_parts.append(f'<div style="padding:10px 12px;border-radius:12px;background:#f8fbff;border:1px solid #edf2f7;margin-bottom:8px"><strong>واتساب:</strong> <span dir="ltr">{html_lib.escape(wa_val)}</span></div>')
+        if phone_val:
+            details_parts.append(f'<div style="padding:10px 12px;border-radius:12px;background:#f8fbff;border:1px solid #edf2f7;margin-bottom:8px"><strong>الهاتف:</strong> <span dir="ltr">{html_lib.escape(phone_val)}</span></div>')
+        if email_val:
+            details_parts.append(f'<div style="padding:10px 12px;border-radius:12px;background:#f8fbff;border:1px solid #edf2f7;margin-bottom:8px"><strong>البريد الإلكتروني:</strong> <span dir="ltr">{html_lib.escape(email_val)}</span></div>')
+        if addr_val:
+            details_parts.append(f'<div style="padding:10px 12px;border-radius:12px;background:#f8fbff;border:1px solid #edf2f7;margin-bottom:8px"><strong>العنوان:</strong> {html_lib.escape(addr_val)}</div>')
+        if hours_val:
+            details_parts.append(f'<div style="padding:10px 12px;border-radius:12px;background:#f8fbff;border:1px solid #edf2f7;margin-bottom:8px"><strong>ساعات العمل:</strong> {html_lib.escape(hours_val)}</div>')
+        details_html = "".join(details_parts) or '<p style="color:#64748b">يمكنك التواصل معنا مباشرة عبر نموذج الرسائل وسيتواصل معك فريق جيبلي قريباً.</p>'
         main_html = (
-            '<main style="max-width:960px;margin:0 auto;padding:36px 20px">'
-            '<nav aria-label="مسار التنقل"><a href="/">الرئيسية</a> / <span>تواصل معنا</span></nav>'
-            f'<h1>{html_lib.escape(str(contact.get("title") or "تواصل معنا"))}</h1>'
-            f'<p>{html_lib.escape(str(contact.get("subtitle") or ""))}</p>'
-            f'<h2>{html_lib.escape(str(contact.get("form_title") or "أرسل لنا رسالة"))}</h2>'
-            f'<p>{html_lib.escape(str(contact.get("form_subtitle") or ""))}</p>'
-            "</main>"
+            '<main style="background:#f8fbff;padding:36px 20px 64px">'
+            '<div style="max-width:1180px;margin:0 auto">'
+            '<nav aria-label="مسار التنقل" style="font-size:13px;color:#64748b;margin-bottom:14px"><a href="/" style="color:#0A2351;text-decoration:none;font-weight:800">الرئيسية</a> / <span>تواصل معنا</span></nav>'
+            '<div style="text-align:center;max-width:680px;margin:0 auto 28px">'
+            '<span style="display:inline-block;background:#FFF7D6;border:1px solid #fde047;color:#0A2351;font-size:13px;font-weight:800;padding:4px 16px;border-radius:999px;margin-bottom:10px">نحن هنا لخدمتك</span>'
+            f'<h1 style="margin:0 0 8px;font-size:32px;font-weight:900;color:#0A2351">{html_lib.escape(str(contact.get("title") or "تواصل معنا"))}</h1>'
+            f'<p style="margin:0;color:#475569;font-size:15px;line-height:1.75">{html_lib.escape(str(contact.get("subtitle") or ""))}</p>'
+            '</div>'
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;align-items:start">'
+            f'<div style="background:#fff;border:1px solid #e7eef8;border-radius:22px;padding:24px"><h2 style="margin:0 0 14px;color:#0A2351;font-size:19px">وسائل التواصل الرسمية</h2>{details_html}</div>'
+            f'<div style="background:#fff;border:1px solid #e7eef8;border-radius:22px;padding:24px"><h2 style="margin:0 0 6px;color:#0A2351;font-size:19px">{html_lib.escape(str(contact.get("form_title") or "أرسل لنا رسالة"))}</h2><p style="margin:0 0 14px;color:#64748b;font-size:13.5px">{html_lib.escape(str(contact.get("form_subtitle") or ""))}</p></div>'
+            '</div></div></main>'
         )
     else:
         assert page is not None

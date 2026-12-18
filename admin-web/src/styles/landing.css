@@ -5,8 +5,21 @@
   box-sizing: border-box;
 }
 
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  height: auto;
+  min-height: 100%;
+  overflow-x: clip;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .jb-site {
   min-height: 100vh;
+  height: auto;
   width: 100%;
   max-width: 100vw;
   background: #ffffff;
@@ -14,6 +27,7 @@
   font-family: "Cairo", system-ui, -apple-system, sans-serif;
   direction: rtl;
   overflow-x: clip;
+  overflow-y: visible;
 }
 
 .jb-container {
@@ -1028,7 +1042,7 @@
   background: linear-gradient(155deg, #051433 0%, #0a2351 60%, #0e2e66 100%);
   border-top: 4px solid #ffc700;
   color: rgba(255, 255, 255, 0.88);
-  padding: 54px 0 26px;
+  padding: 54px 0 88px;
   overflow: hidden;
 }
 
@@ -1632,10 +1646,14 @@
   text-align: center;
 }
 
+.jb-contact-section {
+  padding-bottom: 72px;
+}
+
 .jb-contact-grid {
   display: grid;
-  grid-template-columns: 0.9fr 1.1fr;
-  gap: 24px;
+  grid-template-columns: minmax(300px, 0.92fr) minmax(380px, 1.08fr);
+  gap: 28px;
   align-items: start;
 }
 
@@ -1643,8 +1661,20 @@
   background: #ffffff;
   border: 1px solid #e7eef8;
   border-radius: 22px;
-  padding: 24px;
+  padding: 26px;
   box-shadow: 0 10px 30px rgba(10, 35, 81, 0.05);
+}
+
+.jb-skeleton-block {
+  border-radius: 12px;
+  background: linear-gradient(90deg, #eef2f7 25%, #e2e8f0 50%, #eef2f7 75%);
+  background-size: 200% 100%;
+  animation: jbSkelShimmer 1.3s ease-in-out infinite;
+}
+
+@keyframes jbSkelShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 .jb-form-field {
@@ -1655,7 +1685,7 @@
 }
 
 .jb-form-field label {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 800;
   color: #0a2351;
 }
@@ -1663,13 +1693,15 @@
 .jb-form-field input,
 .jb-form-field textarea {
   width: 100%;
+  min-height: 48px;
   border: 1.5px solid #cbd5e1;
   border-radius: 12px;
   padding: 11px 14px;
   font-family: inherit;
-  font-size: 14.5px;
+  font-size: 16px;
   color: #0f172a;
   background: #f8fafc;
+  scroll-margin-top: 96px;
 }
 
 .jb-form-field input:focus,
