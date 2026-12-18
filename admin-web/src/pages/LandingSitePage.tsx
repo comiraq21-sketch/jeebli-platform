@@ -236,7 +236,7 @@ export function LandingSitePage({
   );
   const [modalOpen, setModalOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(null);
 
   // Contact form state
   const [fullName, setFullName] = useState("");
