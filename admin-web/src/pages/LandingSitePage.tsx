@@ -214,6 +214,10 @@ export function LandingSitePage({
   const [maintenance, setMaintenance] = useState<PublicMaintenancePayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [preloaderState, setPreloaderState] = useState<"visible" | "hiding" | "gone">(() => {
+    const startPath = normalizeClientPath(initialPath ?? ssrData?.routePath ?? window.location.pathname);
+    return !previewConfig && startPath === "/" ? "visible" : "gone";
+  });
   const [cookieConsent, setCookieConsent] = useState<"accepted" | "declined" | "pending">(() => {
     try {
       const saved = window.localStorage.getItem("jeebli_cookie_consent");
@@ -243,6 +247,21 @@ export function LandingSitePage({
   const [submitting, setSubmitting] = useState(false);
   const [contactError, setContactError] = useState<string | null>(null);
   const [contactSuccess, setContactSuccess] = useState<string | null>(null);
+
+  // Branded 7.5-second splash preloader on Home page entry (with instant 0ms inline JEEBLI logo)
+  useEffect(() => {
+    if (preloaderState !== "visible") return;
+    const hideTimer = window.setTimeout(() => {
+      setPreloaderState("hiding");
+    }, 7500);
+    const removeTimer = window.setTimeout(() => {
+      setPreloaderState("gone");
+    }, 7950);
+    return () => {
+      window.clearTimeout(hideTimer);
+      window.clearTimeout(removeTimer);
+    };
+  }, [preloaderState]);
 
   useEffect(() => {
     if (previewConfig) {
@@ -1087,6 +1106,33 @@ export function LandingSitePage({
 
   return (
     <div className="jb-site">
+      {/* Branded 7.5s Preloader Screen with Instant 0ms Inline JEEBLI Logo (No Empty Circle) */}
+      {preloaderState !== "gone" && (
+        <div
+          className={`jb-preloader ${preloaderState === "hiding" ? "hiding" : ""}`}
+          dir="rtl"
+          aria-hidden={preloaderState === "hiding"}
+        >
+          <img
+            src={brandLogoSrc}
+            alt={`${config.brand.name_ar} | ${config.brand.name_en}`}
+            width={176}
+            height={111}
+            decoding="sync"
+            className="jb-preloader-logo"
+          />
+          <div style={{ marginTop: "18px", color: accent, fontSize: "24px", fontWeight: 900 }}>
+            {config.brand.name_ar} | {config.brand.name_en}
+          </div>
+          <div style={{ marginTop: "6px", color: "rgba(255,255,255,0.88)", fontSize: "15px", fontWeight: 700 }}>
+            {config.brand.tagline_ar || "طلبك يوصل بسرعة وأمان..."}
+          </div>
+          <div className="jb-preloader-bar">
+            <span className="jb-preloader-fill" />
+          </div>
+        </div>
+      )}
+
       {loadError && (
         <div
           role="status"
