@@ -149,23 +149,28 @@ class _RiderBootstrapGateState extends State<_RiderBootstrapGate> {
   }
 }
 
-/// Subtle delivery route, road arcs & location pins backdrop painter for the hero header.
+/// Animated delivery route, road arcs & pulsing location pins backdrop painter for the hero header.
 class _DeliveryRouteBackdropPainter extends CustomPainter {
+  const _DeliveryRouteBackdropPainter({this.progress = 0.0});
+
+  final double progress;
+
   @override
   void paint(Canvas canvas, Size size) {
     final routePaint = Paint()
-      ..color = _kYellow.withValues(alpha: 0.16)
+      ..color = _kYellow.withValues(alpha: 0.18)
       ..strokeWidth = 2.0
       ..style = PaintingStyle.stroke;
 
     final path = Path()
       ..moveTo(-20, size.height * 0.78)
-      ..quadraticBezierTo(size.width * 0.28, size.height * 0.32, size.width * 0.56, size.height * 0.58)
-      ..quadraticBezierTo(size.width * 0.82, size.height * 0.80, size.width + 20, size.height * 0.28);
+      ..quadraticBezierTo(size.width * 0.28, size.height * 0.30, size.width * 0.56, size.height * 0.58)
+      ..quadraticBezierTo(size.width * 0.82, size.height * 0.82, size.width + 20, size.height * 0.26);
 
-    // Draw dashed route path
+    // Draw subtly moving dashed route path
+    final dashShift = progress * 18.0;
     for (final metric in path.computeMetrics()) {
-      double dist = 0;
+      double dist = dashShift;
       while (dist < metric.length) {
         final next = (dist + 10).clamp(0.0, metric.length);
         canvas.drawPath(metric.extractPath(dist, next), routePaint);
@@ -186,20 +191,22 @@ class _DeliveryRouteBackdropPainter extends CustomPainter {
       arcPaint,
     );
 
-    // Route pin dots
-    final pinHalo = Paint()..color = _kYellow.withValues(alpha: 0.22);
-    final pinCore = Paint()..color = _kYellow.withValues(alpha: 0.75);
+    // Pulsing route pin halos & crisp yellow cores
+    final pulse = 0.5 + 0.5 * (progress < 0.5 ? progress * 2 : (1.0 - progress) * 2);
+    final pinHalo = Paint()..color = _kYellow.withValues(alpha: 0.14 + 0.14 * pulse);
+    final pinCore = Paint()..color = _kYellow.withValues(alpha: 0.82);
     for (final pt in [
       Offset(size.width * 0.16, size.height * 0.56),
       Offset(size.width * 0.84, size.height * 0.44),
     ]) {
-      canvas.drawCircle(pt, 10, pinHalo);
-      canvas.drawCircle(pt, 4, pinCore);
+      canvas.drawCircle(pt, 9 + 4 * pulse, pinHalo);
+      canvas.drawCircle(pt, 4.2, pinCore);
     }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _DeliveryRouteBackdropPainter oldDelegate) =>
+      oldDelegate.progress != progress;
 }
 
 class RiderLoginScreen extends StatefulWidget {
@@ -209,10 +216,11 @@ class RiderLoginScreen extends StatefulWidget {
   State<RiderLoginScreen> createState() => _RiderLoginScreenState();
 }
 
-class _RiderLoginScreenState extends State<RiderLoginScreen> {
+class _RiderLoginScreenState extends State<RiderLoginScreen> with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _phoneCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+  late final AnimationController _backdropAnim;
   bool _obscurePassword = true;
   bool _loading = false;
   bool _checkingHealth = true;
@@ -225,11 +233,16 @@ class _RiderLoginScreenState extends State<RiderLoginScreen> {
   @override
   void initState() {
     super.initState();
+    _backdropAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 4),
+    )..repeat();
     _runHealthCheck();
   }
 
   @override
   void dispose() {
+    _backdropAnim.dispose();
     _phoneCtrl.dispose();
     _passCtrl.dispose();
     super.dispose();
@@ -252,11 +265,10 @@ class _RiderLoginScreenState extends State<RiderLoginScreen> {
 
   String? _validateIdentifier(String? v) {
     final val = (v ?? '').trim();
-    if (val.isEmpty) return 'يرجى إدخال رقم الهاتف أو البريد الإلكتروني';
-    final isEmail = val.contains('@') && val.contains('.');
+    if (val.isEmpty) return 'يرجى إدخال رقم الهاتف';
     final digits = val.replaceAll(RegExp(r'[^0-9]'), '');
-    if (!isEmail && digits.length < 9) {
-      return 'أدخل رقم هاتف عراقي صحيح أو بريد إلكتروني صالح';
+    if (digits.length < 10 || digits.length > 15) {
+      return 'أدخل رقم هاتف عراقي صحيح (مثال: 0770 123 4567)';
     }
     return null;
   }
@@ -367,8 +379,12 @@ class _RiderLoginScreenState extends State<RiderLoginScreen> {
                   ),
                   borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
                 ),
-                child: CustomPaint(
-                  painter: _DeliveryRouteBackdropPainter(),
+                child: AnimatedBuilder(
+                  animation: _backdropAnim,
+                  builder: (_, child) => CustomPaint(
+                    painter: _DeliveryRouteBackdropPainter(progress: _backdropAnim.value),
+                    child: child,
+                  ),
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
                       20,
@@ -497,79 +513,92 @@ class _RiderLoginScreenState extends State<RiderLoginScreen> {
                   ),
                 ),
 
-              // === White Rounded Login Card ===
+              // === White Rounded Login Card (Responsive for Small & Large Screens) ===
               Transform.translate(
                 offset: const Offset(0, -24),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(28),
-                      boxShadow: [
-                        BoxShadow(
-                          color: _kNavy.withValues(alpha: 0.10),
-                          blurRadius: 26,
-                          offset: const Offset(0, 10),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(28),
+                          boxShadow: [
+                            BoxShadow(
+                              color: _kNavy.withValues(alpha: 0.10),
+                              blurRadius: 26,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    child: Form(
-                      key: _formKey,
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Text(
-                            'أهلاً بعودتك',
-                            style: TextStyle(
-                              fontFamily: 'Cairo',
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              color: _kNavy,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'سجّل دخولك لاستقبال طلبات التوصيل',
-                            style: TextStyle(
-                              fontFamily: 'Cairo',
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.blueGrey.shade600,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
+                        child: Form(
+                          key: _formKey,
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Text(
+                                'أهلاً بعودتك أيها المندوب',
+                                style: TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontSize: 21.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: _kNavy,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'الدخول مخصص للمندوبين المعتمدين في منصة جيبلي فقط',
+                                style: TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontSize: 13.2,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.blueGrey.shade600,
+                                  height: 1.45,
+                                ),
+                              ),
+                              const SizedBox(height: 20),
 
-                          // Identifier field
-                          TextFormField(
-                            controller: _phoneCtrl,
-                            keyboardType: TextInputType.emailAddress,
-                            textInputAction: TextInputAction.next,
-                            validator: _validateIdentifier,
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.w700),
-                            decoration: InputDecoration(
-                              labelText: 'رقم الهاتف أو البريد الإلكتروني',
-                              hintText: '077XXXXXXXX أو البريد الإلكتروني',
-                              prefixIcon: const Icon(Icons.phone_android_rounded, color: _kNavy),
-                              filled: true,
-                              fillColor: const Color(0xFFF8FAFC),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                              // Iraqi Phone Field with Numeric Keyboard
+                              Semantics(
+                                label: 'حقل رقم الهاتف العراقي',
+                                textField: true,
+                                child: TextFormField(
+                                  controller: _phoneCtrl,
+                                  keyboardType: TextInputType.phone,
+                                  textDirection: TextDirection.ltr,
+                                  textAlign: TextAlign.right,
+                                  textInputAction: TextInputAction.next,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s\-]')),
+                                  ],
+                                  validator: _validateIdentifier,
+                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 15.5, fontWeight: FontWeight.w700),
+                                  decoration: InputDecoration(
+                                    labelText: 'رقم الهاتف العراقي',
+                                    hintText: '077X XXX XXXX',
+                                    prefixIcon: const Icon(Icons.phone_android_rounded, color: _kNavy),
+                                    filled: true,
+                                    fillColor: const Color(0xFFF8FAFC),
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                      borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                      borderSide: const BorderSide(color: Color(0xFFE2E8F0), width: 1.4),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                      borderSide: const BorderSide(color: _kNavy, width: 1.8),
+                                    ),
+                                  ),
+                                ),
                               ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                borderSide: const BorderSide(color: Color(0xFFE2E8F0), width: 1.4),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                borderSide: const BorderSide(color: _kNavy, width: 1.8),
-                              ),
-                            ),
-                          ),
                           const SizedBox(height: 14),
 
                           // Password field with show/hide eye
@@ -699,6 +728,8 @@ class _RiderLoginScreenState extends State<RiderLoginScreen> {
                   ),
                 ),
               ),
+            ),
+          ),
 
               // Version footer
               Padding(

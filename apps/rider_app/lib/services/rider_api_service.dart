@@ -219,7 +219,7 @@ class RiderApiService extends ChangeNotifier {
         s.contains('no address associated')) {
       return (
         kind: RiderErrorKind.noInternet,
-        message: 'لا يوجد اتصال بالإنترنت. تحقق من الشبكة أو Wi-Fi ثم أعد المحاولة.',
+        message: 'لا يوجد اتصال بالإنترنت. تحقق من اتصالك بالشبكة ثم أعد المحاولة.',
       );
     }
     return (
@@ -255,11 +255,12 @@ class RiderApiService extends ChangeNotifier {
     String deviceId = '',
   }) async {
     try {
+      final normalizedIdentifier = identifier.trim().replaceAll(RegExp(r'[\s\-]+'), '');
       final res = await _client
           .post(
             Uri.parse('$baseUrl/api/v1/support/public/customer-login/'),
             headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'identifier': identifier.trim(), 'password': password}),
+            body: jsonEncode({'identifier': normalizedIdentifier, 'password': password}),
           )
           .timeout(const Duration(seconds: 12));
       final dynamic decoded = res.bodyBytes.isNotEmpty ? jsonDecode(utf8.decode(res.bodyBytes)) : {};
@@ -400,7 +401,7 @@ class RiderApiService extends ChangeNotifier {
       if (s.contains('timeout')) {
         return (res: null, kind: RiderErrorKind.timeout, error: 'انتهت مهلة الاتصال بالخادم (Timeout) — سيتم إعادة المحاولة تلقائياً.');
       }
-      return (res: null, kind: RiderErrorKind.noInternet, error: 'انقطاع في الشبكة — تحقق من اتصال الإنترنت أو Tailscale.');
+      return (res: null, kind: RiderErrorKind.noInternet, error: 'انقطاع في الاتصال بالخادم — تحقق من الإنترنت وأعد المحاولة.');
     }
   }
 

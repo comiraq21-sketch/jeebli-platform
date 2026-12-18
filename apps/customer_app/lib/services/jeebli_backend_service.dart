@@ -1445,7 +1445,7 @@ class JeebliBackendService extends ChangeNotifier {
       if (res == null) {
         return (
           ok: false,
-          error: 'تعذر الاتصال بالخادم. تأكد من توصيل USB أو نفس شبكة Wi-Fi.',
+          error: 'تعذر الاتصال بخادم جيبلي. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.',
         );
       }
 
@@ -1459,7 +1459,7 @@ class JeebliBackendService extends ChangeNotifier {
       final msg = _extractError(decoded) ?? 'تعذر إنشاء الحساب. تحقق من البيانات.';
       return (ok: false, error: msg);
     } catch (e) {
-      return (ok: false, error: 'تعذر الاتصال بالخادم. تأكد من تشغيل المنصة.');
+      return (ok: false, error: 'تعذر الاتصال بخادم جيبلي. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.');
     }
   }
 
@@ -1481,7 +1481,7 @@ class JeebliBackendService extends ChangeNotifier {
       if (res == null) {
         return (
           ok: false,
-          error: 'تعذر الاتصال بالخادم. تأكد من توصيل USB أو نفس شبكة Wi-Fi.',
+          error: 'تعذر الاتصال بخادم جيبلي. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.',
         );
       }
 
@@ -1503,7 +1503,7 @@ class JeebliBackendService extends ChangeNotifier {
       final msg = _extractError(decoded) ?? 'بيانات الدخول غير صحيحة.';
       return (ok: false, error: msg);
     } catch (e) {
-      return (ok: false, error: 'تعذر الاتصال بالخادم. تأكد من تشغيل المنصة.');
+      return (ok: false, error: 'تعذر الاتصال بخادم جيبلي. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.');
     }
   }
 
