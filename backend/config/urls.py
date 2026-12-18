@@ -10,6 +10,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from apps.accounts.permissions import IsPlatformAdmin
 from apps.common.views import HealthLiveView, HealthReadyView, RootPortalView
+from apps.support.public_ssr import PublicRobotsTxtView, PublicSitemapXmlView, PublicSiteSSRView
 
 
 def _is_local_dev_docs_enabled() -> bool:
@@ -74,6 +75,10 @@ admin.site.index_title = "إدارة منصة جيبلي"
 
 urlpatterns = [
     path("", RootPortalView.as_view(), name="root-portal"),
+    path("robots.txt", PublicRobotsTxtView.as_view(), name="public-robots-txt"),
+    path("sitemap.xml", PublicSitemapXmlView.as_view(), name="public-sitemap-xml"),
+    path("public-ssr/", PublicSiteSSRView.as_view(), name="public-ssr-root"),
+    path("public-ssr/<path:subpath>", PublicSiteSSRView.as_view(), name="public-ssr-subpath"),
     path("health/live/", HealthLiveView.as_view(), name="health-live"),
     path("health/ready/", HealthReadyView.as_view(), name="health-ready"),
     path("admin/", admin.site.urls),

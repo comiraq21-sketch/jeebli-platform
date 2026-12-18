@@ -1,20 +1,24 @@
 import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   CheckCircle2,
   Download,
   ExternalLink,
   Eye,
+  FileText,
   Globe,
   History,
   Image as ImageIcon,
   Layers,
+  Link2,
   Mail,
   Plus,
   RefreshCw,
   RotateCcw,
   Save,
+  Search,
   Send,
   Smartphone,
   Trash2,
@@ -23,18 +27,30 @@ import {
 } from "lucide-react";
 
 import { api } from "../api/client";
-import { hasPermission } from "../auth/permissions";
+import { hasAnyPermission, hasPermission } from "../auth/permissions";
 import type { AdminUser } from "../types/api";
 import type {
   AdminLandingBundle,
   AdminMaintenanceBundle,
+  FooterCustomLink,
   LandingConfig,
   LandingContactMessageRecord,
+  PublicSitePageRecord,
 } from "../types/landing";
 import { MaintenanceManagerPanel } from "../components/MaintenanceManagerPanel";
+import { PageEditorPanel } from "../components/PageEditorPanel";
 import { LandingSitePage } from "./LandingSitePage";
 
-type ManagerTab = "content" | "downloads" | "contact" | "messages" | "versions" | "maintenance";
+type ManagerTab =
+  | "content"
+  | "contact_page"
+  | "downloads"
+  | "privacy"
+  | "terms"
+  | "pages"
+  | "contact"
+  | "versions"
+  | "maintenance";
 
 const SECTION_LABELS: Record<string, string> = {
   hero: "القسم الرئيسي (Hero)",
@@ -57,9 +73,14 @@ const ACTION_LABELS: Record<string, string> = {
 
 export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
   const canManageMaintenance = hasPermission(user, "maintenance.manage");
+  const canManagePages = hasAnyPermission(user, ["pages.manage", "cms.manage"]);
   const [bundle, setBundle] = useState<AdminLandingBundle | null>(null);
   const [maintenanceState, setMaintenanceState] = useState<AdminMaintenanceBundle | null>(null);
   const [draft, setDraft] = useState<LandingConfig | null>(null);
+  const [publicPages, setPublicPages] = useState<PublicSitePageRecord[]>([]);
+  const [pageSearch, setPageSearch] = useState("");
+  const [creatingNewPage, setCreatingNewPage] = useState(false);
+  const [editingCustomPageId, setEditingCustomPageId] = useState<string | null>(null);
   const [messages, setMessages] = useState<LandingContactMessageRecord[]>([]);
   const [msgCounts, setMsgCounts] = useState({ total: 0, new: 0, read: 0, replied: 0 });
   const [msgFilter, setMsgFilter] = useState<string>("");
@@ -81,14 +102,16 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
   async function loadAll(filterStatus = msgFilter, silent = false) {
     if (!silent) setLoading(true);
     try {
-      const [cfgRes, msgRes] = await Promise.all([
+      const [cfgRes, msgRes, pagesRes] = await Promise.all([
         api.getAdminLandingConfig(),
         api.getAdminLandingMessages(filterStatus || undefined),
+        api.listPublicPagesAdmin(),
       ]);
       setBundle(cfgRes);
       setDraft(structuredClone(cfgRes.draft));
       setMessages(msgRes.items);
       setMsgCounts(msgRes.counts);
+      setPublicPages(pagesRes.items);
       if (canManageMaintenance) {
         api.getAdminMaintenance().then(setMaintenanceState).catch(() => {});
       }
@@ -96,6 +119,22 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
       showToast("error", e instanceof Error ? e.message : "تعذر تحميل إعدادات إدارة الصفحة.");
     } finally {
       if (!silent) setLoading(false);
+    }
+  }
+
+  async function handleDeleteCustomPage(page: PublicSitePageRecord) {
+    if (!canManagePages) return;
+    if (!window.confirm(`هل أنت متأكد من حذف الصفحة «${page.name}» (/${page.slug}) نهائياً؟`)) return;
+    setBusy(true);
+    try {
+      await api.deletePublicPageAdmin(page.id);
+      if (editingCustomPageId === page.id) setEditingCustomPageId(null);
+      showToast("success", `تم حذف الصفحة «${page.name}» بنجاح (سيُخفى أي رابط يشير إليها تلقائياً في الموقع).`);
+      await loadAll(msgFilter, true);
+    } catch (e) {
+      showToast("error", e instanceof Error ? e.message : "تعذر حذف الصفحة.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -397,10 +436,13 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
         <div className="drawer-tabs">
           {(
             [
-              { id: "content", label: "الهوية والأقسام والنصوص" },
-              { id: "downloads", label: `نافذة تحميل التطبيقات وQR (${activeDownloadLinksCount})` },
+              { id: "content", label: "الصفحة الرئيسية" },
+              { id: "contact_page", label: `تواصل معنا (${msgCounts.new} رسائل)` },
+              { id: "downloads", label: `نافذة تحميل التطبيقات (${activeDownloadLinksCount})` },
+              { id: "privacy", label: "إعدادات صفحة سياسة الخصوصية" },
+              { id: "terms", label: "إعدادات صفحة الشروط والأحكام" },
+              { id: "pages", label: `إنشاء الصفحات (${publicPages.filter((p) => p.page_kind === "CUSTOM").length})` },
               { id: "contact", label: "التواصل والتذييل والواتساب" },
-              { id: "messages", label: `رسائل التواصل (${msgCounts.new} جديدة)` },
               { id: "versions", label: `النسخ وسجل التدقيق (${bundle.versions.length})` },
               ...(canManageMaintenance
                 ? [
@@ -1046,31 +1088,427 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
           </div>
         )}
 
-        {/* ==================== TAB 3: Contact Page Config ==================== */}
+        {/* ==================== TAB: Contact Page + Incoming Messages ==================== */}
+        {tab === "contact_page" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "18px", marginTop: "18px" }}>
+            <div className="panel-card" style={{ padding: "20px", margin: 0 }}>
+              <div className="panel-header" style={{ marginBottom: "14px", paddingBottom: "10px", borderBottom: "1px solid var(--border-color)" }}>
+                <h3 className="panel-title" style={{ fontSize: "16px" }}>
+                  <Mail size={17} color="#FFC700" />
+                  <span>إعدادات صفحة «تواصل معنا» (/contact) والروابط المرفقة بها</span>
+                </h3>
+              </div>
+
+              <div className="form-grid-2">
+                <div className="form-field">
+                  <label className="form-label">عنوان الصفحة (H1)</label>
+                  <input className="input-field" value={draft.contact.title} onChange={(e) => updateDraft((d) => { d.contact.title = e.target.value; })} />
+                </div>
+                <div className="form-field">
+                  <label className="form-label">عنوان نموذج إرسال الرسالة</label>
+                  <input className="input-field" value={draft.contact.form_title} onChange={(e) => updateDraft((d) => { d.contact.form_title = e.target.value; })} />
+                </div>
+                <div className="form-field">
+                  <label className="form-label">وصف صفحة التواصل</label>
+                  <textarea className="textarea-field" rows={2} value={draft.contact.subtitle} onChange={(e) => updateDraft((d) => { d.contact.subtitle = e.target.value; })} />
+                </div>
+                <div className="form-field">
+                  <label className="form-label">الوصف أسفل عنوان النموذج</label>
+                  <textarea className="textarea-field" rows={2} value={draft.contact.form_subtitle} onChange={(e) => updateDraft((d) => { d.contact.form_subtitle = e.target.value; })} />
+                </div>
+              </div>
+
+              {/* Extra page links shown on /contact */}
+              <div className="panel-header" style={{ marginTop: "18px", marginBottom: "10px", paddingBottom: "8px", borderBottom: "1px solid var(--border-color)" }}>
+                <h4 className="panel-title" style={{ fontSize: "14.5px" }}>ربط صفحات إضافية داخل صفحة «تواصل معنا»</h4>
+                <button
+                  type="button"
+                  className="btn btn-yellow"
+                  style={{ padding: "6px 12px", fontSize: "12.5px" }}
+                  onClick={() =>
+                    updateDraft((d) => {
+                      d.contact.extra_page_links = d.contact.extra_page_links || [];
+                      d.contact.extra_page_links.push({
+                        id: `cl-${Date.now()}`,
+                        label: "",
+                        page_id: "",
+                        page_slug: "",
+                        href: "",
+                        enabled: true,
+                        open_in_new_tab: false,
+                      });
+                    })
+                  }
+                >
+                  <Plus size={14} />
+                  <span>إضافة رابط لصفحة في تواصل معنا</span>
+                </button>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                {(draft.contact.extra_page_links || []).map((cl, idx) => (
+                  <div key={cl.id || idx} style={{ display: "grid", gridTemplateColumns: "auto 1fr 1fr 1fr auto", gap: "8px", alignItems: "center" }}>
+                    <input
+                      type="checkbox"
+                      checked={cl.enabled !== false}
+                      onChange={(e) => updateDraft((d) => { if (d.contact.extra_page_links) d.contact.extra_page_links[idx].enabled = e.target.checked; })}
+                    />
+                    <select
+                      className="input-field"
+                      value={cl.page_slug || ""}
+                      onChange={(e) => {
+                        const slug = e.target.value;
+                        const found = publicPages.find((p) => p.slug === slug);
+                        updateDraft((d) => {
+                          if (!d.contact.extra_page_links) return;
+                          d.contact.extra_page_links[idx].page_slug = slug;
+                          d.contact.extra_page_links[idx].page_id = found?.id || "";
+                          if (found) {
+                            d.contact.extra_page_links[idx].href = `/${found.slug}`;
+                            if (!d.contact.extra_page_links[idx].label) d.contact.extra_page_links[idx].label = found.name;
+                          }
+                        });
+                      }}
+                    >
+                      <option value="">-- اختر صفحة --</option>
+                      {publicPages.map((p) => (
+                        <option key={p.id} value={p.slug}>{p.name} (/{p.slug})</option>
+                      ))}
+                    </select>
+                    <input
+                      className="input-field"
+                      placeholder="عنوان الرابط"
+                      value={cl.label}
+                      onChange={(e) => updateDraft((d) => { if (d.contact.extra_page_links) d.contact.extra_page_links[idx].label = e.target.value; })}
+                    />
+                    <input
+                      className="input-field"
+                      dir="ltr"
+                      placeholder="/about-us"
+                      value={cl.href}
+                      onChange={(e) => updateDraft((d) => { if (d.contact.extra_page_links) d.contact.extra_page_links[idx].href = e.target.value; })}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      style={{ padding: "8px 10px" }}
+                      onClick={() => {
+                        if (!window.confirm("حذف هذا الرابط من صفحة التواصل؟")) return;
+                        updateDraft((d) => { d.contact.extra_page_links?.splice(idx, 1); });
+                      }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Incoming Contact Messages Inbox */}
+            <div className="panel-card" style={{ padding: "20px", margin: 0 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
+                <h3 style={{ margin: 0, fontSize: "16px" }}>صندوق رسائل «تواصل معنا» الواردة</h3>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                  {[
+                    { k: "", label: `الكل (${msgCounts.total})` },
+                    { k: "NEW", label: `جديدة (${msgCounts.new})` },
+                    { k: "READ", label: `مقروءة (${msgCounts.read})` },
+                    { k: "REPLIED", label: `تم الرد (${msgCounts.replied})` },
+                  ].map((f) => (
+                    <button
+                      key={f.k}
+                      type="button"
+                      className={msgFilter === f.k ? "btn btn-yellow" : "btn btn-ghost"}
+                      onClick={() => {
+                        setMsgFilter(f.k);
+                        void loadAll(f.k, true);
+                      }}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {messages.length === 0 ? (
+                <div style={{ padding: "20px", textAlign: "center", color: "var(--text-secondary)" }}>
+                  لا توجد رسائل مطابقة حالياً.
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                  {messages.map((m) => (
+                    <div key={m.id} style={{ border: "1px solid var(--border-color)", borderRadius: "12px", padding: "14px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+                        <strong style={{ fontSize: "14.5px" }}>{m.subject} — {m.full_name}</strong>
+                        <span
+                          className={m.status === "NEW" ? "badge-amber" : m.status === "READ" ? "badge-blue" : "badge-green"}
+                          style={{ padding: "3px 10px", borderRadius: "999px", fontSize: "11.5px", fontWeight: 700 }}
+                        >
+                          {m.status === "NEW" ? "جديدة" : m.status === "READ" ? "مقروءة" : "تم الرد"}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: "12px", color: "var(--text-secondary)", margin: "5px 0 8px" }}>
+                        بيانات التواصل: <strong>{m.contact_value}</strong> • {new Date(m.created_at).toLocaleString("ar-IQ")}
+                      </div>
+                      <p style={{ margin: "0 0 10px", whiteSpace: "pre-wrap", lineHeight: 1.7 }}>{m.message}</p>
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        <button type="button" className="btn btn-ghost" onClick={() => void handleUpdateMessage(m.id, "READ")}>
+                          <CheckCircle2 size={14} />
+                          <span>تعليم كمقروءة</span>
+                        </button>
+                        <button type="button" className="btn btn-yellow" onClick={() => void handleUpdateMessage(m.id, "REPLIED")}>
+                          <Send size={14} />
+                          <span>تعليم كتم الرد</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB: Privacy Policy Settings ==================== */}
+        {tab === "privacy" && (
+          <div style={{ marginTop: "18px" }}>
+            <PageEditorPanel
+              page={publicPages.find((p) => p.page_kind === "PRIVACY") || null}
+              siteUrl={liveSiteUrl}
+              canManage={canManagePages}
+              onSaved={(_pg, msg) => {
+                showToast("success", msg);
+                void loadAll(msgFilter, true);
+              }}
+              onError={(msg) => showToast("error", msg)}
+            />
+          </div>
+        )}
+
+        {/* ==================== TAB: Terms & Conditions Settings ==================== */}
+        {tab === "terms" && (
+          <div style={{ marginTop: "18px" }}>
+            <PageEditorPanel
+              page={publicPages.find((p) => p.page_kind === "TERMS") || null}
+              siteUrl={liveSiteUrl}
+              canManage={canManagePages}
+              onSaved={(_pg, msg) => {
+                showToast("success", msg);
+                void loadAll(msgFilter, true);
+              }}
+              onError={(msg) => showToast("error", msg)}
+            />
+          </div>
+        )}
+
+        {/* ==================== TAB: Create & Manage Pages (إنشاء الصفحات) ==================== */}
+        {tab === "pages" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "18px", marginTop: "18px" }}>
+            <div className="panel-card" style={{ padding: "18px 20px", margin: 0 }}>
+              <div className="panel-header" style={{ marginBottom: "14px", flexWrap: "wrap", gap: "10px" }}>
+                <div>
+                  <h3 className="panel-title" style={{ fontSize: "16.5px" }}>
+                    <FileText size={18} color="#FFC700" />
+                    <span>إنشاء وإدارة الصفحات الإضافية (بدون تعديل الكود)</span>
+                  </h3>
+                  <div style={{ fontSize: "12.5px", color: "var(--text-secondary)", marginTop: "3px" }}>
+                    أنشئ صفحات مثل: من نحن، سياسة الاسترجاع، الأسئلة الشائعة، انضم كمندوب، انضم كمطعم أو متجر — ثم اربطها مباشرة بالتذييل من تبويب «التواصل والتذييل والواتساب».
+                  </div>
+                </div>
+                {canManagePages && (
+                  <button
+                    type="button"
+                    className="btn btn-yellow"
+                    onClick={() => {
+                      setEditingCustomPageId(null);
+                      setCreatingNewPage(true);
+                    }}
+                  >
+                    <Plus size={16} />
+                    <span>إضافة صفحة جديدة</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Search Bar */}
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
+                <div style={{ position: "relative", flex: "1 1 280px" }}>
+                  <input
+                    className="input-field"
+                    placeholder="ابحث باسم الصفحة أو الرابط (Slug)..."
+                    value={pageSearch}
+                    onChange={(e) => setPageSearch(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* List of Created Custom Pages */}
+              {(() => {
+                const customList = publicPages.filter((p) => {
+                  if (p.page_kind !== "CUSTOM") return false;
+                  const q = pageSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    p.name.toLowerCase().includes(q) ||
+                    p.slug.toLowerCase().includes(q) ||
+                    p.h1_title.toLowerCase().includes(q)
+                  );
+                });
+                if (customList.length === 0) {
+                  return (
+                    <div
+                      style={{
+                        padding: "24px",
+                        borderRadius: "12px",
+                        border: "1px dashed var(--border-color)",
+                        textAlign: "center",
+                        color: "var(--text-secondary)",
+                        fontSize: "13.5px",
+                      }}
+                    >
+                      لا توجد صفحات إضافية منشأة بعد. اضغط على زر <strong>«إضافة صفحة جديدة»</strong> لإنشاء أول صفحة.
+                    </div>
+                  );
+                }
+                return (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                    {customList.map((pg) => (
+                      <div
+                        key={pg.id}
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: "10px",
+                          padding: "12px 14px",
+                          borderRadius: "12px",
+                          border: editingCustomPageId === pg.id ? "1.5px solid #FFC700" : "1px solid var(--border-color)",
+                          background: editingCustomPageId === pg.id ? "rgba(255,199,0,0.08)" : "transparent",
+                        }}
+                      >
+                        <div>
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                            <strong style={{ fontSize: "15px" }}>{pg.name}</strong>
+                            <span
+                              className={pg.status === "PUBLISHED" ? "badge-green" : "badge-amber"}
+                              style={{ padding: "2px 9px", borderRadius: "999px", fontSize: "11px", fontWeight: 800 }}
+                            >
+                              {pg.status === "PUBLISHED" ? "منشورة" : "مسودة"}
+                            </span>
+                            {!pg.is_visible && (
+                              <span className="badge-slate" style={{ padding: "2px 8px", borderRadius: "999px", fontSize: "11px" }}>
+                                مخفية
+                              </span>
+                            )}
+                            <span className={pg.seo.index ? "badge-blue" : "badge-slate"} style={{ padding: "2px 8px", borderRadius: "999px", fontSize: "11px" }}>
+                              {pg.seo.index ? "Index" : "Noindex"}
+                            </span>
+                          </div>
+                          <div dir="ltr" style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "3px" }}>
+                            /{pg.slug} • الترتيب: {pg.sort_order}
+                          </div>
+                        </div>
+
+                        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                          {pg.status === "PUBLISHED" && pg.is_visible && (
+                            <a
+                              href={`${liveSiteUrl.replace(/\/$/, "")}/${pg.slug}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn btn-ghost"
+                              style={{ textDecoration: "none" }}
+                            >
+                              <ExternalLink size={14} />
+                              <span>معاينة</span>
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-yellow"
+                            onClick={() => {
+                              setCreatingNewPage(false);
+                              setEditingCustomPageId(pg.id);
+                            }}
+                          >
+                            <Search size={14} />
+                            <span>تعديل</span>
+                          </button>
+                          {canManagePages && (
+                            <button
+                              type="button"
+                              className="btn btn-danger"
+                              disabled={busy}
+                              onClick={() => void handleDeleteCustomPage(pg)}
+                            >
+                              <Trash2 size={14} />
+                              <span>حذف</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {(creatingNewPage || editingCustomPageId) && (
+              <PageEditorPanel
+                page={creatingNewPage ? null : publicPages.find((p) => p.id === editingCustomPageId) || null}
+                isNew={creatingNewPage}
+                siteUrl={liveSiteUrl}
+                canManage={canManagePages}
+                onSaved={(savedPg, msg) => {
+                  showToast("success", msg);
+                  setCreatingNewPage(false);
+                  setEditingCustomPageId(savedPg.id);
+                  void loadAll(msgFilter, true);
+                }}
+                onCancelNew={() => setCreatingNewPage(false)}
+                onError={(msg) => showToast("error", msg)}
+              />
+            )}
+          </div>
+        )}
+
+        {/* ==================== TAB: التواصل والتذييل والواتساب ==================== */}
         {tab === "contact" && (
           <div className="panel-card" style={{ padding: "20px", marginTop: "18px" }}>
             <div className="panel-header" style={{ marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid var(--border-color)" }}>
               <h3 className="panel-title" style={{ fontSize: "16px" }}>
                 <Mail size={17} color="#FFC700" />
-                <span>بيانات وصفحة «تواصل معنا» (اترك أي حقل فارغاً لإخفائه دون اختلاق بيانات)</span>
+                <span>التواصل والتذييل والواتساب (مع إظهار/إخفاء كل وسيلة وربط الصفحات)</span>
               </h3>
             </div>
 
+            {/* Contact Channels with Individual Show/Hide Toggles */}
             <div className="form-grid-2">
               <div className="form-field">
-                <label className="form-label">عنوان الصفحة</label>
-                <input className="input-field" value={draft.contact.title} onChange={(e) => updateDraft((d) => { d.contact.title = e.target.value; })} />
-              </div>
-              <div className="form-field">
-                <label className="form-label">ساعات العمل</label>
-                <input className="input-field" placeholder="مثال: يومياً 09:00 صباحاً - 12:00 منتصف الليل" value={draft.contact.working_hours} onChange={(e) => updateDraft((d) => { d.contact.working_hours = e.target.value; })} />
-              </div>
-              <div className="form-field">
-                <label className="form-label">رقم الهاتف الرسمي</label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <label className="form-label">رقم الهاتف الرسمي</label>
+                  <label style={{ fontSize: "12px", display: "flex", alignItems: "center", gap: "5px", cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={draft.contact.visibility?.phone !== false}
+                      onChange={(e) => updateDraft((d) => { d.contact.visibility = { ...(d.contact.visibility || {}), phone: e.target.checked }; })}
+                    />
+                    <span>إظهار</span>
+                  </label>
+                </div>
                 <input className="input-field" dir="ltr" placeholder="+9647XXXXXXXXX" value={draft.contact.phone} onChange={(e) => updateDraft((d) => { d.contact.phone = e.target.value; })} />
               </div>
+
               <div className="form-field">
-                <label className="form-label">رقم واتساب الرسمي (يظهر بجانب زر التحميل وفي التذييل وصفحة التواصل)</label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <label className="form-label">رقم واتساب الرسمي (الشريط العلوي والتذييل والتواصل)</label>
+                  <label style={{ fontSize: "12px", display: "flex", alignItems: "center", gap: "5px", cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={draft.contact.visibility?.whatsapp !== false}
+                      onChange={(e) => updateDraft((d) => { d.contact.visibility = { ...(d.contact.visibility || {}), whatsapp: e.target.checked }; })}
+                    />
+                    <span>إظهار</span>
+                  </label>
+                </div>
                 <input
                   className="input-field"
                   dir="ltr"
@@ -1084,60 +1522,190 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
                   }
                 />
               </div>
+
               <div className="form-field">
-                <label className="form-label">البريد الإلكتروني الرسمي</label>
+                <label className="form-label">رابط واتساب مخصص (اختياري — يتولد تلقائياً من الرقم أعلاه)</label>
+                <input className="input-field" dir="ltr" placeholder="https://wa.me/9647844112111" value={draft.contact.whatsapp_url || ""} onChange={(e) => updateDraft((d) => { d.contact.whatsapp_url = e.target.value; })} />
+              </div>
+
+              <div className="form-field">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <label className="form-label">البريد الإلكتروني الرسمي</label>
+                  <label style={{ fontSize: "12px", display: "flex", alignItems: "center", gap: "5px", cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={draft.contact.visibility?.email !== false}
+                      onChange={(e) => updateDraft((d) => { d.contact.visibility = { ...(d.contact.visibility || {}), email: e.target.checked }; })}
+                    />
+                    <span>إظهار</span>
+                  </label>
+                </div>
                 <input className="input-field" dir="ltr" placeholder="support@jeebli.iq" value={draft.contact.email} onChange={(e) => updateDraft((d) => { d.contact.email = e.target.value; })} />
               </div>
+
               <div className="form-field">
-                <label className="form-label">رابط الموقع على الخريطة (Google Maps URL)</label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <label className="form-label">ساعات العمل</label>
+                  <label style={{ fontSize: "12px", display: "flex", alignItems: "center", gap: "5px", cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={draft.contact.visibility?.working_hours !== false}
+                      onChange={(e) => updateDraft((d) => { d.contact.visibility = { ...(d.contact.visibility || {}), working_hours: e.target.checked }; })}
+                    />
+                    <span>إظهار</span>
+                  </label>
+                </div>
+                <input className="input-field" placeholder="مثال: يومياً 09:00 صباحاً - 12:00 منتصف الليل" value={draft.contact.working_hours} onChange={(e) => updateDraft((d) => { d.contact.working_hours = e.target.value; })} />
+              </div>
+
+              <div className="form-field">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <label className="form-label">رابط الموقع على الخريطة (Google Maps)</label>
+                  <label style={{ fontSize: "12px", display: "flex", alignItems: "center", gap: "5px", cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={draft.contact.visibility?.map_url !== false}
+                      onChange={(e) => updateDraft((d) => { d.contact.visibility = { ...(d.contact.visibility || {}), map_url: e.target.checked }; })}
+                    />
+                    <span>إظهار</span>
+                  </label>
+                </div>
                 <input className="input-field" dir="ltr" placeholder="https://maps.google.com/..." value={draft.contact.map_url} onChange={(e) => updateDraft((d) => { d.contact.map_url = e.target.value; })} />
               </div>
             </div>
 
             <div className="form-field" style={{ marginTop: "12px" }}>
-              <label className="form-label">العنوان الحقيقي</label>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <label className="form-label">العنوان الحقيقي</label>
+                <label style={{ fontSize: "12px", display: "flex", alignItems: "center", gap: "5px", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={draft.contact.visibility?.address !== false}
+                    onChange={(e) => updateDraft((d) => { d.contact.visibility = { ...(d.contact.visibility || {}), address: e.target.checked }; })}
+                  />
+                  <span>إظهار</span>
+                </label>
+              </div>
               <input className="input-field" value={draft.contact.address} onChange={(e) => updateDraft((d) => { d.contact.address = e.target.value; })} />
             </div>
-            <div className="form-field" style={{ marginTop: "12px" }}>
-              <label className="form-label">وصف صفحة التواصل</label>
-              <textarea className="textarea-field" rows={2} value={draft.contact.subtitle} onChange={(e) => updateDraft((d) => { d.contact.subtitle = e.target.value; })} />
-            </div>
 
-            <div style={{ marginTop: "14px", padding: "12px 14px", borderRadius: "12px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", gap: "10px" }}>
-              <label style={{ display: "flex", alignItems: "center", gap: "10px", fontWeight: 700, fontSize: "13.5px", cursor: "pointer" }}>
-                <input
-                  type="checkbox"
-                  checked={draft.navbar.show_whatsapp_desktop !== false}
-                  onChange={(e) => updateDraft((d) => { d.navbar.show_whatsapp_desktop = e.target.checked; })}
-                />
-                <span>إظهار زر «واتساب» مع الرقم بجانب زر تحميل التطبيقات في الشريط العلوي (على الكمبيوتر فقط — مخفي تلقائياً على الهاتف)</span>
-              </label>
-              <div className="form-grid-2">
+            {/* Desktop Navbar WhatsApp + Optional Floating WhatsApp */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "14px", marginTop: "16px" }}>
+              <div style={{ padding: "14px", borderRadius: "12px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", gap: "10px" }}>
+                <strong style={{ fontSize: "14px" }}>زر واتساب في الشريط العلوي (كمبيوتر فقط — مخفي على شريط الهاتف)</strong>
+                <label style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700, fontSize: "13px", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={draft.navbar.show_whatsapp_desktop !== false}
+                    onChange={(e) => updateDraft((d) => { d.navbar.show_whatsapp_desktop = e.target.checked; })}
+                  />
+                  <span>إظهار زر «واتساب» مع الرقم بجانب زر تحميل التطبيقات</span>
+                </label>
                 <div className="form-field">
                   <label className="form-label">نص تسمية زر واتساب العلوي</label>
+                  <input className="input-field" value={draft.navbar.whatsapp_label || "واتساب"} onChange={(e) => updateDraft((d) => { d.navbar.whatsapp_label = e.target.value; })} />
+                </div>
+                <label style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 600, fontSize: "12.5px", cursor: "pointer" }}>
                   <input
-                    className="input-field"
-                    value={draft.navbar.whatsapp_label || "واتساب"}
-                    onChange={(e) => updateDraft((d) => { d.navbar.whatsapp_label = e.target.value; })}
+                    type="checkbox"
+                    checked={draft.navbar.show_phone_desktop !== false}
+                    onChange={(e) => updateDraft((d) => { d.navbar.show_phone_desktop = e.target.checked; })}
                   />
+                  <span>إظهار هاتف خدمة العملاء على الكمبيوتر (بديل عند إغلاق واتساب)</span>
+                </label>
+              </div>
+
+              <div style={{ padding: "14px", borderRadius: "12px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", gap: "10px" }}>
+                <strong style={{ fontSize: "14px" }}>زر واتساب العائم (اختياري — لا يظهر بدون رقم حقيقي)</strong>
+                <label style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700, fontSize: "13px", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(draft.floating_whatsapp?.enabled)}
+                    onChange={(e) =>
+                      updateDraft((d) => {
+                        d.floating_whatsapp = {
+                          enabled: e.target.checked,
+                          number: d.floating_whatsapp?.number || d.contact.whatsapp || "",
+                          message: d.floating_whatsapp?.message || "مرحباً فريق جيبلي، لدي استفسار.",
+                          position: d.floating_whatsapp?.position || "bottom-right",
+                        };
+                      })
+                    }
+                  />
+                  <span>تفعيل زر واتساب العائم في أسفل الشاشة</span>
+                </label>
+                <div className="form-grid-2">
+                  <div className="form-field">
+                    <label className="form-label">رقم الزر العائم</label>
+                    <input
+                      className="input-field"
+                      dir="ltr"
+                      placeholder="07844112111"
+                      value={draft.floating_whatsapp?.number || ""}
+                      onChange={(e) =>
+                        updateDraft((d) => {
+                          d.floating_whatsapp = {
+                            enabled: Boolean(d.floating_whatsapp?.enabled),
+                            number: e.target.value,
+                            message: d.floating_whatsapp?.message || "",
+                            position: d.floating_whatsapp?.position || "bottom-right",
+                          };
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label className="form-label">موقع الزر</label>
+                    <select
+                      className="input-field"
+                      value={draft.floating_whatsapp?.position || "bottom-right"}
+                      onChange={(e) =>
+                        updateDraft((d) => {
+                          d.floating_whatsapp = {
+                            enabled: Boolean(d.floating_whatsapp?.enabled),
+                            number: d.floating_whatsapp?.number || "",
+                            message: d.floating_whatsapp?.message || "",
+                            position: e.target.value as "bottom-right" | "bottom-left",
+                          };
+                        })
+                      }
+                    >
+                      <option value="bottom-right">أسفل اليمين</option>
+                      <option value="bottom-left">أسفل اليسار</option>
+                    </select>
+                  </div>
                 </div>
                 <div className="form-field">
-                  <label className="form-label">إظهار هاتف خدمة العملاء (بديل إذا أُغلق واتساب)</label>
-                  <label style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 600, fontSize: "13px", marginTop: "8px", cursor: "pointer" }}>
-                    <input
-                      type="checkbox"
-                      checked={draft.navbar.show_phone_desktop !== false}
-                      onChange={(e) => updateDraft((d) => { d.navbar.show_phone_desktop = e.target.checked; })}
-                    />
-                    <span>تفعيل على الكمبيوتر فقط</span>
-                  </label>
+                  <label className="form-label">نص الرسالة الجاهزة</label>
+                  <input
+                    className="input-field"
+                    value={draft.floating_whatsapp?.message || ""}
+                    onChange={(e) =>
+                      updateDraft((d) => {
+                        d.floating_whatsapp = {
+                          enabled: Boolean(d.floating_whatsapp?.enabled),
+                          number: d.floating_whatsapp?.number || "",
+                          message: e.target.value,
+                          position: d.floating_whatsapp?.position || "bottom-right",
+                        };
+                      })
+                    }
+                  />
                 </div>
               </div>
             </div>
 
-            {/* Social Media Links (Footer under logo + Contact Page) */}
+            {/* Social Media Links */}
             <div className="panel-header" style={{ marginTop: "22px", marginBottom: "14px", paddingBottom: "10px", borderBottom: "1px solid var(--border-color)" }}>
-              <h4 className="panel-title" style={{ fontSize: "15.5px" }}>أزرار التواصل الاجتماعي (تظهر تحت الشعار في التذييل وفي صفحة تواصل معنا)</h4>
+              <h4 className="panel-title" style={{ fontSize: "15.5px" }}>أزرار التواصل الاجتماعي (تحت الشعار في التذييل وفي صفحة تواصل معنا)</h4>
+              <label style={{ fontSize: "13px", fontWeight: 700, display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={draft.contact.visibility?.social_links !== false}
+                  onChange={(e) => updateDraft((d) => { d.contact.visibility = { ...(d.contact.visibility || {}), social_links: e.target.checked }; })}
+                />
+                <span>إظهار أزرار التواصل</span>
+              </label>
             </div>
             <div className="form-grid-2">
               {(
@@ -1167,49 +1735,144 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
               ))}
             </div>
 
-            {/* Platform Links & Policies (Footer) */}
+            {/* Top Navbar & Platform Links (supports attaching created pages + desktop/mobile visibility) */}
             <div className="panel-header" style={{ marginTop: "22px", marginBottom: "14px", paddingBottom: "10px", borderBottom: "1px solid var(--border-color)" }}>
-              <h4 className="panel-title" style={{ fontSize: "15.5px" }}>روابط المنصة والسياسات في التذييل والقائمة</h4>
+              <h4 className="panel-title" style={{ fontSize: "15.5px" }}>روابط المنصة في القائمة العلوية والتذييل</h4>
               <button
                 type="button"
                 className="btn btn-yellow"
                 style={{ padding: "6px 12px", fontSize: "12.5px" }}
                 onClick={() =>
                   updateDraft((d) => {
-                    d.navbar.links.push({ label: "رابط جديد", href: "#hero", enabled: true });
+                    d.navbar.links.push({
+                      label: "رابط جديد",
+                      href: "#hero",
+                      enabled: true,
+                      show_desktop: true,
+                      show_mobile: true,
+                      open_in_new_tab: false,
+                    });
                   })
                 }
               >
                 <Plus size={14} />
-                <span>إضافة رابط</span>
+                <span>إضافة رابط للقائمة</span>
               </button>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               {draft.navbar.links.map((lnk, idx) => (
-                <div key={idx} style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <div
+                  key={idx}
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: "8px",
+                    alignItems: "center",
+                    padding: "10px 12px",
+                    borderRadius: "10px",
+                    border: "1px solid var(--border-color)",
+                  }}
+                >
                   <input
                     type="checkbox"
                     checked={lnk.enabled !== false}
+                    title="إظهار/إخفاء"
                     onChange={(e) => updateDraft((d) => { d.navbar.links[idx].enabled = e.target.checked; })}
                   />
                   <input
                     className="input-field"
+                    style={{ flex: "1 1 130px" }}
                     placeholder="اسم الرابط"
                     value={lnk.label}
                     onChange={(e) => updateDraft((d) => { d.navbar.links[idx].label = e.target.value; })}
                   />
+                  <select
+                    className="input-field"
+                    style={{ flex: "1 1 150px" }}
+                    value={lnk.page_slug || ""}
+                    onChange={(e) => {
+                      const slug = e.target.value;
+                      if (!slug) {
+                        updateDraft((d) => { d.navbar.links[idx].page_slug = ""; d.navbar.links[idx].page_id = ""; });
+                        return;
+                      }
+                      const pg = publicPages.find((p) => p.slug === slug);
+                      updateDraft((d) => {
+                        d.navbar.links[idx].page_slug = slug;
+                        d.navbar.links[idx].page_id = pg?.id || "";
+                        d.navbar.links[idx].href = slug === "contact" ? "/contact" : `/${slug}`;
+                        if (pg && (!d.navbar.links[idx].label || d.navbar.links[idx].label === "رابط جديد")) {
+                          d.navbar.links[idx].label = pg.name;
+                        }
+                      });
+                    }}
+                  >
+                    <option value="">رابط مخصص / قسم</option>
+                    <option value="contact">تواصل معنا (/contact)</option>
+                    {publicPages.map((p) => (
+                      <option key={p.id} value={p.slug}>
+                        {p.name} (/{p.slug}){p.status !== "PUBLISHED" ? " [مسودة]" : ""}
+                      </option>
+                    ))}
+                  </select>
                   <input
                     className="input-field"
                     dir="ltr"
-                    placeholder="#services أو /contact"
+                    style={{ flex: "1 1 140px" }}
+                    placeholder="#services أو /about-us"
                     value={lnk.href}
                     onChange={(e) => updateDraft((d) => { d.navbar.links[idx].href = e.target.value; })}
                   />
+                  <label style={{ fontSize: "12px", display: "flex", alignItems: "center", gap: "4px" }}>
+                    <input
+                      type="checkbox"
+                      checked={lnk.show_desktop !== false}
+                      onChange={(e) => updateDraft((d) => { d.navbar.links[idx].show_desktop = e.target.checked; })}
+                    />
+                    <span>كمبيوتر</span>
+                  </label>
+                  <label style={{ fontSize: "12px", display: "flex", alignItems: "center", gap: "4px" }}>
+                    <input
+                      type="checkbox"
+                      checked={lnk.show_mobile !== false}
+                      onChange={(e) => updateDraft((d) => { d.navbar.links[idx].show_mobile = e.target.checked; })}
+                    />
+                    <span>هاتف</span>
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ padding: "5px 7px" }}
+                    disabled={idx === 0}
+                    onClick={() =>
+                      updateDraft((d) => {
+                        [d.navbar.links[idx - 1], d.navbar.links[idx]] = [d.navbar.links[idx], d.navbar.links[idx - 1]];
+                      })
+                    }
+                  >
+                    <ArrowUp size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ padding: "5px 7px" }}
+                    disabled={idx === draft.navbar.links.length - 1}
+                    onClick={() =>
+                      updateDraft((d) => {
+                        [d.navbar.links[idx + 1], d.navbar.links[idx]] = [d.navbar.links[idx], d.navbar.links[idx + 1]];
+                      })
+                    }
+                  >
+                    <ArrowDown size={13} />
+                  </button>
                   <button
                     type="button"
                     className="btn btn-danger"
-                    style={{ padding: "8px 10px" }}
-                    onClick={() => updateDraft((d) => { d.navbar.links.splice(idx, 1); })}
+                    style={{ padding: "6px 8px" }}
+                    onClick={() => {
+                      if (!window.confirm("حذف هذا الرابط من القائمة (لن تُحذف الصفحة نفسها)؟")) return;
+                      updateDraft((d) => { d.navbar.links.splice(idx, 1); });
+                    }}
                     aria-label="حذف"
                   >
                     <Trash2 size={14} />
@@ -1218,7 +1881,15 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
               ))}
             </div>
 
-            <div className="form-grid-2" style={{ marginTop: "16px" }}>
+            {/* ==================== FOOTER POLICIES & ADD PAGE LINK BUTTON ==================== */}
+            <div className="panel-header" style={{ marginTop: "24px", marginBottom: "14px", paddingBottom: "10px", borderBottom: "1px solid var(--border-color)" }}>
+              <h4 className="panel-title" style={{ fontSize: "15.5px" }}>
+                <Link2 size={16} color="#FFC700" />
+                <span>روابط السياسات والصفحات في التذييل (أسفل الموقع)</span>
+              </h4>
+            </div>
+
+            <div className="form-grid-2">
               <div className="form-field">
                 <label className="form-label">عنوان رابط سياسة الخصوصية</label>
                 <input
@@ -1228,7 +1899,7 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
                 />
               </div>
               <div className="form-field">
-                <label className="form-label">رابط سياسة الخصوصية</label>
+                <label className="form-label">رابط سياسة الخصوصية (يشير لصفحة سياسة الخصوصية)</label>
                 <input
                   className="input-field"
                   dir="ltr"
@@ -1245,7 +1916,7 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
                 />
               </div>
               <div className="form-field">
-                <label className="form-label">رابط الشروط والأحكام</label>
+                <label className="form-label">رابط الشروط والأحكام (يشير لصفحة الشروط والأحكام)</label>
                 <input
                   className="input-field"
                   dir="ltr"
@@ -1254,71 +1925,240 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
                 />
               </div>
             </div>
-          </div>
-        )}
 
-        {/* ==================== TAB 4: Incoming Contact Messages ==================== */}
-        {tab === "messages" && (
-          <div style={{ marginTop: "18px" }}>
-            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
-              <h3 style={{ margin: 0, fontSize: "16px" }}>صندوق رسائل «تواصل معنا»</h3>
-              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                {[
-                  { k: "", label: `الكل (${msgCounts.total})` },
-                  { k: "NEW", label: `جديدة (${msgCounts.new})` },
-                  { k: "READ", label: `مقروءة (${msgCounts.read})` },
-                  { k: "REPLIED", label: `تم الرد (${msgCounts.replied})` },
-                ].map((f) => (
-                  <button
-                    key={f.k}
-                    type="button"
-                    className={msgFilter === f.k ? "btn btn-yellow" : "btn btn-ghost"}
-                    onClick={() => {
-                      setMsgFilter(f.k);
-                      void loadAll(f.k, true);
-                    }}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {/* Dynamic Custom Footer Page Links (added via «إضافة رابط لصفحة») */}
+            {(draft.footer.custom_links || []).length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginTop: "16px" }}>
+                {(draft.footer.custom_links || []).map((cl: FooterCustomLink, idx: number, arr: FooterCustomLink[]) => {
+                  const linkedPage = cl.page_slug ? publicPages.find((p) => p.slug === cl.page_slug) : undefined;
+                  const isBrokenOrUnpublished = Boolean(
+                    cl.page_slug &&
+                      cl.page_slug !== "contact" &&
+                      (!linkedPage || linkedPage.status !== "PUBLISHED" || !linkedPage.is_visible)
+                  );
+                  return (
+                    <div
+                      key={cl.id || idx}
+                      style={{
+                        border: isBrokenOrUnpublished ? "1.5px solid #f59e0b" : "1px solid var(--border-color)",
+                        borderRadius: "14px",
+                        padding: "14px",
+                        background: "var(--bg-subtle, rgba(148,163,184,0.05))",
+                      }}
+                    >
+                      {isBrokenOrUnpublished && (
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            color: "#b45309",
+                            fontSize: "12px",
+                            fontWeight: 800,
+                            marginBottom: "10px",
+                          }}
+                        >
+                          <AlertTriangle size={14} />
+                          <span>
+                            تنبيه: الصفحة المرتبطة بهذا الرابط محذوفة أو مسودة أو مخفية — سيُخفى الرابط تلقائياً في الموقع حتى لا يكون مكسوراً.
+                          </span>
+                        </div>
+                      )}
 
-            {messages.length === 0 ? (
-              <div className="panel-card" style={{ padding: "28px", textAlign: "center", color: "var(--text-secondary)" }}>
-                لا توجد رسائل مطابقة حالياً.
-              </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                {messages.map((m) => (
-                  <div key={m.id} className="panel-card" style={{ padding: "16px", margin: 0 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
-                      <strong style={{ fontSize: "15px" }}>{m.subject} — {m.full_name}</strong>
-                      <span
-                        className={m.status === "NEW" ? "badge-amber" : m.status === "READ" ? "badge-blue" : "badge-green"}
-                        style={{ padding: "3px 10px", borderRadius: "999px", fontSize: "12px", fontWeight: 700 }}
+                      <div className="form-grid-2">
+                        <div className="form-field">
+                          <label className="form-label">عنوان الرابط الظاهر في التذييل</label>
+                          <input
+                            className="input-field"
+                            placeholder="مثال: من نحن / سياسة الاسترجاع"
+                            value={cl.label}
+                            onChange={(e) =>
+                              updateDraft((d) => {
+                                if (d.footer.custom_links) d.footer.custom_links[idx].label = e.target.value;
+                              })
+                            }
+                          />
+                        </div>
+                        <div className="form-field">
+                          <label className="form-label">اختر الصفحة (من الصفحات المنشأة أو القانونية)</label>
+                          <select
+                            className="input-field"
+                            value={cl.page_slug || ""}
+                            onChange={(e) => {
+                              const slug = e.target.value;
+                              updateDraft((d) => {
+                                if (!d.footer.custom_links) return;
+                                d.footer.custom_links[idx].page_slug = slug;
+                                if (slug === "contact") {
+                                  d.footer.custom_links[idx].page_id = "";
+                                  d.footer.custom_links[idx].href = "/contact";
+                                  if (!d.footer.custom_links[idx].label) d.footer.custom_links[idx].label = "تواصل معنا";
+                                  return;
+                                }
+                                const pg = publicPages.find((p) => p.slug === slug);
+                                d.footer.custom_links[idx].page_id = pg?.id || "";
+                                if (pg) {
+                                  d.footer.custom_links[idx].href = `/${pg.slug}`;
+                                  if (!d.footer.custom_links[idx].label) d.footer.custom_links[idx].label = pg.name;
+                                }
+                              });
+                            }}
+                          >
+                            <option value="">-- اختر الصفحة أو أدخل رابطاً يدوياً --</option>
+                            {publicPages
+                              .filter((p) => p.page_kind === "CUSTOM")
+                              .map((p) => (
+                                <option key={p.id} value={p.slug}>
+                                  {p.name} (/{p.slug}){p.status !== "PUBLISHED" ? " [مسودة]" : ""}
+                                </option>
+                              ))}
+                            {publicPages
+                              .filter((p) => p.page_kind !== "CUSTOM")
+                              .map((p) => (
+                                <option key={p.id} value={p.slug}>
+                                  {p.name} (/{p.slug})
+                                </option>
+                              ))}
+                            <option value="contact">تواصل معنا (/contact)</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="form-field" style={{ marginTop: "10px" }}>
+                        <label className="form-label">رابط الصفحة (يمتلئ تلقائياً ويمكن تعديله يدوياً)</label>
+                        <input
+                          className="input-field"
+                          dir="ltr"
+                          placeholder="/about-us"
+                          value={cl.href}
+                          onChange={(e) =>
+                            updateDraft((d) => {
+                              if (d.footer.custom_links) d.footer.custom_links[idx].href = e.target.value;
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: "10px",
+                          marginTop: "10px",
+                        }}
                       >
-                        {m.status === "NEW" ? "جديدة" : m.status === "READ" ? "مقروءة" : "تم الرد"}
-                      </span>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", alignItems: "center" }}>
+                          <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>
+                            <input
+                              type="checkbox"
+                              checked={cl.enabled !== false}
+                              onChange={(e) =>
+                                updateDraft((d) => {
+                                  if (d.footer.custom_links) d.footer.custom_links[idx].enabled = e.target.checked;
+                                })
+                              }
+                            />
+                            <span>إظهار في التذييل</span>
+                          </label>
+                          <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: 600, cursor: "pointer" }}>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(cl.open_in_new_tab)}
+                              onChange={(e) =>
+                                updateDraft((d) => {
+                                  if (d.footer.custom_links) d.footer.custom_links[idx].open_in_new_tab = e.target.checked;
+                                })
+                              }
+                            />
+                            <span>فتح في نافذة جديدة</span>
+                          </label>
+                        </div>
+
+                        <div style={{ display: "flex", gap: "6px" }}>
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            style={{ padding: "6px 9px" }}
+                            disabled={idx === 0}
+                            title="تحريك لأعلى"
+                            onClick={() =>
+                              updateDraft((d) => {
+                                if (!d.footer.custom_links) return;
+                                [d.footer.custom_links[idx - 1], d.footer.custom_links[idx]] = [
+                                  d.footer.custom_links[idx],
+                                  d.footer.custom_links[idx - 1],
+                                ];
+                              })
+                            }
+                          >
+                            <ArrowUp size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            style={{ padding: "6px 9px" }}
+                            disabled={idx === arr.length - 1}
+                            title="تحريك لأسفل"
+                            onClick={() =>
+                              updateDraft((d) => {
+                                if (!d.footer.custom_links) return;
+                                [d.footer.custom_links[idx + 1], d.footer.custom_links[idx]] = [
+                                  d.footer.custom_links[idx],
+                                  d.footer.custom_links[idx + 1],
+                                ];
+                              })
+                            }
+                          >
+                            <ArrowDown size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger"
+                            style={{ padding: "6px 10px" }}
+                            onClick={() => {
+                              if (!window.confirm("حذف هذا الرابط من التذييل؟ (لن تُحذف الصفحة نفسها)")) return;
+                              updateDraft((d) => {
+                                d.footer.custom_links?.splice(idx, 1);
+                              });
+                            }}
+                          >
+                            <Trash2 size={14} />
+                            <span>حذف الرابط</span>
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                    <div style={{ fontSize: "12.5px", color: "var(--text-secondary)", margin: "6px 0 10px" }}>
-                      بيانات التواصل: <strong>{m.contact_value}</strong> • {new Date(m.created_at).toLocaleString("ar-IQ")}
-                    </div>
-                    <p style={{ margin: "0 0 12px", whiteSpace: "pre-wrap", lineHeight: 1.75 }}>{m.message}</p>
-                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                      <button type="button" className="btn btn-ghost" onClick={() => void handleUpdateMessage(m.id, "READ")}>
-                        <CheckCircle2 size={14} />
-                        <span>تعليم كمقروءة</span>
-                      </button>
-                      <button type="button" className="btn btn-yellow" onClick={() => void handleUpdateMessage(m.id, "REPLIED")}>
-                        <Send size={14} />
-                        <span>تعليم كتم الرد</span>
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
+
+            {/* Prominent «إضافة رابط لصفحة» button directly below Privacy & Terms fields */}
+            <div style={{ marginTop: "16px" }}>
+              <button
+                type="button"
+                className="btn btn-yellow"
+                onClick={() =>
+                  updateDraft((d) => {
+                    d.footer.custom_links = d.footer.custom_links || [];
+                    d.footer.custom_links.push({
+                      id: `fl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                      label: "",
+                      page_id: "",
+                      page_slug: "",
+                      href: "",
+                      enabled: true,
+                      open_in_new_tab: false,
+                    });
+                  })
+                }
+              >
+                <Plus size={16} />
+                <span>إضافة رابط لصفحة</span>
+              </button>
+            </div>
           </div>
         )}
 

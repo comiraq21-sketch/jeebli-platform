@@ -353,3 +353,149 @@ class LandingContactMessage(UUIDTimeStampedModel):
     class Meta:
         db_table = "support_landing_contact_messages"
         ordering = ["-created_at"]
+
+
+class PublicSitePage(UUIDTimeStampedModel):
+    """Dynamic public website pages managed from Admin (Privacy Policy, Terms & Conditions, and Custom Pages)."""
+
+    class PageKind(models.TextChoices):
+        PRIVACY = "PRIVACY", "سياسة الخصوصية"
+        TERMS = "TERMS", "الشروط والأحكام"
+        CUSTOM = "CUSTOM", "صفحة مخصصة"
+
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "مسودة"
+        PUBLISHED = "PUBLISHED", "منشورة"
+
+    page_kind = models.CharField(max_length=16, choices=PageKind.choices, default=PageKind.CUSTOM, db_index=True)
+    name = models.CharField(max_length=160)
+    slug = models.SlugField(max_length=100, unique=True, db_index=True)
+    h1_title = models.CharField(max_length=200)
+    subtitle = models.CharField(max_length=320, blank=True, default="")
+    body_html = models.TextField(blank=True, default="")
+    cover_image_url = models.CharField(max_length=300, blank=True, default="")
+    cover_image_alt = models.CharField(max_length=200, blank=True, default="")
+    last_updated_label = models.CharField(max_length=80, blank=True, default="")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    is_visible = models.BooleanField(default=True, db_index=True)
+    sort_order = models.PositiveIntegerField(default=100)
+
+    # Dedicated per-page SEO controls
+    seo_title = models.CharField(max_length=180, blank=True, default="")
+    seo_description = models.CharField(max_length=360, blank=True, default="")
+    seo_canonical = models.CharField(max_length=300, blank=True, default="")
+    seo_og_image_url = models.CharField(max_length=300, blank=True, default="")
+    seo_og_image_alt = models.CharField(max_length=200, blank=True, default="")
+    seo_index = models.BooleanField(default=True)
+    seo_follow = models.BooleanField(default=True)
+    seo_schema_json = models.TextField(blank=True, default="")
+
+    # Unpublished draft payload so admins can save drafts & preview before publishing
+    draft_json = models.JSONField(default=dict, blank=True)
+    version_number = models.PositiveIntegerField(default=1)
+    published_at = models.DateTimeField(null=True, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="updated_public_site_pages",
+    )
+
+    class Meta:
+        db_table = "support_public_site_pages"
+        ordering = ["sort_order", "created_at"]
+
+
+class PublicSitePageVersion(UUIDTimeStampedModel):
+    """Published revision snapshots for PublicSitePage enabling instant rollback."""
+
+    page = models.ForeignKey(PublicSitePage, on_delete=models.CASCADE, related_name="versions")
+    version_number = models.PositiveIntegerField(default=1)
+    snapshot_json = models.JSONField(default=dict)
+    note = models.CharField(max_length=255, blank=True, default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="public_page_versions",
+    )
+
+    class Meta:
+        db_table = "support_public_site_page_versions"
+        ordering = ["-version_number", "-created_at"]
+
+
+class SeoConfigVersion(UUIDTimeStampedModel):
+    """Published revision snapshots for global SEO, robots.txt, verification & tracking settings."""
+
+    class Status(models.TextChoices):
+        PUBLISHED = "PUBLISHED", "منشور"
+        ARCHIVED = "ARCHIVED", "مؤرشف"
+
+    version_number = models.PositiveIntegerField(default=1)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PUBLISHED, db_index=True)
+    config_json = models.JSONField(default=dict)
+    note = models.CharField(max_length=255, blank=True, default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="seo_config_versions",
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "support_seo_config_versions"
+        ordering = ["-version_number", "-created_at"]
+
+
+class SeoRedirect(UUIDTimeStampedModel):
+    """Managed 301/302 URL redirects with loop prevention and hit tracking."""
+
+    class StatusCode(models.IntegerChoices):
+        PERMANENT_301 = 301, "301 تحويل دائم"
+        TEMPORARY_302 = 302, "302 تحويل مؤقت"
+
+    source_path = models.CharField(max_length=255, unique=True, db_index=True)
+    target_url = models.CharField(max_length=500)
+    status_code = models.PositiveSmallIntegerField(choices=StatusCode.choices, default=StatusCode.PERMANENT_301)
+    is_active = models.BooleanField(default=True, db_index=True)
+    hit_count = models.PositiveIntegerField(default=0)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=200, blank=True, default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="seo_redirects",
+    )
+
+    class Meta:
+        db_table = "support_seo_redirects"
+        ordering = ["-created_at"]
+
+
+class SeoNotFoundLog(UUIDTimeStampedModel):
+    """Tracks 404 crawl errors / broken URLs so admins can convert them into 301 redirects."""
+
+    path = models.CharField(max_length=255, unique=True, db_index=True)
+    hits = models.PositiveIntegerField(default=1)
+    last_seen_at = models.DateTimeField(auto_now=True)
+    last_referer = models.CharField(max_length=300, blank=True, default="")
+    last_user_agent = models.CharField(max_length=200, blank=True, default="")
+    resolved_redirect = models.ForeignKey(
+        SeoRedirect,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resolved_not_found_logs",
+    )
+    is_ignored = models.BooleanField(default=False, db_index=True)
+
+    class Meta:
+        db_table = "support_seo_not_found_logs"
+        ordering = ["-hits", "-last_seen_at"]

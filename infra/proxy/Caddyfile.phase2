@@ -1,6 +1,6 @@
-# JEEBLI | جيبلي — Reverse Proxy Configuration (PHASE 2: Official Domains + Automatic HTTPS)
-# Domains: api.jeebli.iq, admin.jeebli.iq, portal.jeebli.iq -> 13.63.29.131
-# Caddy automatically provisions and renews Let's Encrypt TLS certificates over ports 80/443.
+# JEEBLI | جيبلي — Reverse Proxy Configuration (PHASE 2: Official Domain jeebli.iq + Automatic HTTPS)
+# Domains: jeebli.iq, api.jeebli.iq, admin.jeebli.iq, portal.jeebli.iq -> 13.63.29.131
+# Includes 301 permanent migration redirects from www.jeebli.iq and temporary jeebli.duckdns.org -> https://jeebli.iq
 
 {
 	email {$ACME_EMAIL}
@@ -18,13 +18,27 @@
 		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
+		X-Robots-Tag "noindex, nofollow, noarchive"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
 		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 	}
 }
 
-(security_headers_web) {
+(security_headers_web_private) {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.jeebli.iq; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	}
+}
+
+(security_headers_public_site) {
 	header {
 		-Server
 		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
@@ -32,16 +46,18 @@
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
-		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.jeebli.iq; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://connect.facebook.net; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.jeebli.iq https://www.google-analytics.com https://region1.google-analytics.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 	}
 }
 
-www.jeebli.iq {
+# 301 Permanent Redirects from www and legacy DuckDNS pilot domain to official https://jeebli.iq
+www.jeebli.iq, jeebli.duckdns.org {
 	redir https://jeebli.iq{uri} permanent
 }
 
 jeebli.iq {
-	import security_headers_web
+	import security_headers_public_site
+	encode zstd gzip
 
 	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
 	handle @blocked {
@@ -52,37 +68,49 @@ jeebli.iq {
 		uri strip_prefix /media
 		root * /srv/media
 		file_server
+		header Cache-Control "public, max-age=604800"
 	}
 
-	@public_landing_api path /api/v1/support/public/landing /api/v1/support/public/landing/* /api/v1/support/public/maintenance /api/v1/support/public/maintenance/*
+	@seo_files path /robots.txt /sitemap.xml
+	handle @seo_files {
+		reverse_proxy backend:8000 {
+			header_up Host jeebli.iq
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	@public_landing_api path /api/v1/support/public/landing /api/v1/support/public/landing/* /api/v1/support/public/pages /api/v1/support/public/pages/* /api/v1/support/public/seo /api/v1/support/public/seo/* /api/v1/support/public/maintenance /api/v1/support/public/maintenance/*
 	handle @public_landing_api {
 		reverse_proxy backend:8000 {
 			header_up X-Forwarded-Proto https
 		}
 	}
 
-	@static_assets path /assets/* /jeebli-logo.png /jeebli-bike.png /favicon.ico /sw.js
+	@static_assets path /assets/* /jeebli-logo.png /jeebli-bike.png /jeebli-og-1200x630.png /favicon.ico /sw.js
 	handle @static_assets {
 		reverse_proxy admin_web:8080
 	}
 
 	handle {
-		forward_auth backend:8000 {
-			uri /api/v1/support/public/maintenance/gate/
+		rewrite * /public-ssr{uri}
+		reverse_proxy backend:8000 {
 			header_up Host jeebli.iq
 			header_up X-Forwarded-Proto https
 		}
-		reverse_proxy admin_web:8080
 	}
 }
 
 api.jeebli.iq {
 	import security_headers_api
 
-	# Defense-in-depth: block Django Admin, Swagger UI, and OpenAPI schema from the public internet
 	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
 	handle @blocked {
 		respond "Not Found" 404
+	}
+
+	handle /robots.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "User-agent: *\nDisallow: /\n" 200
 	}
 
 	handle /static/* {
@@ -105,11 +133,16 @@ api.jeebli.iq {
 }
 
 admin.jeebli.iq {
-	import security_headers_web
+	import security_headers_web_private
 
 	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
 	handle @blocked {
 		respond "Not Found" 404
+	}
+
+	handle /robots.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "User-agent: *\nDisallow: /\n" 200
 	}
 
 	handle /media/* {
@@ -131,11 +164,16 @@ admin.jeebli.iq {
 }
 
 portal.jeebli.iq {
-	import security_headers_web
+	import security_headers_web_private
 
 	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
 	handle @blocked {
 		respond "Not Found" 404
+	}
+
+	handle /robots.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "User-agent: *\nDisallow: /\n" 200
 	}
 
 	handle /media/* {

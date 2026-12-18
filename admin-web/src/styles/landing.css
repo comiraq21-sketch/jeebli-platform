@@ -1284,6 +1284,172 @@
   transform: translateY(-3px);
 }
 
+/* ==================== DYNAMIC PUBLIC PAGE, 404, FLOATING WHATSAPP & COOKIE CONSENT ==================== */
+.jb-page-shell {
+  max-width: 920px;
+  margin: 0 auto;
+  background: #ffffff;
+  border: 1px solid #e7eef8;
+  border-radius: 26px;
+  padding: 34px 36px;
+  box-shadow: 0 14px 40px rgba(10, 35, 81, 0.06);
+}
+
+.jb-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #64748b;
+  margin-bottom: 14px;
+}
+
+.jb-breadcrumb a {
+  color: #0a2351;
+  text-decoration: none;
+}
+
+.jb-breadcrumb a:hover {
+  color: #eab308;
+}
+
+.jb-page-prose {
+  font-size: 15.5px;
+  line-height: 1.95;
+  color: #1e293b;
+}
+
+.jb-page-prose h2 {
+  font-size: 22px;
+  font-weight: 900;
+  color: #0a2351;
+  margin: 26px 0 10px;
+}
+
+.jb-page-prose h3 {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0a2351;
+  margin: 20px 0 8px;
+}
+
+.jb-page-prose p {
+  margin: 0 0 14px;
+}
+
+.jb-page-prose ul,
+.jb-page-prose ol {
+  margin: 0 0 16px;
+  padding-right: 22px;
+}
+
+.jb-page-prose li {
+  margin-bottom: 6px;
+}
+
+.jb-page-prose a {
+  color: #0a2351;
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: #ffc700;
+  text-underline-offset: 4px;
+}
+
+.jb-page-prose blockquote {
+  margin: 16px 0;
+  padding: 14px 18px;
+  border-right: 4px solid #ffc700;
+  background: #f8fbff;
+  border-radius: 12px;
+  color: #0a2351;
+  font-weight: 700;
+}
+
+.jb-notfound-card {
+  max-width: 680px;
+  margin: 48px auto;
+  background: #ffffff;
+  border: 1px solid #e7eef8;
+  border-radius: 28px;
+  padding: 44px 28px;
+  text-align: center;
+  box-shadow: 0 16px 46px rgba(10, 35, 81, 0.08);
+}
+
+.jb-floating-wa {
+  position: fixed;
+  bottom: 24px;
+  z-index: 82;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: #25d366;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 14px;
+  text-decoration: none;
+  box-shadow: 0 12px 28px rgba(37, 211, 102, 0.36);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.jb-floating-wa.pos-right {
+  right: 22px;
+}
+
+.jb-floating-wa.pos-left {
+  left: 82px;
+}
+
+.jb-floating-wa:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 34px rgba(37, 211, 102, 0.48);
+}
+
+.jb-cookie-banner {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  left: 18px;
+  max-width: 720px;
+  margin: 0 auto;
+  z-index: 110;
+  background: #061635;
+  color: #ffffff;
+  border: 1px solid rgba(255, 199, 0, 0.45);
+  border-radius: 18px;
+  padding: 14px 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+}
+
+@media (max-width: 640px) {
+  .jb-page-shell {
+    padding: 22px 18px;
+    border-radius: 20px;
+  }
+  .jb-floating-wa.pos-right {
+    right: 14px;
+    bottom: 16px;
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+  .jb-floating-wa.pos-left {
+    left: 68px;
+    bottom: 16px;
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+}
+
 /* ==================== 7. DOWNLOAD MODAL & CONTACT PAGE ==================== */
 .jb-modal-backdrop {
   position: fixed;

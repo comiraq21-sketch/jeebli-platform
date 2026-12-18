@@ -100,6 +100,14 @@ import type {
   LandingConfig,
   LandingContactMessageRecord,
   MaintenanceConfig,
+  PublicSitePageDraft,
+  PublicSitePageRecord,
+  SeoAdminBundle,
+  SeoAuditReport,
+  SeoConfig,
+  SeoNotFoundLogRecord,
+  SeoRedirectRecord,
+  SeoSitemapEntry,
 } from "../types/landing";
 
 const STORAGE_KEY = "jeebli_admin_auth";
@@ -2252,5 +2260,112 @@ export const api = {
     }>("/api/v1/support/maintenance/admin/", {
       method: "PUT",
       body: JSON.stringify({ config, confirm_active_orders }),
+    }),
+
+  // Public Pages CMS (Privacy Policy, Terms & Conditions, Custom Pages)
+  listPublicPagesAdmin: (params = "") =>
+    request<{ items: PublicSitePageRecord[] }>(
+      `/api/v1/support/pages/admin/${params ? `?${params}` : ""}`
+    ),
+  createPublicPageAdmin: (payload: Partial<PublicSitePageDraft> & { publish_now?: boolean; note?: string }) =>
+    request<{ page: PublicSitePageRecord }>("/api/v1/support/pages/admin/", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getPublicPageAdmin: (id: string) =>
+    request<{ page: PublicSitePageRecord }>(`/api/v1/support/pages/admin/${id}/`),
+  updatePublicPageAdmin: (
+    id: string,
+    payload: Partial<PublicSitePageDraft> & { mode?: "draft" | "publish"; seo_only?: boolean; note?: string }
+  ) =>
+    request<{ saved?: boolean; published?: boolean; auto_redirect_created?: string | null; page: PublicSitePageRecord }>(
+      `/api/v1/support/pages/admin/${id}/`,
+      {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      }
+    ),
+  publishPublicPageAdmin: (id: string, payload: { page?: Partial<PublicSitePageDraft>; note?: string } = {}) =>
+    request<{ published: boolean; auto_redirect_created?: string | null; page: PublicSitePageRecord }>(
+      `/api/v1/support/pages/admin/${id}/publish/`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    ),
+  rollbackPublicPageAdmin: (id: string, version_id?: string) =>
+    request<{ rolled_back: boolean; restored_from_version: number; page: PublicSitePageRecord }>(
+      `/api/v1/support/pages/admin/${id}/rollback/`,
+      {
+        method: "POST",
+        body: JSON.stringify(version_id ? { version_id } : {}),
+      }
+    ),
+  deletePublicPageAdmin: (id: string) =>
+    request<{ deleted: boolean }>(`/api/v1/support/pages/admin/${id}/`, {
+      method: "DELETE",
+    }),
+
+  // SEO & Indexing Manager (strictly requires `seo.manage`)
+  getSeoAdminConfig: () => request<SeoAdminBundle>("/api/v1/support/seo/admin/config/"),
+  saveSeoAdminDraft: (
+    config: SeoConfig,
+    options: { confirm_home_noindex?: boolean; confirm_dangerous_robots?: boolean } = {}
+  ) =>
+    request<{ saved: boolean; draft: SeoConfig }>("/api/v1/support/seo/admin/config/", {
+      method: "PUT",
+      body: JSON.stringify({ config, ...options }),
+    }),
+  publishSeoAdmin: (
+    config: SeoConfig,
+    note = "",
+    options: { confirm_home_noindex?: boolean; confirm_dangerous_robots?: boolean } = {}
+  ) =>
+    request<{ published: boolean; version_number: number; version_id: string; config: SeoConfig }>(
+      "/api/v1/support/seo/admin/publish/",
+      {
+        method: "POST",
+        body: JSON.stringify({ config, note, ...options }),
+      }
+    ),
+  rollbackSeoAdmin: (version_id?: string) =>
+    request<{ rolled_back: boolean; restored_from_version: number; version_number: number; config: SeoConfig }>(
+      "/api/v1/support/seo/admin/rollback/",
+      {
+        method: "POST",
+        body: JSON.stringify(version_id ? { version_id } : {}),
+      }
+    ),
+  runSeoAudit: () => request<SeoAuditReport>("/api/v1/support/seo/admin/audit/"),
+  regenerateSeoSitemap: () =>
+    request<{ regenerated: boolean; url: string; count: number; entries: SeoSitemapEntry[]; xml_preview: string; generated_at: string }>(
+      "/api/v1/support/seo/admin/sitemap/",
+      { method: "POST", body: JSON.stringify({}) }
+    ),
+  getSeoRedirects: () => request<{ items: SeoRedirectRecord[] }>("/api/v1/support/seo/admin/redirects/"),
+  createSeoRedirect: (payload: { source_path: string; target_url: string; status_code?: 301 | 302; is_active?: boolean; note?: string }) =>
+    request<{ id: string; source_path: string; target_url: string; status_code: 301 | 302; is_active: boolean }>(
+      "/api/v1/support/seo/admin/redirects/",
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  updateSeoRedirect: (id: string, payload: Partial<{ source_path: string; target_url: string; status_code: 301 | 302; is_active: boolean; note: string }>) =>
+    request<{ updated: boolean; id: string }>(`/api/v1/support/seo/admin/redirects/${id}/`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteSeoRedirect: (id: string) =>
+    request<{ deleted: boolean }>(`/api/v1/support/seo/admin/redirects/${id}/`, {
+      method: "DELETE",
+    }),
+  getSeoNotFoundLogs: (showAll = false) =>
+    request<{ items: SeoNotFoundLogRecord[] }>(`/api/v1/support/seo/admin/not-found-logs/${showAll ? "?all=true" : ""}`),
+  resolveSeoNotFoundLog: (id: string, payload: { action?: "redirect" | "ignore"; target_url?: string }) =>
+    request<{ resolved?: boolean; ignored?: boolean; redirect_id?: string }>(
+      `/api/v1/support/seo/admin/not-found-logs/${id}/`,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  deleteSeoNotFoundLog: (id: string) =>
+    request<{ deleted: boolean }>(`/api/v1/support/seo/admin/not-found-logs/${id}/`, {
+      method: "DELETE",
     }),
 };

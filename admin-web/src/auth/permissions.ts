@@ -7,7 +7,7 @@ export type StandaloneView =
   | "zones-pricing"
   | "live-chat";
 
-export const NAV_PERMISSION_MAP: Record<NavSection, string> = {
+export const NAV_PERMISSION_MAP: Record<NavSection, string | string[]> = {
   dashboard: "dashboard.view",
   customers: "customers.view",
   riders: "riders.view",
@@ -15,7 +15,8 @@ export const NAV_PERMISSION_MAP: Record<NavSection, string> = {
   orders: "orders.view",
   wallets: "wallets.view",
   notifications: "notifications.view",
-  landing: "cms.view",
+  landing: ["cms.view", "cms.manage", "pages.manage"],
+  seo: "seo.manage",
   cms: "support.view",
   reports: "reports.view",
   support: "support.view",
@@ -39,6 +40,7 @@ export const NAV_SECTION_ORDER: NavSection[] = [
   "wallets",
   "notifications",
   "landing",
+  "seo",
   "cms",
   "reports",
   "support",
@@ -62,8 +64,15 @@ export function hasPermission(user: AdminUser | null | undefined, permissionCode
   return user.permissions.includes(permissionCode);
 }
 
+export function hasAnyPermission(user: AdminUser | null | undefined, codes: string | string[]): boolean {
+  if (Array.isArray(codes)) {
+    return codes.some((c) => hasPermission(user, c));
+  }
+  return hasPermission(user, codes);
+}
+
 export function canAccessNav(user: AdminUser | null | undefined, nav: NavSection): boolean {
-  return hasPermission(user, NAV_PERMISSION_MAP[nav]);
+  return hasAnyPermission(user, NAV_PERMISSION_MAP[nav]);
 }
 
 export function canAccessStandaloneView(

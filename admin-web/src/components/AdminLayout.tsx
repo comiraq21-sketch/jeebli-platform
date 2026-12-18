@@ -17,6 +17,7 @@ import {
   MessageCircle,
   Moon,
   RefreshCw,
+  Search,
   Settings,
   ShieldAlert,
   Smartphone,
@@ -29,7 +30,7 @@ import {
 } from "lucide-react";
 
 import type { AdminUser, LiveChatSummaryRecord, PlatformInboxResponse } from "../types/api";
-import { hasPermission } from "../auth/permissions";
+import { hasAnyPermission, hasPermission } from "../auth/permissions";
 import { AdminChangePasswordModal, AdminProfileModal } from "./AdminProfileModals";
 import { JeebliLogo } from "./JeebliLogo";
 import { LiveChatQuickPopup } from "./LiveChatQuickPopup";
@@ -43,6 +44,7 @@ export type NavSection =
   | "wallets"
   | "notifications"
   | "landing"
+  | "seo"
   | "cms"
   | "reports"
   | "support"
@@ -77,7 +79,7 @@ const NAV_ITEMS: Array<{
   labelAr: string;
   labelEn: string;
   icon: typeof LayoutDashboard;
-  permissionCode: string;
+  permissionCode: string | string[];
 }> = [
   { id: "dashboard", labelAr: "الرئيسية", labelEn: "Dashboard", icon: LayoutDashboard, permissionCode: "dashboard.view" },
   { id: "customers", labelAr: "العملاء", labelEn: "Customers", icon: Users, permissionCode: "customers.view" },
@@ -86,7 +88,8 @@ const NAV_ITEMS: Array<{
   { id: "orders", labelAr: "الطلبات", labelEn: "Orders", icon: ClipboardList, permissionCode: "orders.view" },
   { id: "wallets", labelAr: "المحافظ والمالية", labelEn: "Wallets & Finance", icon: Wallet, permissionCode: "wallets.view" },
   { id: "notifications", labelAr: "الإشعارات", labelEn: "Notifications", icon: Bell, permissionCode: "notifications.view" },
-  { id: "landing", labelAr: "إدارة الصفحة", labelEn: "Landing Page", icon: Globe, permissionCode: "cms.view" },
+  { id: "landing", labelAr: "إدارة الصفحة", labelEn: "Landing Page", icon: Globe, permissionCode: ["cms.view", "cms.manage", "pages.manage"] },
+  { id: "seo", labelAr: "إدارة السيو والأرشفة", labelEn: "SEO & Indexing", icon: Search, permissionCode: "seo.manage" },
   { id: "cms", labelAr: "المحتوى والعروض (CMS)", labelEn: "Content & CMS", icon: ClipboardList, permissionCode: "support.view" },
   { id: "reports", labelAr: "التقارير", labelEn: "Reports", icon: BarChart3, permissionCode: "reports.view" },
   { id: "support", labelAr: "الدعم والمساعدة", labelEn: "Support", icon: Headphones, permissionCode: "support.view" },
@@ -131,7 +134,7 @@ export function AdminLayout({
   const inboxUnread = inboxPreview?.summary.unread_count ?? pendingRidersCount;
   const chatUnread = liveChatSummary?.total_unread_messages ?? 0;
   const inboxItems = inboxPreview?.items ?? [];
-  const visibleNavItems = NAV_ITEMS.filter((item) => hasPermission(user, item.permissionCode));
+  const visibleNavItems = NAV_ITEMS.filter((item) => hasAnyPermission(user, item.permissionCode));
   const canOpenCustomerAppSettings = hasPermission(user, "customer_app.view");
   const canViewMap = hasPermission(user, "map.view");
   const canViewLiveChat = hasPermission(user, "live_chat.view");

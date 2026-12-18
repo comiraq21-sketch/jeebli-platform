@@ -33,12 +33,44 @@ import {
 import "../styles/landing.css";
 import { DownloadAppsModal } from "../components/DownloadAppsModal";
 import { MaintenanceScreen } from "../components/MaintenanceScreen";
-import type { LandingConfig, PublicMaintenancePayload } from "../types/landing";
+import type {
+  LandingConfig,
+  PublicMaintenancePayload,
+  PublicSeoMetaPayload,
+  PublicSitePageRecord,
+  PublicSitePageSummary,
+} from "../types/landing";
 
 interface LandingSitePageProps {
-  initialPath?: "/" | "/contact";
+  initialPath?: string;
   previewConfig?: LandingConfig | null;
   onExitPreview?: () => void;
+}
+
+interface SsrBootstrapPayload {
+  routePath: string;
+  isNotFound: boolean;
+  landingConfig: LandingConfig;
+  activePage: PublicSitePageRecord | null;
+  publicPages: PublicSitePageSummary[];
+  seoMeta: PublicSeoMetaPayload;
+}
+
+function readSsrBootstrap(): SsrBootstrapPayload | null {
+  try {
+    const el = document.getElementById("jeebli-ssr-data");
+    if (!el?.textContent) return null;
+    const parsed = JSON.parse(el.textContent) as SsrBootstrapPayload;
+    return parsed && parsed.landingConfig ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function normalizeClientPath(raw: string): string {
+  const clean = (raw || "/").split("?")[0].split("#")[0].trim();
+  if (!clean || clean === "/") return "/";
+  return "/" + clean.replace(/^\/+|\/+$/g, "");
 }
 
 function renderIcon(iconKey: string, size = 24, color = "#0A2351") {
@@ -72,13 +104,24 @@ function renderIcon(iconKey: string, size = 24, color = "#0A2351") {
   }
 }
 
-function toWhatsAppUrl(raw: string): string {
-  const digits = (raw || "").replace(/\D/g, "");
-  if (!digits) return "";
-  if (digits.startsWith("00964")) return `https://wa.me/${digits.slice(2)}`;
-  if (digits.startsWith("964")) return `https://wa.me/${digits}`;
-  if (digits.startsWith("07")) return `https://wa.me/964${digits.slice(1)}`;
-  return `https://wa.me/${digits}`;
+function toWhatsAppUrl(raw: string, customUrl?: string, message?: string): string {
+  const baseUrl = (customUrl || "").trim();
+  let url = "";
+  if (baseUrl.startsWith("https://") || baseUrl.startsWith("http://")) {
+    url = baseUrl;
+  } else {
+    const digits = (raw || "").replace(/\D/g, "");
+    if (!digits) return "";
+    if (digits.startsWith("00964")) url = `https://wa.me/${digits.slice(2)}`;
+    else if (digits.startsWith("964")) url = `https://wa.me/${digits}`;
+    else if (digits.startsWith("07")) url = `https://wa.me/964${digits.slice(1)}`;
+    else url = `https://wa.me/${digits}`;
+  }
+  const msg = (message || "").trim();
+  if (msg && !url.includes("text=")) {
+    url += (url.includes("?") ? "&" : "?") + `text=${encodeURIComponent(msg)}`;
+  }
+  return url;
 }
 
 function WhatsAppSvg({ size = 18 }: { size?: number }) {
@@ -141,18 +184,33 @@ export function LandingSitePage({
   previewConfig = null,
   onExitPreview,
 }: LandingSitePageProps) {
-  const [config, setConfig] = useState<LandingConfig | null>(previewConfig);
+  const ssrData = !previewConfig ? readSsrBootstrap() : null;
+  const [config, setConfig] = useState<LandingConfig | null>(previewConfig ?? ssrData?.landingConfig ?? null);
+  const [seoMeta, setSeoMeta] = useState<PublicSeoMetaPayload | null>(ssrData?.seoMeta ?? null);
+  const [publicPages, setPublicPages] = useState<PublicSitePageSummary[]>(ssrData?.publicPages ?? []);
+  const [activePage, setActivePage] = useState<PublicSitePageRecord | null>(ssrData?.activePage ?? null);
+  const [pageLoading, setPageLoading] = useState(false);
+  const [isNotFound, setIsNotFound] = useState<boolean>(Boolean(ssrData?.isNotFound));
   const [maintenance, setMaintenance] = useState<PublicMaintenancePayload | null>(null);
-  const [loading, setLoading] = useState(!previewConfig);
+  const [loading, setLoading] = useState(!previewConfig && !ssrData);
   const [preloaderState, setPreloaderState] = useState<"visible" | "hiding" | "gone">(
-    previewConfig ? "gone" : "visible"
+    previewConfig || ssrData ? "gone" : "visible"
   );
+  const [cookieConsent, setCookieConsent] = useState<"accepted" | "declined" | "pending">(() => {
+    try {
+      const saved = window.localStorage.getItem("jeebli_cookie_consent");
+      if (saved === "accepted" || saved === "declined") return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return "pending";
+  });
   const [showScrollTop, setShowScrollTop] = useState(false);
-  const [route, setRoute] = useState<"/" | "/contact">(
-    initialPath ?? (window.location.pathname.startsWith("/contact") ? "/contact" : "/")
+  const [route, setRoute] = useState<string>(
+    normalizeClientPath(initialPath ?? ssrData?.routePath ?? window.location.pathname)
   );
   const [activeNavHref, setActiveNavHref] = useState<string>(
-    window.location.pathname.startsWith("/contact") ? "/contact" : "#hero"
+    normalizeClientPath(window.location.pathname) === "/" ? "#hero" : normalizeClientPath(window.location.pathname)
   );
   const [modalOpen, setModalOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -176,31 +234,95 @@ export function LandingSitePage({
       return;
     }
     let cancelled = false;
-    const minTimer = new Promise<void>((res) => window.setTimeout(res, 650));
+    const minTimer = ssrData ? Promise.resolve() : new Promise<void>((res) => window.setTimeout(res, 650));
     const req = fetch("/api/v1/support/public/landing/", { cache: "no-store" })
       .then((r) => r.json())
       .then((json) => {
-        if (!cancelled && json?.data?.config) {
-          setConfig(json.data.config as LandingConfig);
-        }
-        if (!cancelled && json?.data?.maintenance) {
-          setMaintenance(json.data.maintenance as PublicMaintenancePayload);
-        }
+        if (cancelled) return;
+        if (json?.data?.config) setConfig(json.data.config as LandingConfig);
+        if (json?.data?.maintenance) setMaintenance(json.data.maintenance as PublicMaintenancePayload);
+        if (Array.isArray(json?.data?.public_pages)) setPublicPages(json.data.public_pages as PublicSitePageSummary[]);
+        if (json?.data?.seo_meta) setSeoMeta(json.data.seo_meta as PublicSeoMetaPayload);
       })
       .catch(() => {});
 
     Promise.all([req, minTimer]).finally(() => {
       if (cancelled) return;
       setLoading(false);
-      setPreloaderState("hiding");
-      window.setTimeout(() => {
-        if (!cancelled) setPreloaderState("gone");
-      }, 420);
+      if (!ssrData) {
+        setPreloaderState("hiding");
+        window.setTimeout(() => {
+          if (!cancelled) setPreloaderState("gone");
+        }, 420);
+      }
     });
     return () => {
       cancelled = true;
     };
   }, [previewConfig]);
+
+  // Fetch dynamic page content whenever route changes to a custom/legal slug
+  useEffect(() => {
+    if (previewConfig) return;
+    if (route === "/" || route === "/contact") {
+      setActivePage(null);
+      setIsNotFound(false);
+      return;
+    }
+    const slug = route.replace(/^\/+/, "").toLowerCase();
+    if (activePage && activePage.slug === slug && !isNotFound) return;
+    let cancelled = false;
+    setPageLoading(true);
+    fetch(`/api/v1/support/public/pages/${encodeURIComponent(slug)}/`, { cache: "no-store" })
+      .then(async (r) => {
+        const json = await r.json().catch(() => ({}));
+        if (cancelled) return;
+        if (r.ok && json?.data?.found && json?.data?.page) {
+          setActivePage(json.data.page as PublicSitePageRecord);
+          setIsNotFound(false);
+        } else {
+          setActivePage(null);
+          setIsNotFound(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setActivePage(null);
+          setIsNotFound(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPageLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [route, previewConfig]);
+
+  // Load optional GA4 / GTM / Meta Pixel strictly after cookie consent (or if consent not required)
+  useEffect(() => {
+    if (previewConfig || !seoMeta?.tracking) return;
+    const trk = seoMeta.tracking;
+    const hasAnyTracker = Boolean(trk.ga4_id || trk.gtm_id || trk.meta_pixel_id);
+    if (!hasAnyTracker) return;
+    const canLoad = !trk.require_cookie_consent || cookieConsent === "accepted";
+    if (!canLoad) return;
+
+    if (trk.ga4_id && !document.getElementById("jeebli-ga4-script")) {
+      const sc = document.createElement("script");
+      sc.id = "jeebli-ga4-script";
+      sc.async = true;
+      sc.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(trk.ga4_id)}`;
+      document.head.appendChild(sc);
+    }
+    if (trk.gtm_id && !document.getElementById("jeebli-gtm-script")) {
+      const sc = document.createElement("script");
+      sc.id = "jeebli-gtm-script";
+      sc.async = true;
+      sc.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(trk.gtm_id)}`;
+      document.head.appendChild(sc);
+    }
+  }, [seoMeta, cookieConsent, previewConfig]);
 
   useEffect(() => {
     function onScroll() {
@@ -212,9 +334,9 @@ export function LandingSitePage({
 
   useEffect(() => {
     function onPop() {
-      const isContact = window.location.pathname.startsWith("/contact");
-      setRoute(isContact ? "/contact" : "/");
-      setActiveNavHref(isContact ? "/contact" : "#hero");
+      const next = normalizeClientPath(window.location.pathname);
+      setRoute(next);
+      setActiveNavHref(next === "/" ? "#hero" : next);
     }
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -235,16 +357,38 @@ export function LandingSitePage({
     };
   }, [mobileNavOpen]);
 
-  // SEO Meta Tags, Canonical, OpenGraph, and JSON-LD
+  // SEO Meta Tags, Canonical, OpenGraph, Twitter Card sync on SPA navigation
   useEffect(() => {
     if (!config || previewConfig) return;
     document.documentElement.lang = "ar";
     document.documentElement.dir = "rtl";
-    const canonicalBase = (config.seo.canonical_url || window.location.origin).replace(/\/$/, "");
-    const pageTitle =
-      route === "/contact"
-        ? `${config.contact.title || "تواصل معنا"} | ${config.brand.name_ar} (${config.brand.name_en})`
-        : config.seo.title || `${config.brand.name_ar} | ${config.brand.name_en}`;
+    const canonicalBase = (seoMeta?.site_url || config.seo.canonical_url || window.location.origin).replace(/\/$/, "");
+
+    let pageTitle = seoMeta?.home_seo?.title || config.seo.title || `${config.brand.name_ar} | ${config.brand.name_en}`;
+    let pageDesc = seoMeta?.home_seo?.description || config.seo.description;
+    let pageCanon = `${canonicalBase}/`;
+    let pageOgImg = seoMeta?.home_seo?.og_image_url || seoMeta?.default_og_image_url || config.brand.og_image_url || "/jeebli-og-1200x630.png";
+    let robotsContent = `${seoMeta?.home_seo?.index === false ? "noindex" : "index"}, ${seoMeta?.home_seo?.follow === false ? "nofollow" : "follow"}`;
+
+    if (isNotFound) {
+      pageTitle = `الصفحة غير موجودة (404) | ${config.brand.name_ar} ${config.brand.name_en}`;
+      pageDesc = "الصفحة المطلوبة غير موجودة على منصة جيبلي.";
+      pageCanon = `${canonicalBase}${route}`;
+      robotsContent = "noindex, nofollow";
+    } else if (route === "/contact") {
+      pageTitle = seoMeta?.contact_seo?.title || `${config.contact.title || "تواصل معنا"} | ${config.brand.name_ar} ${config.brand.name_en}`;
+      pageDesc = seoMeta?.contact_seo?.description || config.contact.subtitle || pageDesc;
+      pageCanon = seoMeta?.contact_seo?.canonical || `${canonicalBase}/contact`;
+      pageOgImg = seoMeta?.contact_seo?.og_image_url || pageOgImg;
+      robotsContent = `${seoMeta?.contact_seo?.index === false ? "noindex" : "index"}, ${seoMeta?.contact_seo?.follow === false ? "nofollow" : "follow"}`;
+    } else if (activePage) {
+      pageTitle = activePage.seo.title || `${activePage.name} | ${config.brand.name_ar} ${config.brand.name_en}`;
+      pageDesc = activePage.seo.description || activePage.subtitle || pageDesc;
+      pageCanon = activePage.seo.canonical || `${canonicalBase}/${activePage.slug}`;
+      pageOgImg = activePage.seo.og_image_url || activePage.cover_image_url || pageOgImg;
+      robotsContent = `${activePage.seo.index ? "index" : "noindex"}, ${activePage.seo.follow ? "follow" : "nofollow"}`;
+    }
+
     document.title = pageTitle;
 
     const setMeta = (attr: "name" | "property", key: string, content: string) => {
@@ -258,17 +402,22 @@ export function LandingSitePage({
       el.content = content;
     };
 
-    const ogImg = config.brand.og_image_url?.startsWith("http")
-      ? config.brand.og_image_url
-      : `${canonicalBase}${config.brand.og_image_url || "/jeebli-logo.png"}`;
+    const ogImg = pageOgImg.startsWith("http")
+      ? pageOgImg
+      : `${canonicalBase}${pageOgImg.startsWith("/") ? pageOgImg : `/${pageOgImg}`}`;
 
-    setMeta("name", "description", config.seo.description);
-    setMeta("property", "og:type", "website");
+    setMeta("name", "description", pageDesc);
+    setMeta("name", "robots", robotsContent);
+    setMeta("property", "og:type", activePage ? "article" : "website");
+    setMeta("property", "og:locale", "ar_IQ");
     setMeta("property", "og:title", pageTitle);
-    setMeta("property", "og:description", config.seo.description);
-    setMeta("property", "og:url", route === "/contact" ? `${canonicalBase}/contact` : canonicalBase);
+    setMeta("property", "og:description", pageDesc);
+    setMeta("property", "og:url", pageCanon);
     setMeta("property", "og:image", ogImg);
     setMeta("name", "twitter:card", "summary_large_image");
+    setMeta("name", "twitter:title", pageTitle);
+    setMeta("name", "twitter:description", pageDesc);
+    setMeta("name", "twitter:image", ogImg);
 
     let canonicalEl = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
     if (!canonicalEl) {
@@ -276,45 +425,18 @@ export function LandingSitePage({
       canonicalEl.rel = "canonical";
       document.head.appendChild(canonicalEl);
     }
-    canonicalEl.href = route === "/contact" ? `${canonicalBase}/contact` : canonicalBase;
+    canonicalEl.href = pageCanon;
+  }, [config, seoMeta, route, activePage, isNotFound, previewConfig]);
 
-    const ldId = "jeebli-jsonld-seo";
-    let ldEl = document.getElementById(ldId) as HTMLScriptElement | null;
-    if (!ldEl) {
-      ldEl = document.createElement("script");
-      ldEl.id = ldId;
-      ldEl.type = "application/ld+json";
-      document.head.appendChild(ldEl);
-    }
-    ldEl.textContent = JSON.stringify([
-      {
-        "@context": "https://schema.org",
-        "@type": "Organization",
-        name: `${config.brand.name_ar} | ${config.brand.name_en}`,
-        url: canonicalBase,
-        logo: ogImg,
-        description: config.seo.description,
-      },
-      {
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        name: `${config.brand.name_ar} | ${config.brand.name_en}`,
-        url: canonicalBase,
-        inLanguage: "ar",
-      },
-    ]);
-  }, [config, route, previewConfig]);
-
-  function navigateTo(href: string) {
+  function navigateTo(href: string, openInNewTab = false) {
     setMobileNavOpen(false);
-    setActiveNavHref(href === "/" ? "#hero" : href);
-    if (href === "/contact") {
-      if (!previewConfig) window.history.pushState({}, "", "/contact");
-      setRoute("/contact");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!href) return;
+    if (openInNewTab || href.startsWith("http://") || href.startsWith("https://")) {
+      window.open(href, "_blank", "noopener,noreferrer");
       return;
     }
     if (href === "/" || href.startsWith("#")) {
+      setActiveNavHref(href === "/" ? "#hero" : href);
       if (route !== "/") {
         if (!previewConfig) window.history.pushState({}, "", "/");
         setRoute("/");
@@ -327,7 +449,11 @@ export function LandingSitePage({
       }, 45);
       return;
     }
-    window.open(href, "_blank", "noopener,noreferrer");
+    const cleanPath = normalizeClientPath(href);
+    setActiveNavHref(cleanPath);
+    if (!previewConfig) window.history.pushState({}, "", cleanPath);
+    setRoute(cleanPath);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function handleContactSubmit(e: FormEvent) {
@@ -406,31 +532,63 @@ export function LandingSitePage({
   const accent = config.brand.accent_color || "#FFC700";
   const vis = config.sections_visibility || {};
   const navLinks = (config.navbar.links || []).filter((l) => l.enabled !== false);
-  const whatsappRaw = (config.contact.whatsapp || config.social_links?.whatsapp || "").trim();
-  const whatsappHref = toWhatsAppUrl(whatsappRaw);
+  const desktopNavLinks = navLinks.filter((l) => l.show_desktop !== false);
+  const mobileNavLinks = navLinks.filter((l) => l.show_mobile !== false);
+  const cVis = config.contact.visibility || {};
+  const whatsappRaw = cVis.whatsapp === false ? "" : (config.contact.whatsapp || config.social_links?.whatsapp || "").trim();
+  const whatsappHref = toWhatsAppUrl(whatsappRaw, config.contact.whatsapp_url, config.contact.whatsapp_message);
+  const phoneVisible = cVis.phone !== false && Boolean((config.contact.phone || "").trim());
+  const emailVisible = cVis.email !== false && Boolean((config.contact.email || "").trim());
+  const addressVisible = cVis.address !== false && Boolean((config.contact.address || "").trim());
+  const hoursVisible = cVis.working_hours !== false && Boolean((config.contact.working_hours || "").trim());
+  const mapVisible = cVis.map_url !== false && Boolean((config.contact.map_url || "").trim());
   const showDesktopWhatsapp = Boolean(config.navbar.show_whatsapp_desktop !== false && whatsappHref);
   const showDesktopPhone = Boolean(
-    !showDesktopWhatsapp && config.navbar.show_phone_desktop !== false && (config.contact.phone || "").trim()
+    !showDesktopWhatsapp && config.navbar.show_phone_desktop !== false && phoneVisible
   );
 
-  const socialItems = [
-    whatsappHref ? { key: "whatsapp", cls: "wa", label: "واتساب", href: whatsappHref } : null,
-    config.social_links?.instagram?.trim()
-      ? { key: "instagram", cls: "ig", label: "إنستغرام", href: config.social_links.instagram.trim() }
-      : null,
-    config.social_links?.facebook?.trim()
-      ? { key: "facebook", cls: "fb", label: "فيسبوك", href: config.social_links.facebook.trim() }
-      : null,
-    config.social_links?.telegram?.trim()
-      ? { key: "telegram", cls: "tg", label: "تيليغرام", href: config.social_links.telegram.trim() }
-      : null,
-    config.social_links?.tiktok?.trim()
-      ? { key: "tiktok", cls: "tt", label: "تيك توك", href: config.social_links.tiktok.trim() }
-      : null,
-    config.social_links?.youtube?.trim()
-      ? { key: "youtube", cls: "yt", label: "يوتيوب", href: config.social_links.youtube.trim() }
-      : null,
-  ].filter(Boolean) as Array<{ key: string; cls: string; label: string; href: string }>;
+  const floatingWaHref =
+    config.floating_whatsapp?.enabled && (config.floating_whatsapp.number || "").trim()
+      ? toWhatsAppUrl(config.floating_whatsapp.number, "", config.floating_whatsapp.message)
+      : "";
+
+  const socialItems =
+    cVis.social_links === false
+      ? []
+      : ([
+          whatsappHref ? { key: "whatsapp", cls: "wa", label: "واتساب", href: whatsappHref } : null,
+          config.social_links?.instagram?.trim()
+            ? { key: "instagram", cls: "ig", label: "إنستغرام", href: config.social_links.instagram.trim() }
+            : null,
+          config.social_links?.facebook?.trim()
+            ? { key: "facebook", cls: "fb", label: "فيسبوك", href: config.social_links.facebook.trim() }
+            : null,
+          config.social_links?.telegram?.trim()
+            ? { key: "telegram", cls: "tg", label: "تيليغرام", href: config.social_links.telegram.trim() }
+            : null,
+          config.social_links?.tiktok?.trim()
+            ? { key: "tiktok", cls: "tt", label: "تيك توك", href: config.social_links.tiktok.trim() }
+            : null,
+          config.social_links?.youtube?.trim()
+            ? { key: "youtube", cls: "yt", label: "يوتيوب", href: config.social_links.youtube.trim() }
+            : null,
+        ].filter(Boolean) as Array<{ key: string; cls: string; label: string; href: string }>);
+
+  const footerCustomLinks = (config.footer.custom_links || []).filter((cl) => {
+    if (!cl || cl.enabled === false || !cl.href?.trim() || !cl.label?.trim()) return false;
+    if (!previewConfig && cl.page_slug && cl.page_slug !== "contact" && publicPages.length > 0) {
+      return publicPages.some((p) => p.slug === cl.page_slug);
+    }
+    return true;
+  });
+  const privacyHref =
+    config.footer.privacy_url && config.footer.privacy_url !== "/contact"
+      ? config.footer.privacy_url
+      : "/privacy-policy";
+  const termsHref =
+    config.footer.terms_url && config.footer.terms_url !== "/contact"
+      ? config.footer.terms_url
+      : "/terms";
 
   // Real admin-entered stats ONLY; otherwise honest number-free pillars
   const realStats =
@@ -912,11 +1070,7 @@ export function LandingSitePage({
   };
 
   const hasContactDetails = Boolean(
-    config.contact.phone ||
-      config.contact.whatsapp ||
-      config.contact.email ||
-      config.contact.address ||
-      config.contact.working_hours
+    phoneVisible || whatsappHref || emailVisible || addressVisible || hoursVisible
   );
 
   return (
@@ -1020,12 +1174,15 @@ export function LandingSitePage({
 
           {/* Desktop Navigation Links */}
           <nav className="jb-nav-links" aria-label="التنقل الرئيسي">
-            {navLinks.map((lnk, idx) => (
+            {desktopNavLinks.map((lnk, idx) => (
               <a
                 key={idx}
                 href={lnk.href}
+                target={lnk.open_in_new_tab ? "_blank" : undefined}
+                rel={lnk.open_in_new_tab ? "noopener noreferrer" : undefined}
                 className={activeNavHref === lnk.href ? "active" : ""}
                 onClick={(e) => {
+                  if (lnk.open_in_new_tab) return;
                   e.preventDefault();
                   navigateTo(lnk.href);
                 }}
@@ -1125,14 +1282,17 @@ export function LandingSitePage({
             </div>
 
             <nav className="jb-drawer-nav" aria-label="قائمة الهاتف">
-              {navLinks.map((lnk, idx) => {
+              {mobileNavLinks.map((lnk, idx) => {
                 const isActive = activeNavHref === lnk.href;
                 return (
                   <a
                     key={idx}
                     href={lnk.href}
+                    target={lnk.open_in_new_tab ? "_blank" : undefined}
+                    rel={lnk.open_in_new_tab ? "noopener noreferrer" : undefined}
                     className={`jb-drawer-link ${isActive ? "active" : ""}`}
                     onClick={(e) => {
+                      if (lnk.open_in_new_tab) return;
                       e.preventDefault();
                       navigateTo(lnk.href);
                     }}
@@ -1213,7 +1373,7 @@ export function LandingSitePage({
                   </h2>
                   {hasContactDetails ? (
                     <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                      {config.contact.phone && (
+                      {phoneVisible && (
                         <div className="jb-about-point">
                           <Phone size={18} color={primary} />
                           <div>
@@ -1224,9 +1384,9 @@ export function LandingSitePage({
                           </div>
                         </div>
                       )}
-                      {config.contact.whatsapp && (
+                      {whatsappHref && (
                         <a
-                          href={toWhatsAppUrl(config.contact.whatsapp)}
+                          href={whatsappHref}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="jb-about-point"
@@ -1238,12 +1398,12 @@ export function LandingSitePage({
                           <div>
                             <div style={{ fontSize: "12px", color: "#64748b" }}>واتساب (اضغط للمحادثة)</div>
                             <span dir="ltr" style={{ color: primary, fontWeight: 800 }}>
-                              {config.contact.whatsapp}
+                              {whatsappRaw}
                             </span>
                           </div>
                         </a>
                       )}
-                      {config.contact.email && (
+                      {emailVisible && (
                         <div className="jb-about-point">
                           <Mail size={18} color={primary} />
                           <div>
@@ -1254,7 +1414,7 @@ export function LandingSitePage({
                           </div>
                         </div>
                       )}
-                      {config.contact.address && (
+                      {addressVisible && (
                         <div className="jb-about-point">
                           <MapPin size={18} color={primary} />
                           <div>
@@ -1263,7 +1423,7 @@ export function LandingSitePage({
                           </div>
                         </div>
                       )}
-                      {config.contact.working_hours && (
+                      {hoursVisible && (
                         <div className="jb-about-point">
                           <Clock size={18} color={primary} />
                           <div>
@@ -1272,7 +1432,7 @@ export function LandingSitePage({
                           </div>
                         </div>
                       )}
-                      {config.contact.map_url && (
+                      {mapVisible && (
                         <a
                           href={config.contact.map_url}
                           target="_blank"
@@ -1290,6 +1450,29 @@ export function LandingSitePage({
                     <p style={{ color: "#64748b", fontSize: "14px", lineHeight: 1.8, margin: 0 }}>
                       يمكنك التواصل معنا مباشرة عبر نموذج الرسائل المجاور، وستصل رسالتك فوراً إلى فريق إدارة منصة جيبلي.
                     </p>
+                  )}
+
+                  {(config.contact.extra_page_links || []).filter((l) => l.enabled !== false && l.href && l.label).length > 0 && (
+                    <div style={{ marginTop: "18px", paddingTop: "14px", borderTop: "1px solid #edf2f7", display: "flex", flexDirection: "column", gap: "8px" }}>
+                      <div style={{ fontSize: "13.5px", fontWeight: 900, color: primary }}>روابط وصفحات مهمة</div>
+                      {(config.contact.extra_page_links || [])
+                        .filter((l) => l.enabled !== false && l.href && l.label)
+                        .map((el, i) => (
+                          <a
+                            key={el.id || i}
+                            href={el.href}
+                            onClick={(e) => {
+                              if (el.open_in_new_tab) return;
+                              e.preventDefault();
+                              navigateTo(el.href, el.open_in_new_tab);
+                            }}
+                            style={{ display: "inline-flex", alignItems: "center", gap: "6px", color: primary, fontWeight: 800, fontSize: "13.5px", textDecoration: "none" }}
+                          >
+                            <ChevronLeft size={15} color={accent} />
+                            <span>{el.label}</span>
+                          </a>
+                        ))}
+                    </div>
                   )}
 
                   {socialItems.length > 0 && (
@@ -1449,6 +1632,177 @@ export function LandingSitePage({
               </div>
             </div>
           </section>
+        ) : route !== "/" ? (
+          <section className="jb-section jb-section-tint" style={{ paddingTop: "36px" }}>
+            <div className="jb-container">
+              {pageLoading ? (
+                <div className="jb-page-shell" style={{ textAlign: "center", padding: "54px 24px", color: "#64748b", fontWeight: 700 }}>
+                  جارٍ تحميل الصفحة...
+                </div>
+              ) : isNotFound || !activePage ? (
+                <div className="jb-notfound-card">
+                  <div
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: "6px 18px",
+                      borderRadius: "999px",
+                      background: "#FFF7D6",
+                      border: "1px solid #fde047",
+                      color: primary,
+                      fontWeight: 900,
+                      fontSize: "14px",
+                      marginBottom: "14px",
+                    }}
+                  >
+                    خطأ 404 — الصفحة غير موجودة
+                  </div>
+                  <h1 style={{ margin: "0 0 12px", fontSize: "clamp(26px, 4vw, 36px)", fontWeight: 900, color: primary }}>
+                    عذراً، لم نجد الصفحة المطلوبة
+                  </h1>
+                  <p style={{ margin: "0 auto 26px", maxWidth: "480px", color: "#475569", fontSize: "15.5px", lineHeight: 1.8 }}>
+                    قد يكون الرابط غير صحيح أو تم نقل الصفحة إلى عنوان آخر. يمكنك العودة إلى الصفحة الرئيسية أو التواصل مع فريق جيبلي.
+                  </p>
+                  <div style={{ display: "flex", justifyContent: "center", gap: "12px", flexWrap: "wrap" }}>
+                    <a
+                      href="/"
+                      className="jb-nav-cta"
+                      style={{ background: accent, color: primary, textDecoration: "none", padding: "12px 24px" }}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigateTo("/");
+                      }}
+                    >
+                      العودة إلى الرئيسية
+                    </a>
+                    <a
+                      href="/contact"
+                      className="jb-nav-cta"
+                      style={{ background: primary, color: "#FFFFFF", textDecoration: "none", padding: "12px 24px", boxShadow: "none" }}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigateTo("/contact");
+                      }}
+                    >
+                      تواصل معنا
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <article className="jb-page-shell">
+                  <nav className="jb-breadcrumb" aria-label="مسار التنقل">
+                    <a
+                      href="/"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigateTo("/");
+                      }}
+                    >
+                      الرئيسية
+                    </a>
+                    <span>/</span>
+                    <span>{activePage.name}</span>
+                  </nav>
+
+                  <h1 style={{ margin: "0 0 10px", fontSize: "clamp(26px, 3.6vw, 38px)", fontWeight: 900, color: primary, lineHeight: 1.25 }}>
+                    {activePage.h1_title}
+                  </h1>
+
+                  {activePage.subtitle && (
+                    <p style={{ margin: "0 0 14px", fontSize: "16px", color: "#475569", lineHeight: 1.85, fontWeight: 600 }}>
+                      {activePage.subtitle}
+                    </p>
+                  )}
+
+                  {activePage.last_updated_label && (
+                    <div
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "5px 12px",
+                        borderRadius: "999px",
+                        background: "#f1f5f9",
+                        color: "#475569",
+                        fontSize: "12.5px",
+                        fontWeight: 700,
+                        marginBottom: "18px",
+                      }}
+                    >
+                      <Clock size={14} />
+                      <span>آخر تحديث: {activePage.last_updated_label}</span>
+                    </div>
+                  )}
+
+                  {activePage.cover_image_url && (
+                    <img
+                      src={activePage.cover_image_url}
+                      alt={activePage.cover_image_alt || activePage.h1_title}
+                      loading="lazy"
+                      style={{
+                        width: "100%",
+                        maxHeight: "400px",
+                        objectFit: "cover",
+                        borderRadius: "18px",
+                        marginBottom: "22px",
+                        display: "block",
+                      }}
+                    />
+                  )}
+
+                  <div
+                    className="jb-page-prose"
+                    dangerouslySetInnerHTML={{ __html: activePage.body_html }}
+                  />
+
+                  <div
+                    style={{
+                      marginTop: "28px",
+                      paddingTop: "18px",
+                      borderTop: "1px solid #edf2f7",
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "12px",
+                    }}
+                  >
+                    <a
+                      href="/"
+                      style={{ color: primary, fontWeight: 800, textDecoration: "none", fontSize: "14px" }}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigateTo("/");
+                      }}
+                    >
+                      ← العودة إلى الصفحة الرئيسية
+                    </a>
+                    <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                      <a
+                        href="/contact"
+                        className="jb-dl-btn jb-dl-btn-outline"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateTo("/contact");
+                        }}
+                      >
+                        تواصل معنا
+                      </a>
+                      <button
+                        type="button"
+                        className="jb-nav-cta"
+                        style={{ background: accent, color: primary }}
+                        onClick={() => setModalOpen(true)}
+                      >
+                        <span>{config.navbar.download_button_label || "تحميل التطبيقات"}</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              )}
+            </div>
+          </section>
         ) : (
           (config.section_order || [
             "hero",
@@ -1544,19 +1898,19 @@ export function LandingSitePage({
                   <span dir="ltr">{whatsappRaw}</span>
                 </a>
               )}
-              {config.contact.phone && (
+              {phoneVisible && (
                 <a href={`tel:${config.contact.phone}`} className="jb-footer-contact-pill">
                   <Phone size={16} color={accent} />
                   <span dir="ltr">{config.contact.phone}</span>
                 </a>
               )}
-              {config.contact.email && (
+              {emailVisible && (
                 <a href={`mailto:${config.contact.email}`} className="jb-footer-contact-pill">
                   <Mail size={16} color={accent} />
                   <span dir="ltr">{config.contact.email}</span>
                 </a>
               )}
-              {config.contact.working_hours && (
+              {hoursVisible && (
                 <div className="jb-footer-contact-pill" style={{ cursor: "default" }}>
                   <Clock size={16} color={accent} />
                   <span>{config.contact.working_hours}</span>
@@ -1564,25 +1918,41 @@ export function LandingSitePage({
               )}
               <div className="jb-footer-links" style={{ marginTop: "10px" }}>
                 <a
-                  href={config.footer.privacy_url || "/contact"}
+                  href={privacyHref}
                   onClick={(e) => {
                     e.preventDefault();
-                    navigateTo(config.footer.privacy_url || "/contact");
+                    navigateTo(privacyHref);
                   }}
                 >
                   <ChevronLeft size={15} color={accent} />
                   <span>{config.footer.privacy_label || "سياسة الخصوصية"}</span>
                 </a>
                 <a
-                  href={config.footer.terms_url || "/contact"}
+                  href={termsHref}
                   onClick={(e) => {
                     e.preventDefault();
-                    navigateTo(config.footer.terms_url || "/contact");
+                    navigateTo(termsHref);
                   }}
                 >
                   <ChevronLeft size={15} color={accent} />
                   <span>{config.footer.terms_label || "الشروط والأحكام"}</span>
                 </a>
+                {footerCustomLinks.map((cl, idx) => (
+                  <a
+                    key={cl.id || idx}
+                    href={cl.href}
+                    target={cl.open_in_new_tab ? "_blank" : undefined}
+                    rel={cl.open_in_new_tab ? "noopener noreferrer" : undefined}
+                    onClick={(e) => {
+                      if (cl.open_in_new_tab) return;
+                      e.preventDefault();
+                      navigateTo(cl.href, false);
+                    }}
+                  >
+                    <ChevronLeft size={15} color={accent} />
+                    <span>{cl.label}</span>
+                  </a>
+                ))}
               </div>
             </div>
           </div>
@@ -1593,6 +1963,72 @@ export function LandingSitePage({
           </div>
         </div>
       </footer>
+
+      {/* Optional Floating WhatsApp Button (strictly when enabled + real number configured in Admin) */}
+      {floatingWaHref && (
+        <a
+          href={floatingWaHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`jb-floating-wa ${
+            config.floating_whatsapp?.position === "bottom-left" ? "pos-left" : "pos-right"
+          }`}
+          aria-label="تواصل عبر واتساب"
+        >
+          <WhatsAppSvg size={20} />
+          <span>واتساب</span>
+        </a>
+      )}
+
+      {/* Optional Cookie Consent Banner (ONLY shown if Admin enabled GA4/GTM/Meta Pixel with consent) */}
+      {!previewConfig &&
+        seoMeta?.tracking &&
+        seoMeta.tracking.require_cookie_consent &&
+        Boolean(seoMeta.tracking.ga4_id || seoMeta.tracking.gtm_id || seoMeta.tracking.meta_pixel_id) &&
+        cookieConsent === "pending" && (
+          <div className="jb-cookie-banner" role="dialog" aria-label="تفضيلات الكوكيز">
+            <span>
+              نستخدم ملفات تعريف الارتباط لتحسين أداء الموقع وقياس الزيارات فقط بعد موافقتك.
+            </span>
+            <div style={{ display: "flex", gap: "8px" }}>
+              <button
+                type="button"
+                className="jb-nav-cta"
+                style={{ background: accent, color: primary, padding: "7px 16px", fontSize: "13px" }}
+                onClick={() => {
+                  try {
+                    window.localStorage.setItem("jeebli_cookie_consent", "accepted");
+                  } catch {}
+                  setCookieConsent("accepted");
+                }}
+              >
+                موافق
+              </button>
+              <button
+                type="button"
+                style={{
+                  background: "transparent",
+                  color: "#ffffff",
+                  border: "1px solid rgba(255,255,255,0.35)",
+                  borderRadius: "999px",
+                  padding: "7px 14px",
+                  fontFamily: "inherit",
+                  fontWeight: 700,
+                  fontSize: "13px",
+                  cursor: "pointer",
+                }}
+                onClick={() => {
+                  try {
+                    window.localStorage.setItem("jeebli_cookie_consent", "declined");
+                  } catch {}
+                  setCookieConsent("declined");
+                }}
+              >
+                رفض
+              </button>
+            </div>
+          </div>
+        )}
 
       {/* Floating Scroll-to-Top Button */}
       {showScrollTop && (

@@ -2,6 +2,21 @@ export interface LandingNavLink {
   label: string;
   href: string;
   enabled: boolean;
+  page_id?: string;
+  page_slug?: string;
+  show_desktop?: boolean;
+  show_mobile?: boolean;
+  open_in_new_tab?: boolean;
+}
+
+export interface FooterCustomLink {
+  id: string;
+  label: string;
+  page_id?: string;
+  page_slug?: string;
+  href: string;
+  enabled: boolean;
+  open_in_new_tab?: boolean;
 }
 
 export interface LandingCardItem {
@@ -54,7 +69,9 @@ export interface LandingConfig {
     name_en: string;
     tagline_ar: string;
     logo_url: string;
+    logo_alt?: string;
     rider_image_url: string;
+    rider_alt?: string;
     og_image_url: string;
     primary_color: string;
     secondary_color: string;
@@ -143,12 +160,30 @@ export interface LandingConfig {
     subtitle: string;
     phone: string;
     whatsapp: string;
+    whatsapp_url?: string;
+    whatsapp_message?: string;
     email: string;
     address: string;
     working_hours: string;
     map_url: string;
     form_title: string;
     form_subtitle: string;
+    visibility?: {
+      phone?: boolean;
+      whatsapp?: boolean;
+      email?: boolean;
+      address?: boolean;
+      working_hours?: boolean;
+      map_url?: boolean;
+      social_links?: boolean;
+    };
+    extra_page_links?: FooterCustomLink[];
+  };
+  floating_whatsapp?: {
+    enabled: boolean;
+    number: string;
+    message: string;
+    position: "bottom-right" | "bottom-left";
   };
   social_links?: {
     whatsapp?: string;
@@ -165,6 +200,7 @@ export interface LandingConfig {
     terms_url: string;
     privacy_label: string;
     terms_label: string;
+    custom_links?: FooterCustomLink[];
   };
 }
 
@@ -260,4 +296,195 @@ export interface AdminMaintenanceBundle {
   config: MaintenanceConfig;
   public_preview: PublicMaintenancePayload;
   audit_logs: LandingAuditEntry[];
+}
+
+export interface PageSeoMeta {
+  title: string;
+  description: string;
+  canonical: string;
+  og_image_url: string;
+  og_image_alt: string;
+  index: boolean;
+  follow: boolean;
+  schema_json: string;
+}
+
+export interface PublicSitePageSummary {
+  id: string;
+  page_kind: "PRIVACY" | "TERMS" | "CUSTOM";
+  name: string;
+  slug: string;
+  url_path: string;
+  h1_title: string;
+  subtitle?: string;
+  last_updated_label?: string;
+  seo_index: boolean;
+}
+
+export interface PublicSitePageDraft {
+  name: string;
+  slug: string;
+  h1_title: string;
+  subtitle: string;
+  body_html: string;
+  cover_image_url: string;
+  cover_image_alt: string;
+  last_updated_label: string;
+  status: "DRAFT" | "PUBLISHED";
+  is_visible: boolean;
+  sort_order: number;
+  seo_title: string;
+  seo_description: string;
+  seo_canonical: string;
+  seo_og_image_url: string;
+  seo_og_image_alt: string;
+  seo_index: boolean;
+  seo_follow: boolean;
+  seo_schema_json: string;
+}
+
+export interface PublicSitePageRecord {
+  id: string;
+  page_kind: "PRIVACY" | "TERMS" | "CUSTOM";
+  name: string;
+  slug: string;
+  url_path: string;
+  h1_title: string;
+  subtitle: string;
+  body_html: string;
+  cover_image_url: string;
+  cover_image_alt: string;
+  last_updated_label: string;
+  status: "DRAFT" | "PUBLISHED";
+  is_visible: boolean;
+  sort_order: number;
+  seo: PageSeoMeta;
+  version_number: number;
+  published_at: string | null;
+  updated_at: string | null;
+  draft?: PublicSitePageDraft;
+  has_unpublished_changes?: boolean;
+  versions?: Array<{
+    id: string;
+    version_number: number;
+    note: string;
+    created_by_name: string;
+    created_at: string;
+  }>;
+}
+
+export interface SeoConfig {
+  site_url: string;
+  site_name_ar: string;
+  site_name_en: string;
+  default_title: string;
+  default_description: string;
+  primary_keywords: string;
+  default_og_image_url: string;
+  default_og_image_alt: string;
+  organization: {
+    legal_name: string;
+    logo_url: string;
+    email: string;
+    phone: string;
+    street_address: string;
+    address_locality: string;
+    address_country: string;
+    enable_local_business: boolean;
+  };
+  home_seo: PageSeoMeta;
+  contact_seo: PageSeoMeta;
+  robots_txt: string;
+  verification: {
+    google: string;
+    bing: string;
+    yandex: string;
+  };
+  tracking: {
+    ga4_id: string;
+    gtm_id: string;
+    meta_pixel_id: string;
+    require_cookie_consent: boolean;
+  };
+}
+
+export interface SeoAuditIssue {
+  severity: "critical" | "warning" | "info";
+  category: string;
+  page: string;
+  message: string;
+  fix_hint: string;
+}
+
+export interface SeoAuditReport {
+  score: number;
+  pages_audited: number;
+  sitemap_count: number;
+  critical_count: number;
+  warning_count: number;
+  info_count: number;
+  issues: SeoAuditIssue[];
+  passed: string[];
+  audited_at: string;
+}
+
+export interface SeoSitemapEntry {
+  loc: string;
+  path: string;
+  label: string;
+  lastmod: string;
+  changefreq: string;
+  priority: string;
+}
+
+export interface SeoRedirectRecord {
+  id: string;
+  source_path: string;
+  target_url: string;
+  status_code: 301 | 302;
+  is_active: boolean;
+  hit_count: number;
+  last_used_at: string | null;
+  note: string;
+  created_at: string;
+}
+
+export interface SeoNotFoundLogRecord {
+  id: string;
+  path: string;
+  hits: number;
+  last_seen_at: string;
+  last_referer: string;
+  is_ignored: boolean;
+  resolved_redirect_id: string | null;
+  resolved_target_url: string | null;
+}
+
+export interface SeoAdminBundle {
+  draft: SeoConfig;
+  published: SeoConfig;
+  published_version: number;
+  pages: PublicSitePageRecord[];
+  sitemap: {
+    url: string;
+    robots_url: string;
+    count: number;
+    entries: SeoSitemapEntry[];
+    robots_preview: string;
+  };
+  audit: SeoAuditReport;
+  redirects_count: number;
+  unresolved_404_count: number;
+  versions: LandingVersionSummary[];
+  audit_logs: LandingAuditEntry[];
+}
+
+export interface PublicSeoMetaPayload {
+  site_url: string;
+  site_name_ar: string;
+  site_name_en: string;
+  default_og_image_url: string;
+  home_seo: PageSeoMeta;
+  contact_seo: PageSeoMeta;
+  tracking: SeoConfig["tracking"];
 }

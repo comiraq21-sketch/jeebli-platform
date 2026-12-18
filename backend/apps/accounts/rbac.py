@@ -28,6 +28,7 @@ MODULE_ORDER = [
     "reports",
     "support",
     "cms",
+    "seo",
     "staff",
     "settings",
 ]
@@ -46,7 +47,8 @@ MODULE_LABELS_AR: dict[str, str] = {
     "customer_app": "إعدادات تطبيق العميل",
     "reports": "التقارير والأرباح والخسائر",
     "support": "الدعم والشكاوى والنزاعات",
-    "cms": "إدارة المحتوى والبنرات",
+    "cms": "إدارة المحتوى والصفحات",
+    "seo": "إدارة السيو والأرشفة",
     "staff": "إدارة الموظفين والصلاحيات",
     "settings": "الإعدادات العامة والنظام",
 }
@@ -88,6 +90,8 @@ DEFAULT_PERMISSIONS: list[tuple[str, str, str, str]] = [
     ("support.manage", "support", "الرد على التذاكر وحسم النزاعات والاسترداد المالي", "Resolve tickets, disputes & refunds"),
     ("cms.view", "cms", "عرض البنرات والصفحات والأسئلة الشائعة", "View CMS pages, banners & FAQs"),
     ("cms.manage", "cms", "تعديل ونشر البنرات والسياسات وإعدادات الهوية", "Edit/publish CMS pages, banners & config"),
+    ("pages.manage", "cms", "إدارة الصفحات والمحتوى (إنشاء الصفحات والسياسات وروابط التذييل)", "Manage public pages, privacy, terms & footer links"),
+    ("seo.manage", "seo", "إدارة السيو والأرشفة (العناوين، الخريطة، robots.txt، والتحويلات)", "Manage SEO, sitemap, robots.txt, redirects & indexing"),
     ("staff.view", "staff", "عرض الموظفين والجلسات وسجل التدقيق", "View staff users, sessions & audit logs"),
     ("staff.manage", "staff", "إدارة المستخدمين وتعديل صلاحيات المستخدم والأدوار", "Create staff & edit permissions/roles"),
     ("settings.view", "settings", "عرض الإعدادات العامة وصحة النظام", "View system settings & health"),

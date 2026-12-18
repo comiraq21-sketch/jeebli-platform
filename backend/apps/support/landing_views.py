@@ -24,7 +24,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.views import APIView
 
 from apps.accounts.models import AdminAuditLog
-from apps.accounts.permissions import require_admin_permission
+from apps.accounts.permissions import require_admin_permission, require_any_admin_permission
 from apps.accounts.services import get_client_ip, record_audit_log
 from apps.common.responses import api_success
 from apps.support.models import LandingContactMessage, LandingPageVersion, SystemSetting
@@ -46,8 +46,10 @@ def default_landing_config() -> dict:
             "name_en": "JEEBLI",
             "tagline_ar": "جيبلي... طلبك يوصل بسرعة وأمان",
             "logo_url": "/jeebli-logo.png",
+            "logo_alt": "شعار منصة جيبلي للتوصيل في العراق",
             "rider_image_url": "/jeebli-bike.png",
-            "og_image_url": "/jeebli-logo.png",
+            "rider_alt": "سائق توصيل منصة جيبلي على دراجة التوصيل الصفراء",
+            "og_image_url": "/jeebli-og-1200x630.png",
             "primary_color": "#0A2351",
             "secondary_color": "#061635",
             "accent_color": "#FFC700",
@@ -64,11 +66,11 @@ def default_landing_config() -> dict:
             "phone_label": "خدمة العملاء",
             "whatsapp_label": "واتساب",
             "links": [
-                {"label": "الرئيسية", "href": "#hero", "enabled": True},
-                {"label": "خدماتنا", "href": "#services", "enabled": True},
-                {"label": "كيف نعمل", "href": "#how-it-works", "enabled": True},
-                {"label": "مزايانا", "href": "#features", "enabled": True},
-                {"label": "تواصل معنا", "href": "/contact", "enabled": True},
+                {"label": "الرئيسية", "href": "#hero", "enabled": True, "show_desktop": True, "show_mobile": True, "open_in_new_tab": False},
+                {"label": "خدماتنا", "href": "#services", "enabled": True, "show_desktop": True, "show_mobile": True, "open_in_new_tab": False},
+                {"label": "كيف نعمل", "href": "#how-it-works", "enabled": True, "show_desktop": True, "show_mobile": True, "open_in_new_tab": False},
+                {"label": "مزايانا", "href": "#features", "enabled": True, "show_desktop": True, "show_mobile": True, "open_in_new_tab": False},
+                {"label": "تواصل معنا", "href": "/contact", "enabled": True, "show_desktop": True, "show_mobile": True, "open_in_new_tab": False},
             ],
         },
         "section_order": [
@@ -274,12 +276,30 @@ def default_landing_config() -> dict:
             "subtitle": "فريق جيبلي جاهز للإجابة عن استفساراتكم وطلبات الشراكة والانضمام.",
             "phone": "",
             "whatsapp": "07844112111",
+            "whatsapp_url": "",
+            "whatsapp_message": "",
             "email": "",
             "address": "",
             "working_hours": "",
             "map_url": "",
             "form_title": "أرسل لنا رسالة",
             "form_subtitle": "سجّل بياناتك ورسالتك وسيتواصل معك فريقنا في أقرب وقت.",
+            "visibility": {
+                "phone": True,
+                "whatsapp": True,
+                "email": True,
+                "address": True,
+                "working_hours": True,
+                "map_url": True,
+                "social_links": True,
+            },
+            "extra_page_links": [],
+        },
+        "floating_whatsapp": {
+            "enabled": False,
+            "number": "",
+            "message": "مرحباً فريق جيبلي، لدي استفسار بخصوص المنصة.",
+            "position": "bottom-right",
         },
         "social_links": {
             "whatsapp": "",
@@ -292,10 +312,11 @@ def default_landing_config() -> dict:
         "footer": {
             "description": "جيبلي... طلبك يوصل بسرعة وأمان",
             "copyright": "© منصة جيبلي | JEEBLI — جميع الحقوق محفوظة",
-            "privacy_url": "/contact",
-            "terms_url": "/contact",
+            "privacy_url": "/privacy-policy",
+            "terms_url": "/terms",
             "privacy_label": "سياسة الخصوصية",
             "terms_label": "الشروط والأحكام",
+            "custom_links": [],
         },
     }
 
@@ -368,10 +389,37 @@ def _validate_and_sanitize_config(raw: dict) -> dict:
     # Validate contact & footer URLs
     contact = cfg.get("contact", {})
     contact["map_url"] = _sanitize_url(contact.get("map_url", ""), "contact.map_url")
+    contact["whatsapp_url"] = _sanitize_url(contact.get("whatsapp_url", ""), "contact.whatsapp_url")
+    for idx, el in enumerate(contact.get("extra_page_links") or []):
+        if isinstance(el, dict):
+            el["href"] = _sanitize_url(el.get("href", ""), f"contact.extra_page_links[{idx}].href")
 
     footer = cfg.get("footer", {})
     footer["privacy_url"] = _sanitize_url(footer.get("privacy_url", ""), "footer.privacy_url")
     footer["terms_url"] = _sanitize_url(footer.get("terms_url", ""), "footer.terms_url")
+    clean_custom_links = []
+    for idx, cl in enumerate(footer.get("custom_links") or []):
+        if isinstance(cl, dict):
+            clean_custom_links.append(
+                {
+                    "id": str(cl.get("id") or f"fl-{idx + 1}")[:64],
+                    "label": str(cl.get("label") or "").strip()[:120],
+                    "page_id": str(cl.get("page_id") or "").strip()[:64],
+                    "page_slug": str(cl.get("page_slug") or "").strip()[:100],
+                    "href": _sanitize_url(cl.get("href", ""), f"footer.custom_links[{idx}].href"),
+                    "enabled": bool(cl.get("enabled", True)),
+                    "open_in_new_tab": bool(cl.get("open_in_new_tab", False)),
+                }
+            )
+    footer["custom_links"] = clean_custom_links
+
+    fw = cfg.get("floating_whatsapp")
+    if isinstance(fw, dict):
+        fw["enabled"] = bool(fw.get("enabled", False))
+        fw["number"] = str(fw.get("number") or "").strip()[:40]
+        fw["message"] = str(fw.get("message") or "").strip()[:300]
+        if fw.get("position") not in ("bottom-right", "bottom-left"):
+            fw["position"] = "bottom-right"
 
     social_links = cfg.get("social_links", {})
     if isinstance(social_links, dict):
@@ -414,19 +462,33 @@ def _enrich_with_qr(config: dict) -> dict:
     return enriched
 
 
+def _repair_legacy_legal_urls(cfg: dict) -> dict:
+    """Upgrade legacy /contact placeholder URLs in footer to real Privacy Policy and Terms page slugs."""
+    from apps.support.models import PublicSitePage
+
+    footer = cfg.setdefault("footer", {})
+    if str(footer.get("privacy_url") or "").strip() in ("", "/contact"):
+        priv = PublicSitePage.objects.filter(page_kind=PublicSitePage.PageKind.PRIVACY).first()
+        footer["privacy_url"] = f"/{priv.slug}" if priv else "/privacy-policy"
+    if str(footer.get("terms_url") or "").strip() in ("", "/contact"):
+        terms = PublicSitePage.objects.filter(page_kind=PublicSitePage.PageKind.TERMS).first()
+        footer["terms_url"] = f"/{terms.slug}" if terms else "/terms"
+    return cfg
+
+
 def _load_published_config() -> tuple[dict, int]:
     pub_setting = SystemSetting.objects.filter(key=LANDING_PUBLISHED_KEY).first()
     if pub_setting and isinstance(pub_setting.value_json, dict) and pub_setting.value_json:
         latest = LandingPageVersion.objects.filter(status=LandingPageVersion.Status.PUBLISHED).first()
         ver = latest.version_number if latest else 1
-        return _deep_merge(default_landing_config(), pub_setting.value_json), ver
-    return default_landing_config(), 0
+        return _repair_legacy_legal_urls(_deep_merge(default_landing_config(), pub_setting.value_json)), ver
+    return _repair_legacy_legal_urls(default_landing_config()), 0
 
 
 def _load_draft_config() -> dict:
     draft_setting = SystemSetting.objects.filter(key=LANDING_DRAFT_KEY).first()
     if draft_setting and isinstance(draft_setting.value_json, dict) and draft_setting.value_json:
-        return _deep_merge(default_landing_config(), draft_setting.value_json)
+        return _repair_legacy_legal_urls(_deep_merge(default_landing_config(), draft_setting.value_json))
     published, _ = _load_published_config()
     return published
 
@@ -439,11 +501,49 @@ class PublicLandingConfigView(APIView):
 
     def get(self, request):
         from apps.support.maintenance import build_public_maintenance_payload
+        from apps.support.models import PublicSitePage
+        from apps.support.public_ssr import _filter_active_footer_custom_links
+        from apps.support.seo_service import ensure_system_legal_pages, load_published_seo_config
 
+        ensure_system_legal_pages()
         cached = cache.get(LANDING_CACHE_KEY)
         if not isinstance(cached, dict):
             cfg, ver = _load_published_config()
-            cached = {"version": ver, "config": _enrich_with_qr(cfg)}
+            # Ensure privacy & terms links never stay stuck on /contact if system legal pages exist
+            pub_pages = list(
+                PublicSitePage.objects.filter(
+                    status=PublicSitePage.Status.PUBLISHED,
+                    is_visible=True,
+                ).order_by("sort_order", "created_at")
+            )
+            pub_map = {p.slug: p for p in pub_pages}
+            cfg.setdefault("footer", {})["custom_links"] = _filter_active_footer_custom_links(cfg, pub_map)
+            seo_cfg, _ = load_published_seo_config()
+            cached = {
+                "version": ver,
+                "config": _enrich_with_qr(cfg),
+                "public_pages": [
+                    {
+                        "id": str(p.id),
+                        "page_kind": p.page_kind,
+                        "name": p.name,
+                        "slug": p.slug,
+                        "url_path": f"/{p.slug}",
+                        "h1_title": p.h1_title,
+                        "seo_index": p.seo_index,
+                    }
+                    for p in pub_pages
+                ],
+                "seo_meta": {
+                    "site_url": seo_cfg["site_url"],
+                    "site_name_ar": seo_cfg["site_name_ar"],
+                    "site_name_en": seo_cfg["site_name_en"],
+                    "default_og_image_url": seo_cfg["default_og_image_url"],
+                    "home_seo": seo_cfg["home_seo"],
+                    "contact_seo": seo_cfg["contact_seo"],
+                    "tracking": seo_cfg["tracking"],
+                },
+            }
             cache.set(LANDING_CACHE_KEY, cached, timeout=300)
         payload = dict(cached)
         payload["maintenance"] = build_public_maintenance_payload()
@@ -503,7 +603,10 @@ class PublicLandingContactSubmitView(APIView):
 class AdminLandingConfigView(APIView):
     """Admin-only view to read/save draft of the landing website configuration."""
 
-    permission_classes = [IsAuthenticated, require_admin_permission("cms.view", "cms.manage")]
+    permission_classes = [
+        IsAuthenticated,
+        require_any_admin_permission(["cms.view", "cms.manage", "pages.manage"], ["cms.manage", "pages.manage"]),
+    ]
 
     def get(self, request):
         draft = _load_draft_config()
@@ -579,7 +682,7 @@ class AdminLandingConfigView(APIView):
 class AdminLandingPublishView(APIView):
     """Publish current draft (or supplied config) live and invalidate cache immediately."""
 
-    permission_classes = [IsAuthenticated, require_admin_permission("cms.manage")]
+    permission_classes = [IsAuthenticated, require_any_admin_permission(["cms.manage", "pages.manage"])]
 
     def post(self, request):
         raw_cfg = request.data.get("config") if isinstance(request.data, dict) else None
@@ -616,6 +719,9 @@ class AdminLandingPublishView(APIView):
             },
         )
         cache.delete(LANDING_CACHE_KEY)
+        from apps.support.seo_service import invalidate_seo_and_site_caches
+
+        invalidate_seo_and_site_caches()
 
         record_audit_log(
             actor=request.user,
@@ -638,7 +744,7 @@ class AdminLandingPublishView(APIView):
 class AdminLandingRollbackView(APIView):
     """Roll back published landing configuration to a previous published version."""
 
-    permission_classes = [IsAuthenticated, require_admin_permission("cms.manage")]
+    permission_classes = [IsAuthenticated, require_any_admin_permission(["cms.manage", "pages.manage"])]
 
     def post(self, request):
         version_id = str((request.data.get("version_id") if isinstance(request.data, dict) else "") or "").strip()
@@ -673,6 +779,9 @@ class AdminLandingRollbackView(APIView):
             defaults={"value_json": sanitized, "is_public": False},
         )
         cache.delete(LANDING_CACHE_KEY)
+        from apps.support.seo_service import invalidate_seo_and_site_caches
+
+        invalidate_seo_and_site_caches()
 
         record_audit_log(
             actor=request.user,
@@ -695,7 +804,10 @@ class AdminLandingRollbackView(APIView):
 class AdminLandingMediaUploadView(APIView):
     """Secure image-only upload (PNG/JPG/WEBP, <= 5MB) with Pillow verification & WebP compression."""
 
-    permission_classes = [IsAuthenticated, require_admin_permission("cms.manage")]
+    permission_classes = [
+        IsAuthenticated,
+        require_any_admin_permission(["cms.manage", "pages.manage", "seo.manage"]),
+    ]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
@@ -746,7 +858,10 @@ class AdminLandingMediaUploadView(APIView):
 class AdminLandingContactMessagesView(APIView):
     """List contact messages submitted from /contact."""
 
-    permission_classes = [IsAuthenticated, require_admin_permission("cms.view", "cms.manage")]
+    permission_classes = [
+        IsAuthenticated,
+        require_any_admin_permission(["cms.view", "cms.manage", "pages.manage"], ["cms.manage", "pages.manage"]),
+    ]
 
     def get(self, request):
         status_filter = str(request.query_params.get("status") or "").strip().upper()
@@ -780,7 +895,7 @@ class AdminLandingContactMessagesView(APIView):
 class AdminLandingContactMessageDetailView(APIView):
     """Update contact message status (NEW / READ / REPLIED) and admin note."""
 
-    permission_classes = [IsAuthenticated, require_admin_permission("cms.manage")]
+    permission_classes = [IsAuthenticated, require_any_admin_permission(["cms.manage", "pages.manage"])]
     parser_classes = [JSONParser]
 
     def patch(self, request, pk):

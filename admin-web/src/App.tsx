@@ -35,6 +35,7 @@ import { CustomerAppSettingsPage } from "./pages/CustomerAppSettingsPage";
 import { RestaurantPortalPage } from "./pages/RestaurantPortalPage";
 import { LandingSitePage } from "./pages/LandingSitePage";
 import { LandingManagerPage } from "./pages/LandingManagerPage";
+import { SeoManagerPage } from "./pages/SeoManagerPage";
 import { SplashScreen } from "./components/SplashScreen";
 
 const THEME_STORAGE_KEY = "jeebli_admin_theme";
@@ -540,6 +541,8 @@ export function App() {
         );
       case "landing":
         return <LandingManagerPage user={user} />;
+      case "seo":
+        return <SeoManagerPage />;
       case "cms":
         return <CmsPage />;
       case "reports":

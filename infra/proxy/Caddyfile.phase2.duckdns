@@ -1,9 +1,9 @@
-# JEEBLI | جيبلي — Reverse Proxy Configuration (DuckDNS Pilot HTTPS: Root Landing + API + Admin + Portal)
-# Root:   https://jeebli.duckdns.org (Landing Page + /contact + Download Modal ONLY)
-# API:    https://api.jeebli.duckdns.org
-# Admin:  https://admin.jeebli.duckdns.org
-# Portal: https://portal.jeebli.duckdns.org
-# Switching later to jeebli.iq requires ONLY changing CADDYFILE_PATH=./infra/proxy/Caddyfile.phase2 and DNS/env hosts.
+# JEEBLI | جيبلي — Reverse Proxy Configuration (DuckDNS Pilot HTTPS: SSR Root Landing + API + Admin + Portal)
+# Root:   https://jeebli.duckdns.org (SSR SEO Landing + /contact + Dynamic Public Pages + /robots.txt + /sitemap.xml)
+# API:    https://api.jeebli.duckdns.org (noindex)
+# Admin:  https://admin.jeebli.duckdns.org (noindex)
+# Portal: https://portal.jeebli.duckdns.org (noindex)
+# Switching later to jeebli.iq requires ONLY changing CADDYFILE_PATH=./infra/proxy/Caddyfile.phase2 and site_url in SEO settings.
 
 {
 	email {$ACME_EMAIL}
@@ -21,13 +21,27 @@
 		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
+		X-Robots-Tag "noindex, nofollow, noarchive"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
 		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 	}
 }
 
-(security_headers_web) {
+(security_headers_web_private) {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.jeebli.duckdns.org https://api.jeebli.iq; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	}
+}
+
+(security_headers_public_site) {
 	header {
 		-Server
 		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
@@ -35,14 +49,14 @@
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
-		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.jeebli.duckdns.org https://api.jeebli.iq; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://connect.facebook.net; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.jeebli.duckdns.org https://api.jeebli.iq https://www.google-analytics.com https://region1.google-analytics.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 	}
 }
 
-# 1. Public Root Landing Website (https://jeebli.duckdns.org & /contact)
-# Uses forward_auth to return true HTTP 503 + Retry-After + X-Robots-Tag: noindex during maintenance
+# 1. Public Root Landing Website (SSR + Sitemap + Robots + Redirects + True 404 + True 503 Maintenance)
 jeebli.duckdns.org {
-	import security_headers_web
+	import security_headers_public_site
+	encode zstd gzip
 
 	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
 	handle @blocked {
@@ -53,37 +67,50 @@ jeebli.duckdns.org {
 		uri strip_prefix /media
 		root * /srv/media
 		file_server
+		header Cache-Control "public, max-age=604800"
 	}
 
-	@public_landing_api path /api/v1/support/public/landing /api/v1/support/public/landing/* /api/v1/support/public/maintenance /api/v1/support/public/maintenance/*
+	@seo_files path /robots.txt /sitemap.xml
+	handle @seo_files {
+		reverse_proxy backend:8000 {
+			header_up Host jeebli.duckdns.org
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	@public_landing_api path /api/v1/support/public/landing /api/v1/support/public/landing/* /api/v1/support/public/pages /api/v1/support/public/pages/* /api/v1/support/public/seo /api/v1/support/public/seo/* /api/v1/support/public/maintenance /api/v1/support/public/maintenance/*
 	handle @public_landing_api {
 		reverse_proxy backend:8000 {
 			header_up X-Forwarded-Proto https
 		}
 	}
 
-	@static_assets path /assets/* /jeebli-logo.png /jeebli-bike.png /favicon.ico /sw.js
+	@static_assets path /assets/* /jeebli-logo.png /jeebli-bike.png /jeebli-og-1200x630.png /favicon.ico /sw.js
 	handle @static_assets {
 		reverse_proxy admin_web:8080
 	}
 
 	handle {
-		forward_auth backend:8000 {
-			uri /api/v1/support/public/maintenance/gate/
+		rewrite * /public-ssr{uri}
+		reverse_proxy backend:8000 {
 			header_up Host jeebli.duckdns.org
 			header_up X-Forwarded-Proto https
 		}
-		reverse_proxy admin_web:8080
 	}
 }
 
-# 2. Backend API (https://api.jeebli.duckdns.org)
+# 2. Backend API (https://api.jeebli.duckdns.org) — STRICTLY NOINDEX
 api.jeebli.duckdns.org {
 	import security_headers_api
 
 	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
 	handle @blocked {
 		respond "Not Found" 404
+	}
+
+	handle /robots.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "User-agent: *\nDisallow: /\n" 200
 	}
 
 	handle /static/* {
@@ -105,13 +132,18 @@ api.jeebli.duckdns.org {
 	}
 }
 
-# 3. Admin Dashboard (https://admin.jeebli.duckdns.org)
+# 3. Admin Dashboard (https://admin.jeebli.duckdns.org) — STRICTLY NOINDEX
 admin.jeebli.duckdns.org {
-	import security_headers_web
+	import security_headers_web_private
 
 	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
 	handle @blocked {
 		respond "Not Found" 404
+	}
+
+	handle /robots.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "User-agent: *\nDisallow: /\n" 200
 	}
 
 	handle /media/* {
@@ -132,13 +164,18 @@ admin.jeebli.duckdns.org {
 	}
 }
 
-# 4. Restaurant Partner Portal (https://portal.jeebli.duckdns.org)
+# 4. Restaurant Partner Portal (https://portal.jeebli.duckdns.org) — STRICTLY NOINDEX
 portal.jeebli.duckdns.org {
-	import security_headers_web
+	import security_headers_web_private
 
 	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
 	handle @blocked {
 		respond "Not Found" 404
+	}
+
+	handle /robots.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "User-agent: *\nDisallow: /\n" 200
 	}
 
 	handle /media/* {
