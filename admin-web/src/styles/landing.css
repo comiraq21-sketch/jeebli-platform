@@ -135,7 +135,39 @@
   flex-shrink: 0;
 }
 
-/* Desktop-only customer service phone block (NEVER shown on mobile) */
+/* Desktop-only WhatsApp & customer service phone button (NEVER shown on mobile) */
+.jb-nav-wa-desktop {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  color: #0a2351;
+  background: #f0fdf4;
+  border: 1.5px solid #86efac;
+  border-radius: 999px;
+  padding: 6px 14px 6px 8px;
+  flex-shrink: 0;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.jb-nav-wa-desktop:hover {
+  background: #dcfce7;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgba(37, 211, 102, 0.22);
+}
+
+.jb-nav-wa-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #25d366;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .jb-nav-phone-desktop {
   display: inline-flex;
   align-items: center;
@@ -378,11 +410,17 @@
 
 .jb-hero-sub {
   margin: 0 0 22px;
-  font-size: 15.5px;
+  font-size: 16px;
   line-height: 1.85;
-  color: #334155;
-  max-width: 540px;
-  font-weight: 600;
+  color: #0a1d3f;
+  max-width: 550px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 16px;
+  padding: 12px 16px;
+  box-shadow: 0 8px 24px rgba(10, 35, 81, 0.06);
 }
 
 /* White Elevated Pill Card inside Hero (Real Stats OR Honest Text Pillars) */
@@ -862,42 +900,103 @@
 }
 
 .jb-faq-list {
-  max-width: 820px;
+  max-width: 860px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .jb-faq-item {
   background: #ffffff;
-  border: 1px solid #e7eef8;
-  border-radius: 16px;
+  border: 1.5px solid #e7eef8;
+  border-radius: 20px;
   overflow: hidden;
+  box-shadow: 0 6px 20px rgba(10, 35, 81, 0.04);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.18s ease;
+}
+
+.jb-faq-item:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 10px 26px rgba(10, 35, 81, 0.07);
+}
+
+.jb-faq-item.open {
+  border-color: #ffc700;
+  border-right: 5px solid #ffc700;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  box-shadow: 0 14px 32px rgba(10, 35, 81, 0.09);
 }
 
 .jb-faq-btn {
   width: 100%;
   background: transparent;
   border: none;
-  padding: 16px 20px;
+  padding: 18px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   font-family: inherit;
-  font-size: 15px;
-  font-weight: 800;
+  font-size: 15.5px;
+  font-weight: 900;
   color: #0a2351;
   text-align: right;
   cursor: pointer;
 }
 
+.jb-faq-q-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.jb-faq-num {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: #fff8db;
+  border: 1px solid #fde68a;
+  color: #0a2351;
+  font-size: 13px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.jb-faq-item.open .jb-faq-num {
+  background: #ffc700;
+  border-color: #ffc700;
+}
+
+.jb-faq-chev {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #0a2351;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.2s ease, transform 0.22s ease;
+}
+
+.jb-faq-item.open .jb-faq-chev {
+  background: #0a2351;
+  color: #ffc700;
+  transform: rotate(180deg);
+}
+
 .jb-faq-ans {
-  padding: 0 20px 16px;
-  font-size: 14px;
-  color: #475569;
-  line-height: 1.8;
+  padding: 0 66px 20px 24px;
+  font-size: 14.5px;
+  color: #334155;
+  line-height: 1.9;
+  font-weight: 600;
 }
 
 .jb-cta-banner {
@@ -923,56 +1022,266 @@
   line-height: 1.75;
 }
 
-/* ==================== 6. CLEAN WHITE & NAVY FOOTER ==================== */
+/* ==================== 6. LUXURY DEEP NAVY & GOLD FOOTER ==================== */
 .jb-footer {
-  background: #ffffff;
-  border-top: 2px solid #edf2f7;
-  color: #0a2351;
-  padding: 40px 0 24px;
+  position: relative;
+  background: linear-gradient(155deg, #051433 0%, #0a2351 60%, #0e2e66 100%);
+  border-top: 4px solid #ffc700;
+  color: rgba(255, 255, 255, 0.88);
+  padding: 54px 0 26px;
+  overflow: hidden;
+}
+
+.jb-footer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 88% 15%, rgba(255, 199, 0, 0.10), transparent 36%),
+    radial-gradient(circle at 12% 85%, rgba(56, 189, 248, 0.08), transparent 38%);
+  pointer-events: none;
 }
 
 .jb-footer-grid {
+  position: relative;
+  z-index: 2;
   display: grid;
-  grid-template-columns: 1.3fr 1fr 1fr;
+  grid-template-columns: 1.35fr 1fr 1.1fr;
   gap: 28px;
-  padding-bottom: 24px;
-  border-bottom: 1px solid #edf2f7;
+  padding-bottom: 32px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.jb-footer-brand-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 22px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.jb-footer-logo-badge {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 8px 14px;
+  display: inline-flex;
+  align-items: center;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+}
+
+.jb-footer-col-card {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 22px;
+  padding: 22px;
 }
 
 .jb-footer h4 {
-  margin: 0 0 12px;
-  color: #0a2351;
-  font-size: 15.5px;
+  position: relative;
+  margin: 0 0 18px;
+  padding-bottom: 10px;
+  color: #ffc700;
+  font-size: 16.5px;
   font-weight: 900;
+}
+
+.jb-footer h4::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 38px;
+  height: 3px;
+  border-radius: 999px;
+  background: #ffc700;
 }
 
 .jb-footer-links {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .jb-footer-links a {
-  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.86);
   text-decoration: none;
-  font-size: 14px;
+  font-size: 14.2px;
   font-weight: 700;
+  transition: color 0.16s ease, transform 0.16s ease;
 }
 
 .jb-footer-links a:hover {
-  color: #0a2351;
+  color: #ffc700;
+  transform: translateX(-4px);
+}
+
+.jb-social-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 4px;
+}
+
+.jb-social-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  text-decoration: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.jb-social-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25);
+}
+
+.jb-social-btn.wa { background: #25d366; border-color: #25d366; }
+.jb-social-btn.ig { background: linear-gradient(135deg, #f58529, #dd2a7b, #8134af); border-color: transparent; }
+.jb-social-btn.fb { background: #1877f2; border-color: #1877f2; }
+.jb-social-btn.tg { background: #229ed9; border-color: #229ed9; }
+.jb-social-btn.tt { background: #111827; border-color: rgba(255,255,255,0.28); }
+.jb-social-btn.yt { background: #ff0000; border-color: #ff0000; }
+
+.jb-footer-contact-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.jb-footer-contact-pill:hover {
+  border-color: #ffc700;
+  color: #ffc700;
 }
 
 .jb-footer-bottom {
-  padding-top: 18px;
+  position: relative;
+  z-index: 2;
+  padding-top: 20px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   font-size: 13px;
-  color: #64748b;
+  color: rgba(255, 255, 255, 0.72);
   font-weight: 700;
+}
+
+/* ==================== PRELOADER SPLASH SCREEN ==================== */
+.jb-preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: linear-gradient(155deg, #041029 0%, #0a2351 58%, #10326e 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  transition: opacity 0.42s ease, transform 0.42s ease;
+}
+
+.jb-preloader.hiding {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+
+.jb-preloader-ring {
+  position: relative;
+  width: 146px;
+  height: 146px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(255, 199, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-shadow: 0 0 46px rgba(255, 199, 0, 0.22);
+  animation: jbPulseGlow 1.8s ease-in-out infinite;
+}
+
+.jb-preloader-ring img {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+.jb-preloader-bar {
+  width: 190px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  margin-top: 18px;
+}
+
+.jb-preloader-bar > span {
+  display: block;
+  width: 48%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffc700, #fef08a, #ffc700);
+  animation: jbLoadSlide 1.1s ease-in-out infinite;
+}
+
+@keyframes jbPulseGlow {
+  0%, 100% { box-shadow: 0 0 28px rgba(255, 199, 0, 0.18); transform: scale(1); }
+  50% { box-shadow: 0 0 54px rgba(255, 199, 0, 0.36); transform: scale(1.03); }
+}
+
+@keyframes jbLoadSlide {
+  0% { transform: translateX(120%); }
+  100% { transform: translateX(-220%); }
+}
+
+/* ==================== FLOATING SCROLL-TO-TOP BUTTON ==================== */
+.jb-scroll-top {
+  position: fixed;
+  left: 22px;
+  bottom: 24px;
+  z-index: 80;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px solid #ffc700;
+  background: #0a2351;
+  color: #ffc700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(6, 22, 53, 0.32);
+  transition: opacity 0.22s ease, transform 0.22s ease, background 0.18s ease;
+}
+
+.jb-scroll-top:hover {
+  background: #ffc700;
+  color: #0a2351;
+  transform: translateY(-3px);
 }
 
 /* ==================== 7. DOWNLOAD MODAL & CONTACT PAGE ==================== */
@@ -1208,7 +1517,8 @@
 
 /* Hide desktop customer service phone below 1100px so navbar never crowds */
 @media (max-width: 1100px) {
-  .jb-nav-phone-desktop {
+  .jb-nav-phone-desktop,
+  .jb-nav-wa-desktop {
     display: none !important;
   }
   .jb-features-6grid {
@@ -1379,6 +1689,15 @@
   }
   .jb-modal-grid {
     padding: 14px;
+  }
+  .jb-faq-ans {
+    padding: 0 18px 16px;
+  }
+  .jb-scroll-top {
+    left: 14px;
+    bottom: 16px;
+    width: 44px;
+    height: 44px;
   }
 }
 

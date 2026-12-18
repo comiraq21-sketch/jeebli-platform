@@ -68,7 +68,9 @@ export interface LandingConfig {
   navbar: {
     download_button_label: string;
     show_phone_desktop?: boolean;
+    show_whatsapp_desktop?: boolean;
     phone_label?: string;
+    whatsapp_label?: string;
     links: LandingNavLink[];
   };
   section_order: string[];
@@ -147,6 +149,14 @@ export interface LandingConfig {
     map_url: string;
     form_title: string;
     form_subtitle: string;
+  };
+  social_links?: {
+    whatsapp?: string;
+    instagram?: string;
+    facebook?: string;
+    telegram?: string;
+    tiktok?: string;
+    youtube?: string;
   };
   footer: {
     description: string;

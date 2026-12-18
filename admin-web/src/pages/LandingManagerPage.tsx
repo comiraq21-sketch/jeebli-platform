@@ -399,7 +399,7 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
             [
               { id: "content", label: "الهوية والأقسام والنصوص" },
               { id: "downloads", label: `نافذة تحميل التطبيقات وQR (${activeDownloadLinksCount})` },
-              { id: "contact", label: "بيانات وصفحة تواصل معنا" },
+              { id: "contact", label: "التواصل والتذييل والواتساب" },
               { id: "messages", label: `رسائل التواصل (${msgCounts.new} جديدة)` },
               { id: "versions", label: `النسخ وسجل التدقيق (${bundle.versions.length})` },
               ...(canManageMaintenance
@@ -1070,8 +1070,19 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
                 <input className="input-field" dir="ltr" placeholder="+9647XXXXXXXXX" value={draft.contact.phone} onChange={(e) => updateDraft((d) => { d.contact.phone = e.target.value; })} />
               </div>
               <div className="form-field">
-                <label className="form-label">رقم واتساب الرسمي</label>
-                <input className="input-field" dir="ltr" placeholder="+9647XXXXXXXXX" value={draft.contact.whatsapp} onChange={(e) => updateDraft((d) => { d.contact.whatsapp = e.target.value; })} />
+                <label className="form-label">رقم واتساب الرسمي (يظهر بجانب زر التحميل وفي التذييل وصفحة التواصل)</label>
+                <input
+                  className="input-field"
+                  dir="ltr"
+                  placeholder="07844112111"
+                  value={draft.contact.whatsapp}
+                  onChange={(e) =>
+                    updateDraft((d) => {
+                      d.contact.whatsapp = e.target.value;
+                      if (d.social_links) d.social_links.whatsapp = "";
+                    })
+                  }
+                />
               </div>
               <div className="form-field">
                 <label className="form-label">البريد الإلكتروني الرسمي</label>
@@ -1092,15 +1103,156 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
               <textarea className="textarea-field" rows={2} value={draft.contact.subtitle} onChange={(e) => updateDraft((d) => { d.contact.subtitle = e.target.value; })} />
             </div>
 
-            <div style={{ marginTop: "14px", padding: "12px 14px", borderRadius: "12px", border: "1px solid var(--border-color)" }}>
+            <div style={{ marginTop: "14px", padding: "12px 14px", borderRadius: "12px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", gap: "10px" }}>
               <label style={{ display: "flex", alignItems: "center", gap: "10px", fontWeight: 700, fontSize: "13.5px", cursor: "pointer" }}>
                 <input
                   type="checkbox"
-                  checked={draft.navbar.show_phone_desktop !== false}
-                  onChange={(e) => updateDraft((d) => { d.navbar.show_phone_desktop = e.target.checked; })}
+                  checked={draft.navbar.show_whatsapp_desktop !== false}
+                  onChange={(e) => updateDraft((d) => { d.navbar.show_whatsapp_desktop = e.target.checked; })}
                 />
-                <span>إظهار رقم «خدمة العملاء» في الشريط العلوي على الكمبيوتر فقط (مخفي تلقائياً على شاشات الهاتف لحماية الشعار ومنع الازدحام)</span>
+                <span>إظهار زر «واتساب» مع الرقم بجانب زر تحميل التطبيقات في الشريط العلوي (على الكمبيوتر فقط — مخفي تلقائياً على الهاتف)</span>
               </label>
+              <div className="form-grid-2">
+                <div className="form-field">
+                  <label className="form-label">نص تسمية زر واتساب العلوي</label>
+                  <input
+                    className="input-field"
+                    value={draft.navbar.whatsapp_label || "واتساب"}
+                    onChange={(e) => updateDraft((d) => { d.navbar.whatsapp_label = e.target.value; })}
+                  />
+                </div>
+                <div className="form-field">
+                  <label className="form-label">إظهار هاتف خدمة العملاء (بديل إذا أُغلق واتساب)</label>
+                  <label style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 600, fontSize: "13px", marginTop: "8px", cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={draft.navbar.show_phone_desktop !== false}
+                      onChange={(e) => updateDraft((d) => { d.navbar.show_phone_desktop = e.target.checked; })}
+                    />
+                    <span>تفعيل على الكمبيوتر فقط</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            {/* Social Media Links (Footer under logo + Contact Page) */}
+            <div className="panel-header" style={{ marginTop: "22px", marginBottom: "14px", paddingBottom: "10px", borderBottom: "1px solid var(--border-color)" }}>
+              <h4 className="panel-title" style={{ fontSize: "15.5px" }}>أزرار التواصل الاجتماعي (تظهر تحت الشعار في التذييل وفي صفحة تواصل معنا)</h4>
+            </div>
+            <div className="form-grid-2">
+              {(
+                [
+                  { k: "instagram", label: "إنستغرام (Instagram URL)" },
+                  { k: "facebook", label: "فيسبوك (Facebook URL)" },
+                  { k: "telegram", label: "تيليغرام (Telegram URL)" },
+                  { k: "tiktok", label: "تيك توك (TikTok URL)" },
+                  { k: "youtube", label: "يوتيوب (YouTube URL)" },
+                ] as const
+              ).map((s) => (
+                <div key={s.k} className="form-field">
+                  <label className="form-label">{s.label}</label>
+                  <input
+                    className="input-field"
+                    dir="ltr"
+                    placeholder="https://..."
+                    value={draft.social_links?.[s.k] || ""}
+                    onChange={(e) =>
+                      updateDraft((d) => {
+                        d.social_links = d.social_links || {};
+                        d.social_links[s.k] = e.target.value;
+                      })
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* Platform Links & Policies (Footer) */}
+            <div className="panel-header" style={{ marginTop: "22px", marginBottom: "14px", paddingBottom: "10px", borderBottom: "1px solid var(--border-color)" }}>
+              <h4 className="panel-title" style={{ fontSize: "15.5px" }}>روابط المنصة والسياسات في التذييل والقائمة</h4>
+              <button
+                type="button"
+                className="btn btn-yellow"
+                style={{ padding: "6px 12px", fontSize: "12.5px" }}
+                onClick={() =>
+                  updateDraft((d) => {
+                    d.navbar.links.push({ label: "رابط جديد", href: "#hero", enabled: true });
+                  })
+                }
+              >
+                <Plus size={14} />
+                <span>إضافة رابط</span>
+              </button>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              {draft.navbar.links.map((lnk, idx) => (
+                <div key={idx} style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                  <input
+                    type="checkbox"
+                    checked={lnk.enabled !== false}
+                    onChange={(e) => updateDraft((d) => { d.navbar.links[idx].enabled = e.target.checked; })}
+                  />
+                  <input
+                    className="input-field"
+                    placeholder="اسم الرابط"
+                    value={lnk.label}
+                    onChange={(e) => updateDraft((d) => { d.navbar.links[idx].label = e.target.value; })}
+                  />
+                  <input
+                    className="input-field"
+                    dir="ltr"
+                    placeholder="#services أو /contact"
+                    value={lnk.href}
+                    onChange={(e) => updateDraft((d) => { d.navbar.links[idx].href = e.target.value; })}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    style={{ padding: "8px 10px" }}
+                    onClick={() => updateDraft((d) => { d.navbar.links.splice(idx, 1); })}
+                    aria-label="حذف"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="form-grid-2" style={{ marginTop: "16px" }}>
+              <div className="form-field">
+                <label className="form-label">عنوان رابط سياسة الخصوصية</label>
+                <input
+                  className="input-field"
+                  value={draft.footer.privacy_label}
+                  onChange={(e) => updateDraft((d) => { d.footer.privacy_label = e.target.value; })}
+                />
+              </div>
+              <div className="form-field">
+                <label className="form-label">رابط سياسة الخصوصية</label>
+                <input
+                  className="input-field"
+                  dir="ltr"
+                  value={draft.footer.privacy_url}
+                  onChange={(e) => updateDraft((d) => { d.footer.privacy_url = e.target.value; })}
+                />
+              </div>
+              <div className="form-field">
+                <label className="form-label">عنوان رابط الشروط والأحكام</label>
+                <input
+                  className="input-field"
+                  value={draft.footer.terms_label}
+                  onChange={(e) => updateDraft((d) => { d.footer.terms_label = e.target.value; })}
+                />
+              </div>
+              <div className="form-field">
+                <label className="form-label">رابط الشروط والأحكام</label>
+                <input
+                  className="input-field"
+                  dir="ltr"
+                  value={draft.footer.terms_url}
+                  onChange={(e) => updateDraft((d) => { d.footer.terms_url = e.target.value; })}
+                />
+              </div>
             </div>
           </div>
         )}

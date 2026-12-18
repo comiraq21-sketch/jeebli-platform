@@ -60,7 +60,9 @@ def default_landing_config() -> dict:
         "navbar": {
             "download_button_label": "تحميل التطبيقات",
             "show_phone_desktop": True,
+            "show_whatsapp_desktop": True,
             "phone_label": "خدمة العملاء",
+            "whatsapp_label": "واتساب",
             "links": [
                 {"label": "الرئيسية", "href": "#hero", "enabled": True},
                 {"label": "خدماتنا", "href": "#services", "enabled": True},
@@ -271,13 +273,21 @@ def default_landing_config() -> dict:
             "title": "تواصل معنا",
             "subtitle": "فريق جيبلي جاهز للإجابة عن استفساراتكم وطلبات الشراكة والانضمام.",
             "phone": "",
-            "whatsapp": "",
+            "whatsapp": "07844112111",
             "email": "",
             "address": "",
             "working_hours": "",
             "map_url": "",
             "form_title": "أرسل لنا رسالة",
             "form_subtitle": "سجّل بياناتك ورسالتك وسيتواصل معك فريقنا في أقرب وقت.",
+        },
+        "social_links": {
+            "whatsapp": "",
+            "instagram": "",
+            "facebook": "",
+            "telegram": "",
+            "tiktok": "",
+            "youtube": "",
         },
         "footer": {
             "description": "جيبلي... طلبك يوصل بسرعة وأمان",
@@ -362,6 +372,12 @@ def _validate_and_sanitize_config(raw: dict) -> dict:
     footer = cfg.get("footer", {})
     footer["privacy_url"] = _sanitize_url(footer.get("privacy_url", ""), "footer.privacy_url")
     footer["terms_url"] = _sanitize_url(footer.get("terms_url", ""), "footer.terms_url")
+
+    social_links = cfg.get("social_links", {})
+    if isinstance(social_links, dict):
+        for sk in ("instagram", "facebook", "telegram", "tiktok", "youtube"):
+            social_links[sk] = _sanitize_url(social_links.get(sk, ""), f"social_links.{sk}")
+        social_links["whatsapp"] = str(social_links.get("whatsapp") or "").strip()[:40]
 
     return cfg
 

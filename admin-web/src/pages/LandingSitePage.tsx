@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
+  ArrowUp,
   Banknote,
   Bike,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   Clock,
   Compass,
   Download,
@@ -17,7 +19,6 @@ import {
   Map as MapIcon,
   MapPin,
   Menu,
-  MessageCircle,
   Phone,
   Route,
   Send,
@@ -71,6 +72,62 @@ function renderIcon(iconKey: string, size = 24, color = "#0A2351") {
   }
 }
 
+function toWhatsAppUrl(raw: string): string {
+  const digits = (raw || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("00964")) return `https://wa.me/${digits.slice(2)}`;
+  if (digits.startsWith("964")) return `https://wa.me/${digits}`;
+  if (digits.startsWith("07")) return `https://wa.me/964${digits.slice(1)}`;
+  return `https://wa.me/${digits}`;
+}
+
+function WhatsAppSvg({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.46 0 .1 5.36.1 11.96c0 2.11.55 4.17 1.6 5.98L0 24l6.24-1.64a11.94 11.94 0 0 0 5.82 1.49h.01c6.6 0 11.96-5.36 11.96-11.96 0-3.2-1.25-6.2-3.51-8.41ZM12.07 21.8h-.01a9.9 9.9 0 0 1-5.05-1.38l-.36-.22-3.7.97.99-3.61-.24-.37a9.87 9.87 0 0 1-1.52-5.23c0-5.46 4.44-9.9 9.9-9.9 2.64 0 5.13 1.03 7 2.9a9.84 9.84 0 0 1 2.9 7c0 5.46-4.44 9.84-9.91 9.84Zm5.43-7.42c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.42.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z" />
+    </svg>
+  );
+}
+
+function SocialSvg({ kind, size = 18 }: { kind: string; size?: number }) {
+  switch (kind) {
+    case "whatsapp":
+      return <WhatsAppSvg size={size} />;
+    case "instagram":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 2.16c3.2 0 3.58.01 4.85.07 1.17.05 1.8.25 2.22.41.56.22.96.48 1.38.9.42.42.68.82.9 1.38.16.42.36 1.05.41 2.22.06 1.27.07 1.65.07 4.85s-.01 3.58-.07 4.85c-.05 1.17-.25 1.8-.41 2.22a3.9 3.9 0 0 1-.9 1.38 3.9 3.9 0 0 1-1.38.9c-.42.16-1.05.36-2.22.41-1.27.06-1.65.07-4.85.07s-3.58-.01-4.85-.07c-1.17-.05-1.8-.25-2.22-.41a3.9 3.9 0 0 1-1.38-.9 3.9 3.9 0 0 1-.9-1.38c-.16-.42-.36-1.05-.41-2.22-.06-1.27-.07-1.65-.07-4.85s.01-3.58.07-4.85c.05-1.17.25-1.8.41-2.22.22-.56.48-.96.9-1.38.42-.42.82-.68 1.38-.9.42-.16 1.05-.36 2.22-.41 1.27-.06 1.65-.07 4.85-.07ZM12 0C8.74 0 8.33.01 7.05.07 5.78.13 4.9.33 4.14.63a5.9 5.9 0 0 0-2.12 1.38A5.9 5.9 0 0 0 .63 4.14C.33 4.9.13 5.78.07 7.05.01 8.33 0 8.74 0 12s.01 3.67.07 4.95c.06 1.27.26 2.15.56 2.91.31.8.72 1.47 1.38 2.12.66.66 1.33 1.07 2.12 1.38.76.3 1.64.5 2.91.56C8.33 23.99 8.74 24 12 24s3.67-.01 4.95-.07c1.27-.06 2.15-.26 2.91-.56a5.9 5.9 0 0 0 2.12-1.38 5.9 5.9 0 0 0 1.38-2.12c.3-.76.5-1.64.56-2.91.06-1.28.07-1.69.07-4.95s-.01-3.67-.07-4.95c-.06-1.27-.26-2.15-.56-2.91a5.9 5.9 0 0 0-1.38-2.12A5.9 5.9 0 0 0 19.86.63C19.1.33 18.22.13 16.95.07 15.67.01 15.26 0 12 0Zm0 5.84a6.16 6.16 0 1 0 0 12.32 6.16 6.16 0 0 0 0-12.32ZM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm7.84-10.4a1.44 1.44 0 1 1-2.88 0 1.44 1.44 0 0 1 2.88 0Z" />
+        </svg>
+      );
+    case "facebook":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M24 12.07C24 5.41 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.04V9.41c0-3.02 1.8-4.7 4.54-4.7 1.31 0 2.69.24 2.69.24v2.97h-1.51c-1.5 0-1.96.93-1.96 1.89v2.26h3.33l-.53 3.49h-2.8V24C19.61 23.1 24 18.1 24 12.07Z" />
+        </svg>
+      );
+    case "telegram":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 0C5.37 0 0 5.37 0 12s5.37 12 12 12 12-5.37 12-12S18.63 0 12 0Zm5.89 8.15-1.97 9.28c-.15.66-.54.82-1.09.51l-3-2.21-1.45 1.39c-.16.16-.3.3-.61.3l.22-3.05 5.56-5.02c.24-.21-.05-.33-.37-.12l-6.87 4.33-2.96-.92c-.64-.2-.65-.64.13-.95l11.57-4.46c.54-.19 1.01.13.84.92Z" />
+        </svg>
+      );
+    case "tiktok":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.29 0 .58.04.86.12V9.4a6.33 6.33 0 0 0-.86-.06A6.34 6.34 0 0 0 3.14 15.7a6.34 6.34 0 0 0 10.86 4.43 6.29 6.29 0 0 0 1.82-4.44V8.69a8.27 8.27 0 0 0 4.77 1.52V6.79a4.85 4.85 0 0 1-1-.1Z" />
+        </svg>
+      );
+    case "youtube":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81ZM9.55 15.57V8.43L15.82 12l-6.27 3.57Z" />
+        </svg>
+      );
+    default:
+      return <ExternalLink size={size} />;
+  }
+}
+
 function renderNavIcon(href: string) {
   if (href === "/contact") return <Phone size={17} />;
   if (href === "#services") return <Layers size={17} />;
@@ -87,6 +144,10 @@ export function LandingSitePage({
   const [config, setConfig] = useState<LandingConfig | null>(previewConfig);
   const [maintenance, setMaintenance] = useState<PublicMaintenancePayload | null>(null);
   const [loading, setLoading] = useState(!previewConfig);
+  const [preloaderState, setPreloaderState] = useState<"visible" | "hiding" | "gone">(
+    previewConfig ? "gone" : "visible"
+  );
+  const [showScrollTop, setShowScrollTop] = useState(false);
   const [route, setRoute] = useState<"/" | "/contact">(
     initialPath ?? (window.location.pathname.startsWith("/contact") ? "/contact" : "/")
   );
@@ -111,10 +172,12 @@ export function LandingSitePage({
     if (previewConfig) {
       setConfig(previewConfig);
       setLoading(false);
+      setPreloaderState("gone");
       return;
     }
     let cancelled = false;
-    fetch("/api/v1/support/public/landing/", { cache: "no-store" })
+    const minTimer = new Promise<void>((res) => window.setTimeout(res, 650));
+    const req = fetch("/api/v1/support/public/landing/", { cache: "no-store" })
       .then((r) => r.json())
       .then((json) => {
         if (!cancelled && json?.data?.config) {
@@ -124,14 +187,28 @@ export function LandingSitePage({
           setMaintenance(json.data.maintenance as PublicMaintenancePayload);
         }
       })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      .catch(() => {});
+
+    Promise.all([req, minTimer]).finally(() => {
+      if (cancelled) return;
+      setLoading(false);
+      setPreloaderState("hiding");
+      window.setTimeout(() => {
+        if (!cancelled) setPreloaderState("gone");
+      }, 420);
+    });
     return () => {
       cancelled = true;
     };
   }, [previewConfig]);
+
+  useEffect(() => {
+    function onScroll() {
+      setShowScrollTop(window.scrollY > 320);
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     function onPop() {
@@ -307,19 +384,19 @@ export function LandingSitePage({
 
   if (loading || !config) {
     return (
-      <div
-        className="jb-site"
-        style={{
-          background: "#FFFFFF",
-          color: "#0A2351",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontWeight: 800,
-          fontSize: "17px",
-        }}
-      >
-        جارٍ تحميل منصة جيبلي...
+      <div className="jb-preloader" dir="rtl" aria-label="جارٍ تحميل منصة جيبلي">
+        <div className="jb-preloader-ring">
+          <img src="/jeebli-logo.png" alt="جيبلي | JEEBLI" />
+        </div>
+        <div style={{ marginTop: "18px", color: "#FFC700", fontSize: "22px", fontWeight: 900 }}>
+          جيبلي | JEEBLI
+        </div>
+        <div style={{ marginTop: "4px", color: "rgba(255,255,255,0.82)", fontSize: "14px", fontWeight: 700 }}>
+          طلبك يوصل بسرعة وأمان...
+        </div>
+        <div className="jb-preloader-bar">
+          <span />
+        </div>
       </div>
     );
   }
@@ -329,9 +406,31 @@ export function LandingSitePage({
   const accent = config.brand.accent_color || "#FFC700";
   const vis = config.sections_visibility || {};
   const navLinks = (config.navbar.links || []).filter((l) => l.enabled !== false);
+  const whatsappRaw = (config.contact.whatsapp || config.social_links?.whatsapp || "").trim();
+  const whatsappHref = toWhatsAppUrl(whatsappRaw);
+  const showDesktopWhatsapp = Boolean(config.navbar.show_whatsapp_desktop !== false && whatsappHref);
   const showDesktopPhone = Boolean(
-    config.navbar.show_phone_desktop !== false && (config.contact.phone || "").trim()
+    !showDesktopWhatsapp && config.navbar.show_phone_desktop !== false && (config.contact.phone || "").trim()
   );
+
+  const socialItems = [
+    whatsappHref ? { key: "whatsapp", cls: "wa", label: "واتساب", href: whatsappHref } : null,
+    config.social_links?.instagram?.trim()
+      ? { key: "instagram", cls: "ig", label: "إنستغرام", href: config.social_links.instagram.trim() }
+      : null,
+    config.social_links?.facebook?.trim()
+      ? { key: "facebook", cls: "fb", label: "فيسبوك", href: config.social_links.facebook.trim() }
+      : null,
+    config.social_links?.telegram?.trim()
+      ? { key: "telegram", cls: "tg", label: "تيليغرام", href: config.social_links.telegram.trim() }
+      : null,
+    config.social_links?.tiktok?.trim()
+      ? { key: "tiktok", cls: "tt", label: "تيك توك", href: config.social_links.tiktok.trim() }
+      : null,
+    config.social_links?.youtube?.trim()
+      ? { key: "youtube", cls: "yt", label: "يوتيوب", href: config.social_links.youtube.trim() }
+      : null,
+  ].filter(Boolean) as Array<{ key: string; cls: string; label: string; href: string }>;
 
   // Real admin-entered stats ONLY; otherwise honest number-free pillars
   const realStats =
@@ -374,15 +473,15 @@ export function LandingSitePage({
                 </radialGradient>
               </defs>
               <rect width="1440" height="620" fill="url(#jbHeroGoldAura)" />
-              {/* Sweeping golden diagonal ribbon */}
+              {/* Sweeping golden diagonal ribbon — gracefully placed BELOW hero copy so text stays 100% readable */}
               <path
-                d="M -40 310 Q 260 540 720 490 T 1490 290 L 1490 345 Q 1080 565 680 530 T -40 385 Z"
+                d="M -40 345 Q 290 565 760 545 T 1490 420 L 1490 468 Q 1080 605 720 580 T -40 412 Z"
                 fill={accent}
-                fillOpacity="0.88"
+                fillOpacity="0.9"
               />
               {/* Sweeping navy ribbon underneath */}
               <path
-                d="M -40 375 Q 320 585 780 540 T 1490 345 L 1490 378 Q 1080 595 720 565 T -40 420 Z"
+                d="M -40 405 Q 340 600 800 582 T 1490 468 L 1490 496 Q 1080 622 740 602 T -40 442 Z"
                 fill={primary}
                 fillOpacity="0.92"
               />
@@ -757,22 +856,20 @@ export function LandingSitePage({
                 {config.faqs.items.map((faq, idx) => {
                   const isOpen = openFaqIdx === idx;
                   return (
-                    <div key={idx} className="jb-faq-item">
+                    <div key={idx} className={`jb-faq-item ${isOpen ? "open" : ""}`}>
                       <button
                         type="button"
                         className="jb-faq-btn"
                         aria-expanded={isOpen}
                         onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
                       >
-                        <span>{faq.question}</span>
-                        <ChevronDown
-                          size={18}
-                          style={{
-                            transform: isOpen ? "rotate(180deg)" : "none",
-                            transition: "transform 0.18s ease",
-                            flexShrink: 0,
-                          }}
-                        />
+                        <span className="jb-faq-q-wrap">
+                          <span className="jb-faq-num">{String(idx + 1).padStart(2, "0")}</span>
+                          <span>{faq.question}</span>
+                        </span>
+                        <span className="jb-faq-chev" aria-hidden="true">
+                          <ChevronDown size={18} />
+                        </span>
                       </button>
                       {isOpen && <div className="jb-faq-ans">{faq.answer}</div>}
                     </div>
@@ -824,6 +921,28 @@ export function LandingSitePage({
 
   return (
     <div className="jb-site">
+      {/* Branded Smooth Preloader Overlay */}
+      {preloaderState !== "gone" && (
+        <div
+          className={`jb-preloader ${preloaderState === "hiding" ? "hiding" : ""}`}
+          dir="rtl"
+          aria-hidden={preloaderState === "hiding"}
+        >
+          <div className="jb-preloader-ring">
+            <img src={config.brand.logo_url || "/jeebli-logo.png"} alt={config.brand.name_ar} />
+          </div>
+          <div style={{ marginTop: "18px", color: accent, fontSize: "22px", fontWeight: 900 }}>
+            {config.brand.name_ar} | {config.brand.name_en}
+          </div>
+          <div style={{ marginTop: "4px", color: "rgba(255,255,255,0.82)", fontSize: "14px", fontWeight: 700 }}>
+            {config.brand.tagline_ar}
+          </div>
+          <div className="jb-preloader-bar">
+            <span />
+          </div>
+        </div>
+      )}
+
       {previewConfig && (
         <div
           style={{
@@ -930,7 +1049,28 @@ export function LandingSitePage({
               </span>
             </button>
 
-            {/* Desktop ONLY customer service phone (hidden on mobile via CSS, shown only when admin enters a real phone) */}
+            {/* Desktop ONLY WhatsApp Chat Button beside Download CTA (hidden on mobile via CSS) */}
+            {showDesktopWhatsapp && (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="jb-nav-wa-desktop"
+                aria-label={`دردشة واتساب ${whatsappRaw}`}
+              >
+                <div>
+                  <div className="jb-nav-phone-label">{config.navbar.whatsapp_label || "واتساب"}</div>
+                  <div className="jb-nav-phone-val" dir="ltr">
+                    {whatsappRaw}
+                  </div>
+                </div>
+                <span className="jb-nav-wa-icon">
+                  <WhatsAppSvg size={16} />
+                </span>
+              </a>
+            )}
+
+            {/* Desktop ONLY customer service phone fallback */}
             {showDesktopPhone && (
               <a href={`tel:${config.contact.phone}`} className="jb-nav-phone-desktop">
                 <span className="jb-nav-phone-icon">
@@ -1004,7 +1144,7 @@ export function LandingSitePage({
               })}
             </nav>
 
-            <div style={{ paddingTop: "16px", borderTop: "1px solid #eef2f7" }}>
+            <div style={{ paddingTop: "16px", borderTop: "1px solid #eef2f7", display: "flex", flexDirection: "column", gap: "10px" }}>
               <button
                 type="button"
                 className="jb-nav-cta"
@@ -1025,6 +1165,31 @@ export function LandingSitePage({
                   <Download size={15} />
                 </span>
               </button>
+              {whatsappHref && (
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "9px",
+                    width: "100%",
+                    padding: "11px 16px",
+                    borderRadius: "999px",
+                    background: "#25D366",
+                    color: "#FFFFFF",
+                    fontWeight: 900,
+                    fontSize: "14px",
+                    textDecoration: "none",
+                  }}
+                >
+                  <WhatsAppSvg size={17} />
+                  <span>{config.navbar.whatsapp_label || "واتساب"}:</span>
+                  <span dir="ltr">{whatsappRaw}</span>
+                </a>
+              )}
             </div>
           </div>
         </div>
@@ -1060,13 +1225,23 @@ export function LandingSitePage({
                         </div>
                       )}
                       {config.contact.whatsapp && (
-                        <div className="jb-about-point">
-                          <MessageCircle size={18} color="#16a34a" />
+                        <a
+                          href={toWhatsAppUrl(config.contact.whatsapp)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="jb-about-point"
+                          style={{ textDecoration: "none" }}
+                        >
+                          <span style={{ color: "#25D366", display: "inline-flex" }}>
+                            <WhatsAppSvg size={18} />
+                          </span>
                           <div>
-                            <div style={{ fontSize: "12px", color: "#64748b" }}>واتساب</div>
-                            <span dir="ltr">{config.contact.whatsapp}</span>
+                            <div style={{ fontSize: "12px", color: "#64748b" }}>واتساب (اضغط للمحادثة)</div>
+                            <span dir="ltr" style={{ color: primary, fontWeight: 800 }}>
+                              {config.contact.whatsapp}
+                            </span>
                           </div>
-                        </div>
+                        </a>
                       )}
                       {config.contact.email && (
                         <div className="jb-about-point">
@@ -1115,6 +1290,29 @@ export function LandingSitePage({
                     <p style={{ color: "#64748b", fontSize: "14px", lineHeight: 1.8, margin: 0 }}>
                       يمكنك التواصل معنا مباشرة عبر نموذج الرسائل المجاور، وستصل رسالتك فوراً إلى فريق إدارة منصة جيبلي.
                     </p>
+                  )}
+
+                  {socialItems.length > 0 && (
+                    <div style={{ marginTop: "20px", paddingTop: "16px", borderTop: "1px solid #edf2f7" }}>
+                      <div style={{ fontSize: "13.5px", fontWeight: 900, color: primary, marginBottom: "10px" }}>
+                        تابعنا وتواصل معنا عبر منصات التواصل
+                      </div>
+                      <div className="jb-social-row">
+                        {socialItems.map((s) => (
+                          <a
+                            key={s.key}
+                            href={s.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`jb-social-btn ${s.cls}`}
+                            aria-label={s.label}
+                            title={s.label}
+                          >
+                            <SocialSvg kind={s.key} size={18} />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
                   )}
                 </div>
 
@@ -1264,23 +1462,44 @@ export function LandingSitePage({
         )}
       </main>
 
-      {/* ==================== CLEAN WHITE & NAVY FOOTER ==================== */}
-      <footer className="jb-footer">
+      {/* ==================== LUXURY DEEP NAVY & GOLD FOOTER ==================== */}
+      <footer className="jb-footer" style={{ background: `linear-gradient(155deg, ${secondary} 0%, ${primary} 60%, #0E2E66 100%)` }}>
         <div className="jb-container">
           <div className="jb-footer-grid">
-            <div>
-              <img
-                src={config.brand.logo_url || "/jeebli-logo.png"}
-                alt={config.brand.name_ar}
-                loading="lazy"
-                style={{ height: "48px", width: "auto", objectFit: "contain", marginBottom: "10px" }}
-              />
-              <p style={{ margin: 0, fontSize: "14px", lineHeight: 1.8, color: "#475569", fontWeight: 600 }}>
-                {config.footer.description}
+            {/* Brand Identity + Logo + Tagline + Social Media Buttons Underneath */}
+            <div className="jb-footer-brand-card">
+              <div className="jb-footer-logo-badge">
+                <img
+                  src={config.brand.logo_url || "/jeebli-logo.png"}
+                  alt={config.brand.name_ar}
+                  loading="lazy"
+                  style={{ height: "46px", width: "auto", objectFit: "contain", display: "block" }}
+                />
+              </div>
+              <p style={{ margin: 0, fontSize: "15px", lineHeight: 1.8, color: "#FFFFFF", fontWeight: 800 }}>
+                {config.footer.description || config.brand.tagline_ar}
               </p>
+              {socialItems.length > 0 && (
+                <div className="jb-social-row" aria-label="حسابات التواصل الاجتماعي">
+                  {socialItems.map((s) => (
+                    <a
+                      key={s.key}
+                      href={s.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`jb-social-btn ${s.cls}`}
+                      aria-label={s.label}
+                      title={s.label}
+                    >
+                      <SocialSvg kind={s.key} size={18} />
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
 
-            <div>
+            {/* Platform Links Column */}
+            <div className="jb-footer-col-card">
               <h4>روابط المنصة</h4>
               <div className="jb-footer-links">
                 {navLinks.map((lnk, idx) => (
@@ -1292,7 +1511,8 @@ export function LandingSitePage({
                       navigateTo(lnk.href);
                     }}
                   >
-                    {lnk.label}
+                    <ChevronLeft size={15} color={accent} />
+                    <span>{lnk.label}</span>
                   </a>
                 ))}
                 <a
@@ -1302,25 +1522,47 @@ export function LandingSitePage({
                     setModalOpen(true);
                   }}
                 >
-                  {config.navbar.download_button_label || "تحميل التطبيقات"}
+                  <ChevronLeft size={15} color={accent} />
+                  <span>{config.navbar.download_button_label || "تحميل التطبيقات"}</span>
                 </a>
               </div>
             </div>
 
-            <div>
+            {/* Contact & Policies Column */}
+            <div className="jb-footer-col-card">
               <h4>التواصل والسياسات</h4>
-              <div className="jb-footer-links">
-                {config.contact.email && <a href={`mailto:${config.contact.email}`}>{config.contact.email}</a>}
-                {config.contact.phone && (
-                  <a href={`tel:${config.contact.phone}`} dir="ltr" style={{ alignSelf: "flex-start" }}>
-                    {config.contact.phone}
-                  </a>
-                )}
-                {config.contact.working_hours && (
-                  <span style={{ fontSize: "13px", color: "#64748b", fontWeight: 600 }}>
-                    {config.contact.working_hours}
+              {whatsappHref && (
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="jb-footer-contact-pill"
+                >
+                  <span style={{ color: "#25D366", display: "inline-flex" }}>
+                    <WhatsAppSvg size={17} />
                   </span>
-                )}
+                  <span dir="ltr">{whatsappRaw}</span>
+                </a>
+              )}
+              {config.contact.phone && (
+                <a href={`tel:${config.contact.phone}`} className="jb-footer-contact-pill">
+                  <Phone size={16} color={accent} />
+                  <span dir="ltr">{config.contact.phone}</span>
+                </a>
+              )}
+              {config.contact.email && (
+                <a href={`mailto:${config.contact.email}`} className="jb-footer-contact-pill">
+                  <Mail size={16} color={accent} />
+                  <span dir="ltr">{config.contact.email}</span>
+                </a>
+              )}
+              {config.contact.working_hours && (
+                <div className="jb-footer-contact-pill" style={{ cursor: "default" }}>
+                  <Clock size={16} color={accent} />
+                  <span>{config.contact.working_hours}</span>
+                </div>
+              )}
+              <div className="jb-footer-links" style={{ marginTop: "10px" }}>
                 <a
                   href={config.footer.privacy_url || "/contact"}
                   onClick={(e) => {
@@ -1328,7 +1570,8 @@ export function LandingSitePage({
                     navigateTo(config.footer.privacy_url || "/contact");
                   }}
                 >
-                  {config.footer.privacy_label || "سياسة الخصوصية"}
+                  <ChevronLeft size={15} color={accent} />
+                  <span>{config.footer.privacy_label || "سياسة الخصوصية"}</span>
                 </a>
                 <a
                   href={config.footer.terms_url || "/contact"}
@@ -1337,7 +1580,8 @@ export function LandingSitePage({
                     navigateTo(config.footer.terms_url || "/contact");
                   }}
                 >
-                  {config.footer.terms_label || "الشروط والأحكام"}
+                  <ChevronLeft size={15} color={accent} />
+                  <span>{config.footer.terms_label || "الشروط والأحكام"}</span>
                 </a>
               </div>
             </div>
@@ -1349,6 +1593,19 @@ export function LandingSitePage({
           </div>
         </div>
       </footer>
+
+      {/* Floating Scroll-to-Top Button */}
+      {showScrollTop && (
+        <button
+          type="button"
+          className="jb-scroll-top"
+          aria-label="العودة إلى الأعلى"
+          title="العودة إلى الأعلى"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        >
+          <ArrowUp size={21} strokeWidth={2.6} />
+        </button>
+      )}
 
       <DownloadAppsModal open={modalOpen} onClose={() => setModalOpen(false)} config={config} />
     </div>
