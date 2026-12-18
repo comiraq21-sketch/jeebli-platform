@@ -415,14 +415,32 @@ export function SettingsPage({
     try {
       const res = await api.runConnectionTest();
       setConnTest(res);
-      notify(
-        res.overall_status === "error" ? "err" : "ok",
-        res.overall_status === "ok"
-          ? "اكتمل فحص السيرفر والاتصال: جميع الأنظمة تعمل بكفاءة."
-          : res.overall_status === "warn"
-            ? "اكتمل الفحص مع بعض الملاحظات التشغيلية."
-            : "تم رصد مشكلة تحتاج للمراجعة في فحص الاتصال."
-      );
+      const failedChecks = res.checks.filter((c) => c.status === "error");
+      const warnChecks = res.checks.filter((c) => c.status === "warn");
+      if (res.overall_status === "ok") {
+        notify(
+          "ok",
+          `اكتمل فحص السيرفر والاتصال (${res.checks.length}/${res.checks.length} ناجح): جميع خدمات AWS تعمل بكفاءة.`,
+          "save",
+          "جميع أنظمة السيرفر سليمة"
+        );
+      } else if (res.overall_status === "warn") {
+        const warnSummary = warnChecks.map((c) => `${c.label_ar}: ${c.detail_ar}`).join(" • ");
+        notify(
+          "ok",
+          warnSummary || "اكتمل الفحص مع بعض الملاحظات التشغيلية.",
+          "warn",
+          "اكتمل الفحص مع ملاحظات"
+        );
+      } else {
+        const errSummary = failedChecks.map((c) => `${c.label_ar} (${c.detail_ar})`).join(" • ");
+        notify(
+          "err",
+          errSummary || "تم رصد مشكلة تحتاج للمراجعة في فحص الاتصال.",
+          "error",
+          "تم رصد مشكلة في فحص السيرفر"
+        );
+      }
     } catch (e) {
       notify("err", e instanceof Error ? e.message : "تعذر تنفيذ اختبار الاتصال.");
     } finally {
