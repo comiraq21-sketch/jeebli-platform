@@ -8,7 +8,9 @@ import {
   Download,
   ExternalLink,
   Eye,
+  EyeOff,
   KeyRound,
+  Lock,
   MapPin,
   MessageSquare,
   Pencil,
@@ -164,6 +166,7 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
   // Customer Password Reset Modal (Step 3)
   const [resetPwdTarget, setResetPwdTarget] = useState<CustomerRecord | null>(null);
   const [resetAdminPassword, setResetAdminPassword] = useState("");
+  const [showResetAdminPassword, setShowResetAdminPassword] = useState(false);
   const [resetAdminTotp, setResetAdminTotp] = useState("");
   const [resetBusy, setResetBusy] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
@@ -1170,12 +1173,27 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
                     style={{ padding: "6px 12px", fontSize: "12.5px" }}
                     onClick={() => {
                       setNotifyTarget(drawerDetail);
-                      setNotifyChannel("PUSH");
+                      setNotifyChannel("IN_APP");
                       setNotifyTitle("");
                       setNotifyBody("");
+                      setNotifyConfirmStep(false);
                     }}
                   >
                     <Bell size={13} /> إرسال إشعار
+                  </button>
+                  <button
+                    className="btn btn-ghost"
+                    style={{ padding: "6px 12px", fontSize: "12.5px" }}
+                    onClick={() => {
+                      setResetPwdTarget(drawerDetail);
+                      setResetAdminPassword("");
+                      setShowResetAdminPassword(false);
+                      setResetAdminTotp("");
+                      setResetResult(null);
+                      setResetError(null);
+                    }}
+                  >
+                    <Lock size={13} color="#FFC700" /> إعادة تعيين كلمة المرور
                   </button>
                   <button
                     className="btn btn-ghost"
@@ -2081,7 +2099,16 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
         >
           <div
             className="modal-box"
-            style={{ maxWidth: "560px", width: "100%", padding: 0, overflow: "hidden" }}
+            style={{
+              width: "min(540px, calc(100vw - 32px))",
+              maxWidth: "540px",
+              maxHeight: "90dvh",
+              padding: 0,
+              overflow: "hidden",
+              display: "flex",
+              flexDirection: "column",
+              borderRadius: "18px",
+            }}
             onClick={(e) => e.stopPropagation()}
           >
             {/* JEEBLI Navy Header */}
@@ -2089,40 +2116,55 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
               style={{
                 background: "linear-gradient(135deg, #0D1B3E 0%, #172E66 100%)",
                 borderBottom: "1px solid rgba(255, 199, 0, 0.4)",
-                padding: "16px 18px",
+                padding: "14px 18px",
                 color: "#FFFFFF",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                gap: "10px",
+                gap: "12px",
+                flexShrink: 0,
               }}
             >
-              <div>
-                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 900, display: "flex", alignItems: "center", gap: "8px" }}>
+              <div style={{ minWidth: 0 }}>
+                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 900, display: "flex", alignItems: "center", gap: "8px", color: "#FFFFFF" }}>
                   <Bell size={18} color="#FFC700" />
                   <span>إرسال إشعار مباشر للعميل</span>
                 </h3>
-                <div style={{ fontSize: "12.5px", color: "#CBD5E1", marginTop: "3px" }}>
-                  المستقبِل: <strong style={{ color: "#FFC700" }}>{notifyTarget.full_name || notifyTarget.phone}</strong>
+                <div style={{ fontSize: "12px", color: "#CBD5E1", marginTop: "3px" }}>
+                  رسالة فورية مرتبطة بحساب العميل وسجل الإشعارات
                 </div>
               </div>
               <button
                 type="button"
-                className="icon-action-btn"
-                aria-label="إغلاق نافذة الإشعار المباشر"
-                style={{ color: "#FFFFFF", borderColor: "rgba(255,255,255,0.25)" }}
+                aria-label="إغلاق نافذة إرسال إشعار مباشر"
+                style={{
+                  minWidth: "44px",
+                  minHeight: "44px",
+                  width: "44px",
+                  height: "44px",
+                  borderRadius: "12px",
+                  background: "#FFFFFF",
+                  color: "#0D1B3E",
+                  border: "1.5px solid #E2E8F0",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
                 onClick={() => {
                   setNotifyTarget(null);
                   setNotifyConfirmStep(false);
                 }}
               >
-                <X size={16} />
+                <X size={20} color="#0D1B3E" strokeWidth={2.5} />
               </button>
             </div>
 
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                if (notifyChannel === "PUSH") return;
                 if (!notifyConfirmStep) {
                   setNotifyConfirmStep(true);
                   return;
@@ -2130,151 +2172,246 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
                 setNotifyConfirmStep(false);
                 void handleSendNotify(e);
               }}
-              style={{ padding: "16px 18px 18px", display: "flex", flexDirection: "column", gap: "12px" }}
+              style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}
             >
-              {/* 3 Channel Cards */}
-              <div>
-                <label className="form-label" style={{ marginBottom: "6px", display: "block" }}>اختر قناة الإرسال</label>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: "8px" }}>
-                  {(
-                    [
-                      { key: "IN_APP", title: "داخل التطبيق", desc: "يصل فوراً لصندوق الإشعارات", badge: "متاح" },
-                      { key: "PUSH", title: "Push فوري", desc: "تنبيه على شاشة الهاتف", badge: "يتطلب تفعيل Push" },
-                      { key: "SMS", title: "رسالة SMS", desc: "رسالة نصية للهاتف", badge: "وضع تجريبي" },
-                    ] as const
-                  ).map((ch) => {
-                    const active = notifyChannel === ch.key;
-                    return (
-                      <button
-                        key={ch.key}
-                        type="button"
-                        onClick={() => {
-                          setNotifyChannel(ch.key);
-                          setNotifyConfirmStep(false);
-                        }}
-                        style={{
-                          padding: "10px",
-                          borderRadius: "12px",
-                          border: active ? "2px solid #FFC700" : "1px solid var(--border-subtle)",
-                          background: active ? "rgba(255, 199, 0, 0.12)" : "var(--bg-card-elevated)",
-                          color: "var(--text-primary)",
-                          textAlign: "right",
-                          cursor: "pointer",
-                        }}
-                      >
-                        <div style={{ fontSize: "13px", fontWeight: 800 }}>{ch.title}</div>
-                        <div style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "2px" }}>{ch.desc}</div>
-                        <div style={{ fontSize: "10.5px", fontWeight: 700, color: ch.key === "IN_APP" ? "#10B981" : "#F59E0B", marginTop: "4px" }}>
-                          {ch.badge}
-                        </div>
-                      </button>
-                    );
-                  })}
+              <div style={{ padding: "16px 18px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "12px", flex: 1 }}>
+                {/* Recipient Card */}
+                <div
+                  style={{
+                    padding: "11px 13px",
+                    borderRadius: "12px",
+                    background: "var(--bg-card-elevated)",
+                    border: "1px solid var(--border-subtle)",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "8px",
+                  }}
+                >
+                  <div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                      <strong style={{ fontSize: "13.5px" }}>{notifyTarget.full_name || "عميل بدون اسم"}</strong>
+                      {(notifyTarget.full_name?.includes("TEST") || notifyTarget.email?.includes("test")) && (
+                        <span style={{ fontSize: "10.5px", fontWeight: 800, padding: "1px 7px", borderRadius: "999px", background: "rgba(245, 158, 11, 0.18)", color: "#D97706" }}>
+                          TEST
+                        </span>
+                      )}
+                    </div>
+                    <div dir="ltr" style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "2px", textAlign: "right" }}>
+                      {notifyTarget.phone}
+                    </div>
+                  </div>
+                  <span style={{ fontSize: "11px", fontWeight: 800, padding: "4px 9px", borderRadius: "999px", background: "rgba(16, 185, 129, 0.14)", color: "#059669" }}>
+                    داخل التطبيق: متاح • Push: غير مسجل
+                  </span>
                 </div>
-              </div>
 
-              {/* Quick Templates */}
-              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
-                <span style={{ fontSize: "11.5px", color: "var(--text-secondary)", fontWeight: 700 }}>قوالب سريعة:</span>
-                {[
-                  { label: "عرض خاص", t: "عرض خاص لك من جيبلي!", b: "استمتع بتوصيل سريع ومميز على طلبك القادم من مطاعم جيبلي." },
-                  { label: "طلبك في الطريق", t: "طلبك في الطريق إليك", b: "مندوب جيبلي في طريقه لتسليم طلبك، يرجى إبقاء الهاتف متاحاً." },
-                  { label: "تذكير", t: "تحديث مهم من منصة جيبلي", b: "شكراً لاستخدامك منصة جيبلي، فريق الدعم بخدمتك دائماً." },
-                ].map((tpl) => (
-                  <button
-                    key={tpl.label}
-                    type="button"
-                    className="btn btn-ghost"
-                    style={{ padding: "4px 9px", fontSize: "11.5px" }}
-                    onClick={() => {
-                      setNotifyTitle(tpl.t);
-                      setNotifyBody(tpl.b);
-                      setNotifyConfirmStep(false);
+                {/* 3 Channel Cards */}
+                <div>
+                  <label className="form-label" style={{ marginBottom: "6px", display: "block" }}>اختر قناة الإرسال</label>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: "8px" }}>
+                    {(
+                      [
+                        { key: "IN_APP", title: "داخل التطبيق", desc: "يصل فوراً لصندوق الإشعارات", badge: "متاح وجاهز", available: true },
+                        { key: "PUSH", title: "Push فوري", desc: "تنبيه على شاشة الهاتف", badge: "لا يوجد جهاز Push مسجل", available: false },
+                        { key: "SMS", title: "رسالة SMS", desc: "رسالة نصية للهاتف", badge: "وضع تجريبي آمن", available: true },
+                      ] as const
+                    ).map((ch) => {
+                      const active = notifyChannel === ch.key;
+                      return (
+                        <button
+                          key={ch.key}
+                          type="button"
+                          onClick={() => {
+                            setNotifyChannel(ch.key);
+                            setNotifyConfirmStep(false);
+                          }}
+                          style={{
+                            padding: "10px",
+                            borderRadius: "12px",
+                            border: active ? "2px solid #FFC700" : "1px solid var(--border-subtle)",
+                            background: active ? "rgba(255, 199, 0, 0.12)" : "var(--bg-card-elevated)",
+                            color: "var(--text-primary)",
+                            textAlign: "right",
+                            cursor: "pointer",
+                            opacity: ch.available ? 1 : 0.78,
+                          }}
+                        >
+                          <div style={{ fontSize: "13px", fontWeight: 800 }}>{ch.title}</div>
+                          <div style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "2px" }}>{ch.desc}</div>
+                          <div style={{ fontSize: "10.5px", fontWeight: 700, color: ch.key === "IN_APP" ? "#059669" : ch.available ? "#D97706" : "#DC2626", marginTop: "4px" }}>
+                            {ch.badge}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {notifyChannel === "PUSH" && (
+                  <div
+                    role="alert"
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "10px",
+                      background: "rgba(239, 68, 68, 0.1)",
+                      border: "1px solid rgba(239, 68, 68, 0.35)",
+                      color: "#DC2626",
+                      fontSize: "12.5px",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "8px",
                     }}
                   >
-                    {tpl.label}
-                  </button>
-                ))}
-              </div>
+                    <span>قناة Push غير متاحة حالياً لهذا العميل (لا يوجد رمز جهاز مسجل). اختر «داخل التطبيق» للإرسال المضمون.</span>
+                    <button
+                      type="button"
+                      className="btn btn-yellow"
+                      style={{ padding: "5px 10px", fontSize: "11.5px", minHeight: "34px" }}
+                      onClick={() => {
+                        setNotifyChannel("IN_APP");
+                        setNotifyConfirmStep(false);
+                      }}
+                    >
+                      التبديل إلى داخل التطبيق
+                    </button>
+                  </div>
+                )}
 
-              <div className="form-field">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <label className="form-label">عنوان الإشعار *</label>
-                  <span dir="ltr" style={{ fontSize: "11px", color: "var(--text-muted)" }}>{notifyTitle.length}/80</span>
+                {/* Quick Templates */}
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+                  <span style={{ fontSize: "11.5px", color: "var(--text-secondary)", fontWeight: 700 }}>قوالب سريعة:</span>
+                  {[
+                    { label: "عرض خاص", t: "عرض خاص لك من جيبلي!", b: "استمتع بتوصيل سريع ومميز على طلبك القادم من مطاعم جيبلي." },
+                    { label: "طلبك في الطريق", t: "طلبك في الطريق إليك", b: "مندوب جيبلي في طريقه لتسليم طلبك، يرجى إبقاء الهاتف متاحاً." },
+                    { label: "تذكير", t: "تحديث مهم من منصة جيبلي", b: "شكراً لاستخدامك منصة جيبلي، فريق الدعم بخدمتك دائماً." },
+                  ].map((tpl) => (
+                    <button
+                      key={tpl.label}
+                      type="button"
+                      className="btn btn-ghost"
+                      style={{ padding: "5px 10px", fontSize: "11.5px", minHeight: "34px" }}
+                      onClick={() => {
+                        setNotifyTitle(tpl.t);
+                        setNotifyBody(tpl.b);
+                        setNotifyConfirmStep(false);
+                      }}
+                    >
+                      {tpl.label}
+                    </button>
+                  ))}
                 </div>
-                <input
-                  className="form-control"
-                  maxLength={80}
-                  placeholder="مثال: عرض خاص لك من جيبلي!"
-                  value={notifyTitle}
-                  onChange={(e) => {
-                    setNotifyTitle(e.target.value);
-                    setNotifyConfirmStep(false);
-                  }}
-                  required
-                />
-              </div>
 
-              <div className="form-field">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <label className="form-label">نص الرسالة *</label>
-                  <span dir="ltr" style={{ fontSize: "11px", color: "var(--text-muted)" }}>{notifyBody.length}/300</span>
+                <div className="form-field">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <label className="form-label" htmlFor="direct-notify-title">عنوان الإشعار *</label>
+                    <span dir="ltr" style={{ fontSize: "11px", color: "var(--text-muted)" }}>{notifyTitle.length}/80</span>
+                  </div>
+                  <input
+                    id="direct-notify-title"
+                    className="form-control"
+                    maxLength={80}
+                    placeholder="مثال: عرض خاص لك من جيبلي!"
+                    value={notifyTitle}
+                    onChange={(e) => {
+                      setNotifyTitle(e.target.value);
+                      setNotifyConfirmStep(false);
+                    }}
+                    required
+                  />
                 </div>
-                <textarea
-                  rows={3}
-                  maxLength={300}
-                  className="form-control"
-                  placeholder="اكتب محتوى الرسالة للعميل..."
-                  value={notifyBody}
-                  onChange={(e) => {
-                    setNotifyBody(e.target.value);
-                    setNotifyConfirmStep(false);
-                  }}
-                  required
-                />
-              </div>
 
-              {/* Live Phone Notification Preview */}
-              {(notifyTitle.trim() || notifyBody.trim()) && (
+                <div className="form-field">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <label className="form-label" htmlFor="direct-notify-body">نص الرسالة *</label>
+                    <span dir="ltr" style={{ fontSize: "11px", color: "var(--text-muted)" }}>{notifyBody.length}/300</span>
+                  </div>
+                  <textarea
+                    id="direct-notify-body"
+                    rows={3}
+                    maxLength={300}
+                    className="form-control"
+                    placeholder="اكتب محتوى الرسالة للعميل..."
+                    value={notifyBody}
+                    onChange={(e) => {
+                      setNotifyBody(e.target.value);
+                      setNotifyConfirmStep(false);
+                    }}
+                    required
+                  />
+                </div>
+
+                {/* Live Phone Notification Preview */}
                 <div
                   style={{
                     background: "linear-gradient(135deg, #0D1B3E 0%, #152857 100%)",
                     borderRadius: "14px",
-                    padding: "11px 14px",
+                    padding: "12px 14px",
                     color: "#FFFFFF",
-                    border: "1px solid rgba(255, 199, 0, 0.35)",
+                    border: "1px solid rgba(255, 199, 0, 0.4)",
                   }}
                 >
-                  <div style={{ fontSize: "10.5px", color: "#FFC700", fontWeight: 800, marginBottom: "4px" }}>
-                    معاينة حية على هاتف العميل • جيبلي (الآن)
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "6px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                      <span style={{ width: "20px", height: "20px", borderRadius: "6px", background: "#FFC700", color: "#0D1B3E", fontWeight: 900, fontSize: "11px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                        ج
+                      </span>
+                      <span style={{ fontSize: "11px", color: "#FFC700", fontWeight: 800 }}>معاينة حية • جيبلي JEEBLI</span>
+                    </div>
+                    <span style={{ fontSize: "10.5px", color: "#CBD5E1" }}>الآن</span>
                   </div>
-                  <div style={{ fontSize: "13px", fontWeight: 800 }}>{notifyTitle.trim() || "عنوان الإشعار"}</div>
-                  <div style={{ fontSize: "12px", color: "#CBD5E1", marginTop: "2px", lineHeight: 1.5 }}>
-                    {notifyBody.trim() || "نص الإشعار..."}
+                  <div style={{ fontSize: "13.5px", fontWeight: 800 }}>{notifyTitle.trim() || "عنوان الإشعار سيظهر هنا"}</div>
+                  <div style={{ fontSize: "12px", color: "#E2E8F0", marginTop: "3px", lineHeight: 1.55 }}>
+                    {notifyBody.trim() || "نص الرسالة سيظهر للعميل بهذا الشكل داخل التطبيق."}
                   </div>
                 </div>
-              )}
 
-              {notifyConfirmStep && (
-                <div
-                  style={{
-                    padding: "10px 12px",
-                    borderRadius: "10px",
-                    background: "rgba(255, 199, 0, 0.14)",
-                    border: "1px solid rgba(255, 199, 0, 0.45)",
-                    fontSize: "12.5px",
-                    lineHeight: 1.6,
-                  }}
-                >
-                  <strong>تأكيد قبل الإرسال:</strong> سيتم إرسال إشعار عبر قناة <strong>{notifyChannel}</strong> إلى{" "}
-                  <strong>{notifyTarget.full_name || notifyTarget.phone}</strong>. اضغط «تأكيد الإرسال الآن» للمتابعة.
-                </div>
-              )}
+                {notifyConfirmStep && notifyChannel !== "PUSH" && (
+                  <div
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "10px",
+                      background: "rgba(255, 199, 0, 0.14)",
+                      border: "1px solid rgba(255, 199, 0, 0.45)",
+                      fontSize: "12.5px",
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    <strong>تأكيد قبل الإرسال:</strong> سيتم إرسال إشعار عبر قناة{" "}
+                    <strong>{notifyChannel === "IN_APP" ? "داخل التطبيق" : "رسالة SMS"}</strong> إلى{" "}
+                    <strong>{notifyTarget.full_name || notifyTarget.phone}</strong>. اضغط «تأكيد الإرسال الآن» للمتابعة.
+                  </div>
+                )}
+              </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "4px" }}>
+              {/* Sticky Footer — Always Visible */}
+              <div
+                style={{
+                  padding: "12px 18px",
+                  borderTop: "1px solid var(--border-subtle)",
+                  background: "var(--bg-card)",
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  gap: "10px",
+                  flexShrink: 0,
+                }}
+              >
                 <button
                   type="button"
-                  className="btn btn-ghost"
+                  style={{
+                    minHeight: "44px",
+                    padding: "0 16px",
+                    borderRadius: "12px",
+                    background: "#FFFFFF",
+                    color: "#0D1B3E",
+                    border: "1.5px solid #0D1B3E",
+                    fontWeight: 800,
+                    fontSize: "13px",
+                    cursor: "pointer",
+                  }}
                   onClick={() => {
                     setNotifyTarget(null);
                     setNotifyConfirmStep(false);
@@ -2285,7 +2422,8 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
                 <button
                   type="submit"
                   className="btn btn-yellow"
-                  disabled={sendingNotify || !notifyTitle.trim() || !notifyBody.trim()}
+                  style={{ minHeight: "44px", padding: "0 18px", fontWeight: 900 }}
+                  disabled={sendingNotify || notifyChannel === "PUSH" || !notifyTitle.trim() || !notifyBody.trim()}
                 >
                   {sendingNotify ? "جارٍ الإرسال..." : notifyConfirmStep ? "تأكيد الإرسال الآن" : "مراجعة وإرسال الإشعار"}
                 </button>
@@ -2295,7 +2433,7 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
         </div>
       )}
 
-      {/* Customer Password Reset Modal (Step 3) */}
+      {/* Customer Password Reset Modal — Professional JEEBLI Redesign (Step 3) */}
       {resetPwdTarget && (
         <div
           className="modal-backdrop"
@@ -2305,119 +2443,300 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
             setResetError(null);
           }}
         >
-          <div className="modal-box" style={{ maxWidth: "460px", width: "100%" }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-              <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 900 }}>إعادة تعيين كلمة مرور العميل</h3>
+          <div
+            className="modal-box"
+            style={{
+              width: "min(480px, calc(100vw - 32px))",
+              maxWidth: "480px",
+              maxHeight: "90dvh",
+              padding: 0,
+              overflow: "hidden",
+              display: "flex",
+              flexDirection: "column",
+              borderRadius: "18px",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Deep Navy Header */}
+            <div
+              style={{
+                background: "linear-gradient(135deg, #0D1B3E 0%, #172E66 100%)",
+                borderBottom: "1px solid rgba(255, 199, 0, 0.4)",
+                padding: "14px 18px",
+                color: "#FFFFFF",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "12px",
+                flexShrink: 0,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
+                <div
+                  style={{
+                    width: "38px",
+                    height: "38px",
+                    borderRadius: "11px",
+                    background: "rgba(255, 199, 0, 0.16)",
+                    border: "1px solid rgba(255, 199, 0, 0.45)",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  <Lock size={19} color="#FFC700" />
+                </div>
+                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 900, color: "#FFFFFF" }}>
+                  إعادة تعيين كلمة مرور العميل
+                </h3>
+              </div>
               <button
                 type="button"
-                className="icon-action-btn"
                 aria-label="إغلاق نافذة إعادة تعيين كلمة المرور"
+                style={{
+                  minWidth: "44px",
+                  minHeight: "44px",
+                  width: "44px",
+                  height: "44px",
+                  borderRadius: "12px",
+                  background: "#FFFFFF",
+                  color: "#0D1B3E",
+                  border: "1.5px solid #E2E8F0",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
                 onClick={() => {
                   setResetPwdTarget(null);
                   setResetResult(null);
                   setResetError(null);
                 }}
               >
-                <X size={16} />
+                <X size={20} color="#0D1B3E" strokeWidth={2.5} />
               </button>
             </div>
-            <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginBottom: "12px" }}>
-              العميل المستهدف: <strong>{resetPwdTarget.full_name || resetPwdTarget.phone}</strong>
+
+            {/* Scrollable Body */}
+            <div style={{ padding: "16px 18px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "12px", flex: 1 }}>
+              {/* Target Customer Summary Card */}
+              <div
+                style={{
+                  padding: "11px 13px",
+                  borderRadius: "12px",
+                  background: "var(--bg-card-elevated)",
+                  border: "1px solid var(--border-subtle)",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: "8px",
+                }}
+              >
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                    <strong style={{ fontSize: "14px" }}>{resetPwdTarget.full_name || "عميل بدون اسم"}</strong>
+                    {(resetPwdTarget.full_name?.includes("TEST") || resetPwdTarget.email?.includes("test")) && (
+                      <span style={{ fontSize: "10.5px", fontWeight: 800, padding: "1px 7px", borderRadius: "999px", background: "rgba(245, 158, 11, 0.18)", color: "#D97706" }}>
+                        TEST
+                      </span>
+                    )}
+                  </div>
+                  <div dir="ltr" style={{ fontSize: "12.5px", color: "var(--text-secondary)", marginTop: "2px", textAlign: "right" }}>
+                    {resetPwdTarget.phone}
+                  </div>
+                </div>
+                <span className={`status-badge ${resetPwdTarget.is_active ? "badge-green" : "badge-red"}`}>
+                  {resetPwdTarget.is_active ? "حساب نشط" : "حساب موقوف"}
+                </span>
+              </div>
+
+              {resetError && (
+                <div role="alert" style={{ padding: "10px 12px", borderRadius: "10px", background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.35)", color: "#DC2626", fontSize: "12.5px", fontWeight: 700 }}>
+                  {resetError}
+                </div>
+              )}
+
+              {!resetResult ? (
+                <>
+                  {/* Security Warning Box */}
+                  <div
+                    style={{
+                      padding: "11px 14px",
+                      borderRadius: "12px",
+                      background: "rgba(255, 199, 0, 0.12)",
+                      border: "1px solid rgba(255, 199, 0, 0.45)",
+                      fontSize: "12.5px",
+                      lineHeight: 1.7,
+                      color: "var(--text-primary)",
+                    }}
+                  >
+                    <strong style={{ display: "block", marginBottom: "4px" }}>تنبيه أمني قبل التنفيذ:</strong>
+                    <ul style={{ margin: 0, paddingInlineStart: "18px" }}>
+                      <li>إصدار كلمة مرور مؤقتة لمرة واحدة تتطلب التغيير عند أول دخول.</li>
+                      <li>إنهاء جميع الجلسات النشطة للعميل فوراً على كل الأجهزة.</li>
+                      <li>تسجيل العملية بالكامل في سجل التدقيق الأمني.</li>
+                    </ul>
+                  </div>
+
+                  <div className="form-field">
+                    <label className="form-label" htmlFor="reset-admin-pwd">كلمة مرور حسابك الإداري</label>
+                    <div style={{ position: "relative" }}>
+                      <input
+                        id="reset-admin-pwd"
+                        type={showResetAdminPassword ? "text" : "password"}
+                        className="form-control"
+                        autoComplete="current-password"
+                        style={{ paddingInlineEnd: "44px" }}
+                        value={resetAdminPassword}
+                        onChange={(e) => setResetAdminPassword(e.target.value)}
+                        placeholder="أدخل كلمة مرورك الإدارية"
+                      />
+                      <button
+                        type="button"
+                        aria-label={showResetAdminPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                        onClick={() => setShowResetAdminPassword((v) => !v)}
+                        style={{
+                          position: "absolute",
+                          top: "50%",
+                          insetInlineEnd: "6px",
+                          transform: "translateY(-50%)",
+                          width: "34px",
+                          height: "34px",
+                          borderRadius: "8px",
+                          border: "none",
+                          background: "transparent",
+                          color: "var(--text-secondary)",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          cursor: "pointer",
+                        }}
+                      >
+                        {showResetAdminPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="form-field">
+                    <label className="form-label" htmlFor="reset-admin-totp">أو رمز MFA الحالي (6 أرقام)</label>
+                    <input
+                      id="reset-admin-totp"
+                      type="text"
+                      inputMode="numeric"
+                      dir="ltr"
+                      maxLength={6}
+                      className="form-control"
+                      style={{ textAlign: "center", fontSize: "17px", letterSpacing: "0.28em", fontWeight: 800 }}
+                      value={resetAdminTotp}
+                      onChange={(e) => setResetAdminTotp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      placeholder="000000"
+                    />
+                    <div style={{ fontSize: "11.5px", color: "var(--text-secondary)", marginTop: "4px" }}>
+                      يكفي إدخال كلمة مرورك الإدارية أو رمز المصادقة الثنائية (MFA) لتأكيد العملية.
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  <div style={{ padding: "12px", borderRadius: "12px", background: "rgba(16, 185, 129, 0.12)", border: "1px solid rgba(16, 185, 129, 0.35)", fontSize: "13px" }}>
+                    تمت إعادة التعيين بنجاح وإنهاء <strong>{resetResult.revoked_sessions}</strong> جلسة نشطة للعميل.
+                  </div>
+                  <div style={{ padding: "12px", borderRadius: "12px", background: "var(--bg-card-elevated)", border: "1px solid var(--border-gold)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                    <div>
+                      <div style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>كلمة المرور المؤقتة (تُعرض مرة واحدة فقط):</div>
+                      <code dir="ltr" style={{ fontSize: "15.5px", fontWeight: 900, color: "#FFC700" }}>{resetResult.temporary_password}</code>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      style={{ padding: "6px 12px", fontSize: "12px", minHeight: "38px" }}
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(resetResult.temporary_password);
+                        showToast("success", "تم نسخ كلمة المرور المؤقتة.");
+                      }}
+                    >
+                      نسخ
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {resetError && (
-              <div role="alert" style={{ padding: "9px 12px", borderRadius: "10px", background: "rgba(239,68,68,0.14)", color: "#EF4444", fontSize: "12.5px", marginBottom: "10px" }}>
-                {resetError}
-              </div>
-            )}
-
-            {!resetResult ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                <div style={{ fontSize: "12.5px", color: "var(--text-secondary)", lineHeight: 1.65, padding: "10px", borderRadius: "10px", background: "var(--bg-card-elevated)" }}>
-                  سيتم توليد كلمة مرور مؤقتة تُعرض لمرة واحدة فقط وإنهاء جميع جلسات العميل الحالية وتسجيل العملية في سجل التدقيق. يرجى تأكيد هويتك الإدارية أولاً:
-                </div>
-                <div className="form-field">
-                  <label className="form-label">كلمة مرور حسابك الإداري</label>
-                  <input
-                    type="password"
-                    className="form-control"
-                    autoComplete="current-password"
-                    value={resetAdminPassword}
-                    onChange={(e) => setResetAdminPassword(e.target.value)}
-                    placeholder="أدخل كلمة مرورك الإدارية"
-                  />
-                </div>
-                <div className="form-field">
-                  <label className="form-label">أو رمز MFA الحالي (6 أرقام)</label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    dir="ltr"
-                    maxLength={6}
-                    className="form-control"
-                    value={resetAdminTotp}
-                    onChange={(e) => setResetAdminTotp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    placeholder="000000"
-                  />
-                </div>
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "4px" }}>
-                  <button type="button" className="btn btn-ghost" onClick={() => setResetPwdTarget(null)}>
-                    إلغاء
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-yellow"
-                    disabled={resetBusy || (!resetAdminPassword.trim() && resetAdminTotp.length < 6)}
-                    onClick={async () => {
-                      setResetBusy(true);
-                      setResetError(null);
-                      try {
-                        const res = await api.resetCustomerPassword(resetPwdTarget.id, {
-                          admin_password: resetAdminPassword || undefined,
-                          admin_totp_code: resetAdminTotp || undefined,
-                        });
-                        setResetResult({
-                          temporary_password: res.temporary_password,
-                          revoked_sessions: res.revoked_sessions,
-                        });
-                        setResetAdminPassword("");
-                        setResetAdminTotp("");
-                      } catch (err) {
-                        setResetError(err instanceof Error ? err.message : "تعذر إعادة تعيين كلمة المرور.");
-                      } finally {
-                        setResetBusy(false);
-                      }
-                    }}
-                  >
-                    {resetBusy ? "جارٍ التنفيذ..." : "تأكيد وإصدار كلمة مرور مؤقتة"}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                <div style={{ padding: "12px", borderRadius: "12px", background: "rgba(16, 185, 129, 0.12)", border: "1px solid rgba(16, 185, 129, 0.35)", fontSize: "13px" }}>
-                  تمت إعادة التعيين بنجاح وإنهاء <strong>{resetResult.revoked_sessions}</strong> جلسة نشطة للعميل.
-                </div>
-                <div style={{ padding: "12px", borderRadius: "12px", background: "var(--bg-card-elevated)", border: "1px solid var(--border-gold)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
-                  <div>
-                    <div style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>كلمة المرور المؤقتة (تُعرض مرة واحدة فقط):</div>
-                    <code dir="ltr" style={{ fontSize: "15px", fontWeight: 900, color: "#FFC700" }}>{resetResult.temporary_password}</code>
+            {/* Footer */}
+            <div
+              style={{
+                padding: "12px 18px",
+                borderTop: "1px solid var(--border-subtle)",
+                background: "var(--bg-card)",
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
+                flexShrink: 0,
+              }}
+            >
+              {!resetResult ? (
+                <>
+                  {!resetAdminPassword.trim() && resetAdminTotp.length < 6 && (
+                    <div style={{ fontSize: "11.5px", color: "var(--text-secondary)", textAlign: "center" }}>
+                      أدخل كلمة المرور أو رمز MFA للتفعيل
+                    </div>
+                  )}
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+                    <button
+                      type="button"
+                      style={{
+                        minHeight: "44px",
+                        padding: "0 16px",
+                        borderRadius: "12px",
+                        background: "#FFFFFF",
+                        color: "#0D1B3E",
+                        border: "1.5px solid #0D1B3E",
+                        fontWeight: 800,
+                        fontSize: "13px",
+                        cursor: "pointer",
+                      }}
+                      onClick={() => setResetPwdTarget(null)}
+                    >
+                      إلغاء
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-yellow"
+                      style={{ minHeight: "44px", padding: "0 18px", fontWeight: 900 }}
+                      disabled={resetBusy || (!resetAdminPassword.trim() && resetAdminTotp.length < 6)}
+                      onClick={async () => {
+                        setResetBusy(true);
+                        setResetError(null);
+                        try {
+                          const res = await api.resetCustomerPassword(resetPwdTarget.id, {
+                            admin_password: resetAdminPassword || undefined,
+                            admin_totp_code: resetAdminTotp || undefined,
+                          });
+                          setResetResult({
+                            temporary_password: res.temporary_password,
+                            revoked_sessions: res.revoked_sessions,
+                          });
+                          setResetAdminPassword("");
+                          setResetAdminTotp("");
+                        } catch (err) {
+                          setResetError(err instanceof Error ? err.message : "تعذر إعادة تعيين كلمة المرور.");
+                        } finally {
+                          setResetBusy(false);
+                        }
+                      }}
+                    >
+                      {resetBusy ? "جارٍ التنفيذ..." : "تأكيد وإصدار كلمة مرور مؤقتة"}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    style={{ padding: "5px 10px", fontSize: "12px" }}
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(resetResult.temporary_password);
-                      showToast("success", "تم نسخ كلمة المرور المؤقتة.");
-                    }}
-                  >
-                    نسخ
-                  </button>
-                </div>
+                </>
+              ) : (
                 <button
                   type="button"
                   className="btn btn-yellow"
+                  style={{ minHeight: "44px", width: "100%", fontWeight: 900 }}
                   onClick={() => {
                     setResetPwdTarget(null);
                     setResetResult(null);
@@ -2425,8 +2744,8 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
                 >
                   تم (إغلاق وإخفاء كلمة المرور)
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       )}

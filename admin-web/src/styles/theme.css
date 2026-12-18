@@ -6649,3 +6649,45 @@ input[type="checkbox"].settings-switch:checked::after {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==================== MOBILE TOPBAR «المزيد» & LIVE CHAT PANE SWITCHING ==================== */
+.topbar-mobile-more {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .topbar-desktop-only {
+    display: none !important;
+  }
+
+  .topbar-mobile-more {
+    display: inline-flex;
+  }
+}
+
+.livechat-mobile-back-btn {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .livechat-workspace {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .livechat-workspace.mobile-list-active .livechat-stream-pane,
+  .livechat-workspace.mobile-list-active .livechat-context-pane {
+    display: none !important;
+  }
+
+  .livechat-workspace.mobile-chat-active .livechat-queue-pane {
+    display: none !important;
+  }
+
+  .livechat-workspace.mobile-chat-active .livechat-context-pane {
+    display: none !important;
+  }
+
+  .livechat-mobile-back-btn {
+    display: inline-flex !important;
+  }
+}

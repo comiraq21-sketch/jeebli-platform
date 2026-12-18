@@ -131,7 +131,6 @@ interface SharedStyleProps {
 function SecretInput({
   value,
   onChange,
-  placeholder,
   inputStyle,
 }: {
   value: string;
@@ -139,16 +138,48 @@ function SecretInput({
   placeholder?: string;
   inputStyle: React.CSSProperties;
 }) {
+  const isMaskedFromServer = Boolean(value && value.startsWith("••••"));
+  const last4 = isMaskedFromServer ? value.replace(/^•+/, "") : "";
+  const isConfigured = isMaskedFromServer || Boolean(value && value.trim().length > 0);
+  const displayVal = isMaskedFromServer ? "" : value;
+
   return (
-    <input
-      type="password"
-      dir="ltr"
-      autoComplete="new-password"
-      placeholder={placeholder}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      style={inputStyle}
-    />
+    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", fontSize: "11.5px" }}>
+        <span
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "5px",
+            padding: "2px 9px",
+            borderRadius: "999px",
+            fontWeight: 800,
+            background: isConfigured ? "rgba(16, 185, 129, 0.14)" : "rgba(148, 163, 184, 0.18)",
+            color: isConfigured ? "#059669" : "var(--text-secondary)",
+            border: `1px solid ${isConfigured ? "rgba(16, 185, 129, 0.35)" : "var(--border-subtle)"}`,
+          }}
+        >
+          {isMaskedFromServer
+            ? `مضبوط${last4 ? ` (ينتهي بـ ${last4})` : ""}`
+            : isConfigured
+              ? "سيُحفظ عند النشر (كتابة فقط)"
+              : "غير مضبوط"}
+        </span>
+      </div>
+      <input
+        type="password"
+        dir="ltr"
+        autoComplete="new-password"
+        placeholder={
+          isMaskedFromServer
+            ? "أدخل قيمة جديدة للاستبدال فقط (السر الحالي محمي في الخادم)"
+            : "أدخل المفتاح هنا (لا يُعرض بعد الحفظ)"
+        }
+        value={displayVal}
+        onChange={(e) => onChange(e.target.value)}
+        style={inputStyle}
+      />
+    </div>
   );
 }
 

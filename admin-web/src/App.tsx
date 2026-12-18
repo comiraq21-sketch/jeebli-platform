@@ -439,6 +439,11 @@ export function App() {
         lang={lang}
         onToggleLang={() => setLang((l) => (l === "ar" ? "en" : "ar"))}
         onBack={closeCustomerAppSettings}
+        onOpenZones={openStandaloneZonesPricing}
+        onOpenGeneralSettings={() => {
+          closeCustomerAppSettings();
+          setActiveNav("settings");
+        }}
       />
     );
   }
@@ -503,6 +508,10 @@ export function App() {
         lang={lang}
         onBack={closeRiderAppSettings}
         onOpenZones={openStandaloneZonesPricing}
+        onOpenGeneralSettings={() => {
+          closeRiderAppSettings();
+          setActiveNav("settings");
+        }}
       />
     );
   }

@@ -1194,10 +1194,30 @@ export function SettingsPage({
                 </button>
                 <button
                   type="button"
-                  className="btn btn-danger"
                   disabled={testDataBusy || !testDataStatus?.active}
+                  aria-label="حذف كل البيانات التجريبية (TEST)"
+                  style={{
+                    minHeight: "44px",
+                    padding: "0 16px",
+                    borderRadius: "12px",
+                    background: testDataStatus?.active ? "#DC2626" : "#94A3B8",
+                    color: "#FFFFFF",
+                    border: "1.5px solid #B91C1C",
+                    fontWeight: 800,
+                    fontSize: "13px",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "7px",
+                    cursor: testDataBusy || !testDataStatus?.active ? "not-allowed" : "pointer",
+                    opacity: testDataBusy || !testDataStatus?.active ? 0.6 : 1,
+                    boxShadow: testDataStatus?.active ? "0 6px 16px rgba(220, 38, 38, 0.28)" : "none",
+                  }}
                   onClick={async () => {
-                    if (!window.confirm("تأكيد صريح: هل تريد حذف جميع البيانات التجريبية (TEST) فقط دفعة واحدة؟ لن يتم المساس بأي بيانات حقيقية أو بحساب المالك.")) {
+                    const c = testDataStatus?.counts;
+                    const summaryText = c
+                      ? `\n\nالسجلات التي ستُحذف:\n• عملاء TEST: ${c.customers}\n• مندوبون TEST: ${c.riders}\n• مطاعم TEST: ${c.merchants}\n• طلبات TEST: ${c.orders}\n• موظفون TEST: ${c.staff}\n• محادثات TEST: ${c.chat_threads}`
+                      : "";
+                    if (!window.confirm(`تأكيد صريح: هل تريد حذف جميع البيانات التجريبية (TEST) فقط دفعة واحدة؟ لن يتم المساس بأي بيانات حقيقية أو بحساب المالك.${summaryText}`)) {
                       return;
                     }
                     setTestDataBusy(true);
@@ -1213,8 +1233,8 @@ export function SettingsPage({
                     }
                   }}
                 >
-                  <Trash2 size={14} />
-                  حذف كل البيانات التجريبية (TEST)
+                  <Trash2 size={15} color="#FFFFFF" />
+                  <span>حذف كل البيانات التجريبية (TEST)</span>
                 </button>
               </div>
             </div>

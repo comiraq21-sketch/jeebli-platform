@@ -301,7 +301,7 @@ def get_user_effective_permissions(user: User) -> list[str]:
 def user_has_permission(user: User, code: str) -> bool:
     if not user or not user.is_authenticated:
         return False
-    if user.is_superuser or user.has_role(RoleCode.ADMIN_SUPER):
+    if getattr(user, "is_platform_owner", False) or user.is_superuser:
         return True
     return code in set(get_user_effective_permissions(user))
 

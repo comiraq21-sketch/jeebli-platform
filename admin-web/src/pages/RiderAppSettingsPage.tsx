@@ -120,12 +120,14 @@ const SECTIONS: Array<{ key: SectionKey; title: string; desc: string; icon: type
 export function RiderAppSettingsPage({
   onBack,
   onOpenZones,
+  onOpenGeneralSettings,
 }: {
   theme: "dark" | "light";
   onToggleTheme: () => void;
   lang: "ar" | "en";
   onBack: () => void;
   onOpenZones?: () => void;
+  onOpenGeneralSettings?: () => void;
 }) {
   const [activeSection, setActiveSection] = useState<SectionKey>("offers_timeouts");
   const [sectionSearch, setSectionSearch] = useState("");
@@ -167,7 +169,7 @@ export function RiderAppSettingsPage({
       emitActionFeedback({
         kind: "save",
         title: "تم حفظ إعدادات تطبيق المندوب",
-        message: "تم تطبيق التغييرات فوراً على نقطة /api/v1/support/public/rider-app-config/ لتصل لتطبيق جيبلي مندوب دون إعادة بناء.",
+        message: "تم تطبيق التغييرات فوراً لتصل إلى تطبيق جيبلي مندوب دون إعادة بناء.",
         priority: "explicit",
       });
     } catch (e) {
@@ -187,8 +189,40 @@ export function RiderAppSettingsPage({
     if (!q) return true;
     return s.title.toLowerCase().includes(q) || s.desc.toLowerCase().includes(q);
   });
+
+  useEffect(() => {
+    if (sectionSearch.trim() && filteredSections.length > 0 && !filteredSections.some((s) => s.key === activeSection)) {
+      setActiveSection(filteredSections[0].key);
+    }
+  }, [sectionSearch, filteredSections, activeSection]);
+
   const activeMeta = SECTIONS.find((s) => s.key === activeSection) ?? SECTIONS[0];
   const ActiveIcon = activeMeta.icon;
+
+  function renderSwitchControl(checked: boolean, onChange: (val: boolean) => void) {
+    return (
+      <span style={{ display: "inline-flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+        <span
+          style={{
+            fontSize: "11px",
+            fontWeight: 800,
+            padding: "2px 8px",
+            borderRadius: "999px",
+            background: checked ? "rgba(16, 185, 129, 0.16)" : "rgba(148, 163, 184, 0.18)",
+            color: checked ? "#059669" : "var(--text-secondary)",
+          }}
+        >
+          {checked ? "مفعّل" : "معطّل"}
+        </span>
+        <input
+          type="checkbox"
+          className="settings-switch"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+      </span>
+    );
+  }
 
   return (
     <div style={{ minHeight: "100dvh", background: "var(--bg-body)", color: "var(--text-primary)", display: "flex", flexDirection: "column" }}>
@@ -258,9 +292,9 @@ export function RiderAppSettingsPage({
               minHeight: "44px",
               padding: "0 14px",
               borderRadius: "12px",
-              background: "rgba(255, 255, 255, 0.14)",
-              color: "#FFFFFF",
-              border: "1.5px solid rgba(255, 255, 255, 0.42)",
+              background: "#FFFFFF",
+              color: "#0D1B3E",
+              border: "1.5px solid #E2E8F0",
               fontWeight: 800,
               fontSize: "13px",
               display: "inline-flex",
@@ -271,7 +305,7 @@ export function RiderAppSettingsPage({
             onClick={() => void loadConfig()}
             disabled={loading}
           >
-            <RefreshCw size={15} color="#FFFFFF" />
+            <RefreshCw size={15} color="#0D1B3E" />
             <span>تحديث</span>
           </button>
           <button
@@ -415,12 +449,9 @@ export function RiderAppSettingsPage({
                   ).map(([k, lbl]) => (
                     <label key={k} className={`settings-toggle-card ${cfg.account_verification[k] ? "is-on" : ""}`}>
                       <span style={{ fontSize: "13px", fontWeight: 700 }}>{lbl}</span>
-                      <input
-                        type="checkbox"
-                        className="settings-switch"
-                        checked={Boolean(cfg.account_verification[k])}
-                        onChange={(e) => updateSec("account_verification", { [k]: e.target.checked })}
-                      />
+                      {renderSwitchControl(Boolean(cfg.account_verification[k]), (val) =>
+                        updateSec("account_verification", { [k]: val })
+                      )}
                     </label>
                   ))}
                 </div>
@@ -476,33 +507,44 @@ export function RiderAppSettingsPage({
 
               {activeSection === "offers_timeouts" && (
                 <>
+                  <div style={{ padding: "12px 14px", borderRadius: "12px", background: "rgba(255,199,0,0.1)", border: "1px solid rgba(255,199,0,0.35)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                    <span style={{ fontSize: "12.5px", fontWeight: 700 }}>
+                      مصدر الحقيقة للقواعد التشغيلية المشتركة (مهلة قبول العرض ونصف قطر التوزيع) هو «الإعدادات العامة». القيم أدناه للعرض المرجعي مع إمكانية ضبط خصائص تطبيق المندوب الخاصة.
+                    </span>
+                    {onOpenGeneralSettings && (
+                      <button type="button" className="btn btn-yellow" style={{ padding: "6px 12px", fontSize: "12px", minHeight: "36px" }} onClick={onOpenGeneralSettings}>
+                        <ExternalLink size={14} /> عدّل في المصدر (الإعدادات العامة)
+                      </button>
+                    )}
+                  </div>
                   <div className="settings-form-grid">
                     <div className="settings-field">
-                      <label>مهلة قبول العرض من المندوب (ثانية)</label>
+                      <label>مهلة قبول العرض (قراءة من المصدر — ثانية)</label>
                       <input
                         type="number"
-                        min={10}
-                        max={300}
+                        dir="ltr"
+                        readOnly
                         className="form-control"
+                        style={{ opacity: 0.82, cursor: "not-allowed" }}
                         value={cfg.offers_timeouts.offer_accept_timeout_sec}
-                        onChange={(e) => updateSec("offers_timeouts", { offer_accept_timeout_sec: Number(e.target.value || 45) })}
                       />
                     </div>
                     <div className="settings-field">
-                      <label>نصف قطر إرسال العروض (كم)</label>
+                      <label>نصف قطر إرسال العروض (قراءة من المصدر — كم)</label>
                       <input
                         type="number"
-                        min={1}
-                        max={50}
+                        dir="ltr"
+                        readOnly
                         className="form-control"
+                        style={{ opacity: 0.82, cursor: "not-allowed" }}
                         value={cfg.offers_timeouts.offer_radius_km}
-                        onChange={(e) => updateSec("offers_timeouts", { offer_radius_km: Number(e.target.value || 8) })}
                       />
                     </div>
                     <div className="settings-field">
                       <label>الحد الأقصى للطلبات المتزامنة للمندوب</label>
                       <input
                         type="number"
+                        dir="ltr"
                         min={1}
                         max={15}
                         className="form-control"
@@ -514,6 +556,7 @@ export function RiderAppSettingsPage({
                       <label>فاصل إعادة العرض (ثانية)</label>
                       <input
                         type="number"
+                        dir="ltr"
                         min={5}
                         max={300}
                         className="form-control"
@@ -524,12 +567,9 @@ export function RiderAppSettingsPage({
                   </div>
                   <label className={`settings-toggle-card ${cfg.offers_timeouts.auto_dispatch_enabled ? "is-on" : ""}`}>
                     <span style={{ fontSize: "13px", fontWeight: 700 }}>تفعيل التوزيع التلقائي للطلبات على أقرب مندوب متاح</span>
-                    <input
-                      type="checkbox"
-                      className="settings-switch"
-                      checked={cfg.offers_timeouts.auto_dispatch_enabled}
-                      onChange={(e) => updateSec("offers_timeouts", { auto_dispatch_enabled: e.target.checked })}
-                    />
+                    {renderSwitchControl(cfg.offers_timeouts.auto_dispatch_enabled, (val) =>
+                      updateSec("offers_timeouts", { auto_dispatch_enabled: val })
+                    )}
                   </label>
                 </>
               )}
@@ -620,16 +660,26 @@ export function RiderAppSettingsPage({
 
               {activeSection === "cash_settlement" && (
                 <>
+                  <div style={{ padding: "12px 14px", borderRadius: "12px", background: "rgba(255,199,0,0.1)", border: "1px solid rgba(255,199,0,0.35)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                    <span style={{ fontSize: "12.5px", fontWeight: 700 }}>
+                      سقف الذمة النقدية الموحد للمندوبين (rider_cash_limit_iqd) يُدار من مصدر الحقيقة الوحيد في «الإعدادات العامة ← المالية والتسويات» لمنع التضارب.
+                    </span>
+                    {onOpenGeneralSettings && (
+                      <button type="button" className="btn btn-yellow" style={{ padding: "6px 12px", fontSize: "12px", minHeight: "36px" }} onClick={onOpenGeneralSettings}>
+                        <ExternalLink size={14} /> عدّل في المصدر (الإعدادات العامة)
+                      </button>
+                    )}
+                  </div>
                   <div className="settings-form-grid">
                     <div className="settings-field">
-                      <label>سقف الذمة النقدية المحمولة للمندوب (د.ع)</label>
+                      <label>سقف الذمة النقدية الموحد للمندوب (قراءة فقط — د.ع)</label>
                       <input
                         type="number"
-                        min={0}
-                        max={5000000}
+                        dir="ltr"
+                        readOnly
                         className="form-control"
+                        style={{ opacity: 0.82, cursor: "not-allowed" }}
                         value={cfg.cash_settlement.rider_cash_limit_iqd}
-                        onChange={(e) => updateSec("cash_settlement", { rider_cash_limit_iqd: Number(e.target.value || 0) })}
                       />
                     </div>
                     <div className="settings-field">

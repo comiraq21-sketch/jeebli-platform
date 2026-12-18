@@ -100,12 +100,20 @@ export function WalletsFinancePage({ onChanged }: { onChanged?: () => void }) {
   const [summary, setSummary] = useState<FinanceSummaryRecord | null>(null);
   const [wallets, setWallets] = useState<WalletRecord[]>([]);
   const [walletsPagination, setWalletsPagination] = useState<PaginationMeta | null>(null);
+  const [walletsPageSize, setWalletsPageSize] = useState<number>(() => {
+    try { return Number(window.localStorage.getItem("jeebli_ps_wallets")) || 20; } catch { return 20; }
+  });
   const [topups, setTopups] = useState<TopUpRecord[]>([]);
   const [topupsPagination, setTopupsPagination] = useState<PaginationMeta | null>(null);
+  const [topupsPageSize, setTopupsPageSize] = useState<number>(() => {
+    try { return Number(window.localStorage.getItem("jeebli_ps_topups")) || 20; } catch { return 20; }
+  });
   const [globalLedger, setGlobalLedger] = useState<WalletLedgerRecord[]>([]);
   const [ledgerPagination, setLedgerPagination] = useState<PaginationMeta | null>(null);
   const [ledgerPage, setLedgerPage] = useState(1);
-  const [ledgerPageSize, setLedgerPageSize] = useState(20);
+  const [ledgerPageSize, setLedgerPageSize] = useState<number>(() => {
+    try { return Number(window.localStorage.getItem("jeebli_ps_ledger")) || 20; } catch { return 20; }
+  });
   const [rules, setRules] = useState<CommissionRuleRecord[]>([]);
   const [recons, setRecons] = useState<ReconciliationRecord[]>([]);
   const [settings, setSettings] = useState<FinanceSettingsRecord | null>(null);
@@ -175,6 +183,7 @@ export function WalletsFinancePage({ onChanged }: { onChanged?: () => void }) {
       setLedgerPagination(glRes.pagination);
       setLedgerPage(glRes.pagination.page);
       setLedgerPageSize(glRes.pagination.page_size);
+      try { window.localStorage.setItem("jeebli_ps_ledger", String(glRes.pagination.page_size)); } catch { /* ignore */ }
     } catch (e) {
       showToast("error", e instanceof Error ? e.message : "تعذر تحميل دفتر القيود.");
     }
@@ -188,11 +197,11 @@ export function WalletsFinancePage({ onChanged }: { onChanged?: () => void }) {
         page: String(ledgerPage),
         page_size: String(ledgerPageSize),
       });
-      const wQs = new URLSearchParams({ page: "1", page_size: "20" });
+      const wQs = new URLSearchParams({ page: "1", page_size: String(walletsPageSize) });
       if (walletSearch.trim()) wQs.set("search", walletSearch.trim());
       if (walletTypeFilter) wQs.set("wallet_type", walletTypeFilter);
 
-      const tQs = new URLSearchParams({ page: "1", page_size: "20" });
+      const tQs = new URLSearchParams({ page: "1", page_size: String(topupsPageSize) });
       if (topupStatusFilter) tQs.set("status", topupStatusFilter);
       if (topupMethodFilter) tQs.set("method", topupMethodFilter);
 
@@ -767,15 +776,32 @@ export function WalletsFinancePage({ onChanged }: { onChanged?: () => void }) {
                 <PaginationBar
                   pagination={walletsPagination}
                   loading={loading}
-                  onPageChange={(p) =>
+                  onPageChange={(p) => {
+                    const q = new URLSearchParams({ page: String(p), page_size: String(walletsPageSize) });
+                    if (walletSearch.trim()) q.set("search", walletSearch.trim());
+                    if (walletTypeFilter) q.set("wallet_type", walletTypeFilter);
                     void api
-                      .getWalletsPage(`page=${p}&page_size=${walletsPagination?.page_size ?? 20}`)
+                      .getWalletsPage(q.toString())
                       .then((res) => {
                         setWallets(res.items);
                         setWalletsPagination(res.pagination);
                       })
-                      .catch((e) => showToast("error", e instanceof Error ? e.message : "تعذر تحميل المحافظ."))
-                  }
+                      .catch((e) => showToast("error", e instanceof Error ? e.message : "تعذر تحميل المحافظ."));
+                  }}
+                  onPageSizeChange={(size) => {
+                    setWalletsPageSize(size);
+                    try { window.localStorage.setItem("jeebli_ps_wallets", String(size)); } catch { /* ignore */ }
+                    const q = new URLSearchParams({ page: "1", page_size: String(size) });
+                    if (walletSearch.trim()) q.set("search", walletSearch.trim());
+                    if (walletTypeFilter) q.set("wallet_type", walletTypeFilter);
+                    void api
+                      .getWalletsPage(q.toString())
+                      .then((res) => {
+                        setWallets(res.items);
+                        setWalletsPagination(res.pagination);
+                      })
+                      .catch((e) => showToast("error", e instanceof Error ? e.message : "تعذر تحميل المحافظ."));
+                  }}
                 />
               </div>
             )}
@@ -933,15 +959,32 @@ export function WalletsFinancePage({ onChanged }: { onChanged?: () => void }) {
                 <PaginationBar
                   pagination={topupsPagination}
                   loading={loading}
-                  onPageChange={(p) =>
+                  onPageChange={(p) => {
+                    const q = new URLSearchParams({ page: String(p), page_size: String(topupsPageSize) });
+                    if (topupStatusFilter) q.set("status", topupStatusFilter);
+                    if (topupMethodFilter) q.set("method", topupMethodFilter);
                     void api
-                      .getTopUpsPage(`page=${p}&page_size=${topupsPagination?.page_size ?? 20}`)
+                      .getTopUpsPage(q.toString())
                       .then((res) => {
                         setTopups(res.items);
                         setTopupsPagination(res.pagination);
                       })
-                      .catch((e) => showToast("error", e instanceof Error ? e.message : "تعذر تحميل طلبات التعبئة."))
-                  }
+                      .catch((e) => showToast("error", e instanceof Error ? e.message : "تعذر تحميل طلبات التعبئة."));
+                  }}
+                  onPageSizeChange={(size) => {
+                    setTopupsPageSize(size);
+                    try { window.localStorage.setItem("jeebli_ps_topups", String(size)); } catch { /* ignore */ }
+                    const q = new URLSearchParams({ page: "1", page_size: String(size) });
+                    if (topupStatusFilter) q.set("status", topupStatusFilter);
+                    if (topupMethodFilter) q.set("method", topupMethodFilter);
+                    void api
+                      .getTopUpsPage(q.toString())
+                      .then((res) => {
+                        setTopups(res.items);
+                        setTopupsPagination(res.pagination);
+                      })
+                      .catch((e) => showToast("error", e instanceof Error ? e.message : "تعذر تحميل طلبات التعبئة."));
+                  }}
                 />
               </div>
             )}

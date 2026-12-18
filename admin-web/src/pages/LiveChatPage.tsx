@@ -655,8 +655,12 @@ export function LiveChatPage({
         </div>
       )}
 
-      {/* 3-Column Full-Height Workspace */}
-      <div className={`livechat-workspace ${showContextPane ? "" : "context-hidden"}`}>
+      {/* 3-Column Full-Height Workspace — Clean Mobile Pane Switching */}
+      <div
+        className={`livechat-workspace ${showContextPane ? "" : "context-hidden"} ${
+          activeThread ? "mobile-chat-active" : "mobile-list-active"
+        }`}
+      >
         {/* Queue Pane */}
         <aside className="livechat-queue-pane">
           <div className="livechat-queue-header">
@@ -817,6 +821,15 @@ export function LiveChatPage({
               {/* Single Compact Thread Header */}
               <div className="livechat-thread-header">
                 <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost livechat-mobile-back-btn"
+                    aria-label="العودة إلى قائمة المحادثات"
+                    style={{ minHeight: "36px", padding: "4px 10px", fontSize: "12px", flexShrink: 0 }}
+                    onClick={() => setSelectedId(null)}
+                  >
+                    المحادثات
+                  </button>
                   <ParticipantAvatar type={activeThread.participant_type} />
                   <div style={{ minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "7px", flexWrap: "wrap" }}>

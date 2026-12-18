@@ -241,3 +241,44 @@ def test_customer_password_reset_rbac_reauth_pagination_all_and_phone_masking():
     pag = all_res.json()["meta"]["pagination"]
     assert pag["is_all_mode"] is True
     assert pag["page_size"] == 500
+
+    # 6. Server-side API phone masking across Customers list, Customer detail & Staff list
+    from apps.accounts.models import Permission, UserPermissionOverride
+    from apps.accounts.rbac import ensure_default_rbac
+
+    ensure_default_rbac()
+    restricted_super = User.objects.create_user(
+        phone="+9647000088009",
+        password="SuperPassword!123",
+        full_name="TEST - مدير عام بدون رؤية الهاتف",
+        is_staff=True,
+        is_superuser=False,
+        is_platform_owner=False,
+    )
+    restricted_super.user_roles.get_or_create(role=ensure_role(RoleCode.ADMIN_SUPER))
+    view_phone_perm = Permission.objects.get(code="customers.view_phone")
+    UserPermissionOverride.objects.create(user=restricted_super, permission=view_phone_perm, is_granted=False)
+    restricted_client = _auth_client(restricted_super)
+
+    # Customers list & detail return masked phone from API for restricted ADMIN_SUPER
+    cust_list = restricted_client.get("/api/v1/accounts/admin/customers/")
+    assert cust_list.status_code == 200
+    matched = [c for c in cust_list.json()["data"] if c["id"] == str(test_cust.id)]
+    assert matched and "•••••" in matched[0]["phone"]
+
+    cust_detail = restricted_client.get(f"/api/v1/accounts/admin/customers/{test_cust.id}/")
+    assert cust_detail.status_code == 200
+    assert "•••••" in cust_detail.json()["data"]["phone"]
+
+    # Staff list masks other staff phones for restricted ADMIN_SUPER & hides Platform Owner
+    staff_list = restricted_client.get("/api/v1/accounts/admin/staff/")
+    assert staff_list.status_code == 200
+    staff_rows = staff_list.json()["data"]
+    assert all(s["id"] != str(owner.id) for s in staff_rows)
+    sup_row = [s for s in staff_rows if s["id"] == str(support_emp.id)]
+    assert sup_row and "•••••" in sup_row[0]["phone"]
+
+    # Owner still receives full unmasked phone from API
+    owner_detail = owner_client.get(f"/api/v1/accounts/admin/customers/{test_cust.id}/")
+    assert owner_detail.status_code == 200
+    assert owner_detail.json()["data"]["phone"] == "+9647000088002"

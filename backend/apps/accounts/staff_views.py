@@ -36,6 +36,7 @@ from apps.accounts.rbac import (
     get_grouped_permission_catalog,
     get_role_baseline_permissions,
     get_user_effective_permissions,
+    mask_phone_for_viewer,
     user_has_permission,
 )
 from apps.accounts.serializers import AdminAuditLogSerializer, UserSessionSerializer
@@ -127,7 +128,7 @@ def _staff_queryset(viewer: User | None = None):
     return qs
 
 
-def _serialize_staff_user(u: User) -> dict:
+def _serialize_staff_user(u: User, viewer: User | None = None) -> dict:
     admin_roles = sorted(
         rc for rc in u.role_codes if rc in PLATFORM_ADMIN_ROLES
     )
@@ -141,11 +142,12 @@ def _serialize_staff_user(u: User) -> dict:
     ).count()
     audit_actions_count = AdminAuditLog.objects.filter(actor=u).count()
     custom_overrides_count = u.permission_overrides.count()
+    phone_display = u.phone if (viewer is None or viewer.id == u.id) else mask_phone_for_viewer(u.phone, viewer)
 
     return {
         "id": str(u.id),
         "full_name": u.full_name,
-        "phone": u.phone,
+        "phone": phone_display,
         "email": u.email,
         "preferred_language": u.preferred_language,
         "is_active": u.is_active,
@@ -163,7 +165,7 @@ def _serialize_staff_user(u: User) -> dict:
     }
 
 
-def _build_user_permissions_payload(target: User) -> dict:
+def _build_user_permissions_payload(target: User, viewer: User | None = None) -> dict:
     ensure_default_rbac()
     baseline = sorted(get_role_baseline_permissions(target))
     effective = get_user_effective_permissions(target)
@@ -175,10 +177,11 @@ def _build_user_permissions_payload(target: User) -> dict:
     if target.is_superuser and RoleCode.ADMIN_SUPER not in admin_roles:
         admin_roles = sorted(set(admin_roles + [RoleCode.ADMIN_SUPER]))
     roles_ar = [ROLE_LABELS.get(rc, (rc, rc))[0] for rc in admin_roles]
+    phone_display = target.phone if (viewer is None or viewer.id == target.id) else mask_phone_for_viewer(target.phone, viewer)
     return {
         "user_id": str(target.id),
-        "full_name": target.full_name or target.phone,
-        "phone": target.phone,
+        "full_name": target.full_name or phone_display,
+        "phone": phone_display,
         "roles": admin_roles,
         "roles_ar": roles_ar,
         "is_superuser": target.is_superuser,
@@ -267,7 +270,7 @@ class AdminStaffListCreateView(APIView):
         return paginate_queryset_response(
             qs.distinct(),
             request,
-            lambda page: [_serialize_staff_user(u) for u in page],
+            lambda page: [_serialize_staff_user(u, viewer=request.user) for u in page],
         )
 
     def post(self, request):
@@ -351,7 +354,7 @@ class AdminStaffDetailView(APIView):
         logs = AdminAuditLog.objects.filter(actor=target).select_related("actor").order_by("-created_at")[:25]
         return api_success(
             {
-                "staff": _serialize_staff_user(target),
+                "staff": _serialize_staff_user(target, viewer=request.user),
                 "sessions": UserSessionSerializer(sessions, many=True).data,
                 "recent_audit_logs": AdminAuditLogSerializer(logs, many=True).data,
             }
@@ -528,7 +531,7 @@ class AdminStaffPermissionsView(APIView):
         _assert_can_manage_staff(request.user)
         target = get_object_or_404(_staff_queryset(), id=pk)
         _guard_platform_owner_target(request, target, "VIEW_PERMISSIONS")
-        return api_success(_build_user_permissions_payload(target))
+        return api_success(_build_user_permissions_payload(target, viewer=request.user))
 
     def put(self, request, pk):
         _assert_can_manage_staff(request.user)

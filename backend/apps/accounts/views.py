@@ -695,7 +695,7 @@ class AdminRiderExportView(APIView):
 
     def get(self, request):
         qs = _filter_and_sort_riders(_build_rider_queryset(), request.query_params)[:1000]
-        serialized = AdminRiderListSerializer(qs, many=True).data
+        serialized = AdminRiderListSerializer(qs, many=True, context={"request": request}).data
 
         resp = HttpResponse(content_type="text/csv; charset=utf-8")
         resp["Content-Disposition"] = 'attachment; filename="jeebli-riders.csv"'
@@ -1105,7 +1105,7 @@ class AdminCustomerExportView(APIView):
 
     def get(self, request):
         qs = _filter_and_sort_customers(_build_customer_queryset(), request.query_params)
-        serializer = AdminCustomerSerializer(qs, many=True)
+        serializer = AdminCustomerSerializer(qs, many=True, context={"request": request})
 
         response = HttpResponse(content_type="text/csv; charset=utf-8-sig")
         response["Content-Disposition"] = 'attachment; filename="jeebli-customers.csv"'
@@ -1256,7 +1256,7 @@ class AdminCustomerDetailView(APIView):
 
     def get(self, request, pk):
         customer = get_object_or_404(_build_customer_queryset(), id=pk)
-        base = AdminCustomerSerializer(customer).data
+        base = AdminCustomerSerializer(customer, context={"request": request}).data
 
         recent_orders = [
             {
@@ -1793,7 +1793,7 @@ class AdminRiderDetailView(APIView):
 
     def get(self, request, pk):
         profile = get_object_or_404(_build_rider_queryset(), id=pk)
-        base = AdminRiderListSerializer(profile).data
+        base = AdminRiderListSerializer(profile, context={"request": request}).data
 
         docs = RiderDocument.objects.filter(rider=profile).select_related("rider__user", "reviewed_by")
         recent_orders = [

@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import PLATFORM_ADMIN_ROLES, RoleCode, User
 from apps.accounts.permissions import IsPlatformAdmin, require_admin_permission
+from apps.accounts.rbac import mask_phone_for_viewer
 from apps.accounts.services import record_audit_log
 from apps.common.responses import api_success
 from apps.merchants.models import MerchantStore
@@ -101,16 +102,21 @@ def _resolve_participant_info(user: User, explicit_type: str | None = None) -> t
     return LiveChatThread.ParticipantType.CUSTOMER, None
 
 
-def _serialize_thread(thread: LiveChatThread) -> dict:
+def _serialize_thread(thread: LiveChatThread, viewer: User | None = None) -> dict:
     user = thread.user
     store = thread.store
     order = thread.order
     assigned = thread.assigned_admin
+    masked_phone = (
+        user.phone
+        if (not user or viewer is None or viewer.id == user.id)
+        else mask_phone_for_viewer(user.phone, viewer)
+    )
     return {
         "id": str(thread.id),
         "user_id": str(thread.user_id),
-        "user_name": (user.full_name or user.phone) if user else "مستخدم",
-        "user_phone": user.phone if user else "",
+        "user_name": (user.full_name or masked_phone) if user else "مستخدم",
+        "user_phone": masked_phone if user else "",
         "participant_type": thread.participant_type,
         "participant_type_ar": PARTICIPANT_LABELS.get(thread.participant_type, thread.participant_type),
         "store_id": str(store.id) if store else None,
@@ -164,7 +170,7 @@ def _serialize_message(msg: LiveChatMessage, request=None) -> dict:
     }
 
 
-def _build_user_context(thread: LiveChatThread) -> dict:
+def _build_user_context(thread: LiveChatThread, viewer: User | None = None) -> dict:
     user = thread.user
     store = thread.store
     if store is None:
@@ -215,6 +221,17 @@ def _build_user_context(thread: LiveChatThread) -> dict:
         }
         for o in recent_orders_qs
     ]
+    if thread.order is not None and not any(ro["id"] == str(thread.order.id) for ro in recent_orders):
+        recent_orders.insert(
+            0,
+            {
+                "id": str(thread.order.id),
+                "order_number": thread.order.order_number,
+                "status": thread.order.status,
+                "total_iqd": thread.order.total_iqd,
+                "created_at": thread.order.created_at.isoformat(),
+            },
+        )
 
     open_tickets_count = SupportTicket.objects.filter(
         user=user, status__in=[SupportTicket.Status.OPEN, SupportTicket.Status.IN_PROGRESS]
@@ -223,11 +240,16 @@ def _build_user_context(thread: LiveChatThread) -> dict:
         complainant=user, status__in=[Complaint.Status.OPEN, Complaint.Status.INVESTIGATING]
     ).count()
 
+    masked_phone = (
+        user.phone
+        if (viewer is None or viewer.id == user.id)
+        else mask_phone_for_viewer(user.phone, viewer)
+    )
     return {
         "user": {
             "id": str(user.id),
-            "full_name": user.full_name or user.phone,
-            "phone": user.phone,
+            "full_name": user.full_name or masked_phone,
+            "phone": masked_phone,
             "email": user.email or "",
             "is_active": user.is_active,
             "roles": roles,
@@ -652,7 +674,7 @@ class AdminLiveChatSummaryView(APIView):
                 "urgent_count": urgent_count,
                 "resolved_today_count": resolved_today_count,
                 "by_participant_type": by_participant_type,
-                "recent_threads": [_serialize_thread(t) for t in recent_threads],
+                "recent_threads": [_serialize_thread(t, viewer=request.user) for t in recent_threads],
                 "chat_settings": get_live_chat_config(),
             }
         )
@@ -707,7 +729,7 @@ class AdminLiveChatThreadsView(APIView):
             )
 
         qs = qs.order_by("-unread_admin_count", "-last_message_at")[:100]
-        return api_success([_serialize_thread(t) for t in qs])
+        return api_success([_serialize_thread(t, viewer=request.user) for t in qs])
 
 
 class AdminLiveChatContactsView(APIView):
@@ -863,9 +885,9 @@ class AdminLiveChatThreadDetailView(APIView):
         msgs = thread.messages.select_related("sender").all()
         return api_success(
             {
-                "thread": _serialize_thread(thread),
+                "thread": _serialize_thread(thread, viewer=request.user),
                 "messages": [_serialize_message(m, request) for m in msgs],
-                "user_context": _build_user_context(thread),
+                "user_context": _build_user_context(thread, viewer=request.user),
             }
         )
 

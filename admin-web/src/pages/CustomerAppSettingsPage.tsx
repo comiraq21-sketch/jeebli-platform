@@ -18,6 +18,7 @@ import {
   Cpu,
   Crown,
   Download,
+  ExternalLink,
   FileText,
   Gift,
   Headphones,
@@ -26,12 +27,14 @@ import {
   MapPin,
   Megaphone,
   Moon,
+  RefreshCw,
   RotateCcw,
   Save,
   Search,
   Send,
   Shield,
   ShoppingBag,
+  SlidersHorizontal,
   Smartphone,
   Sparkles,
   Sun,
@@ -39,6 +42,7 @@ import {
 } from "lucide-react";
 
 import { api } from "../api/client";
+import { hasPermission } from "../auth/permissions";
 import { JeebliLogo } from "../components/JeebliLogo";
 import type { AdminUser } from "../types/api";
 import {
@@ -564,6 +568,8 @@ interface CustomerAppSettingsPageProps {
   lang: "ar" | "en";
   onToggleLang: () => void;
   onBack: () => void;
+  onOpenZones?: () => void;
+  onOpenGeneralSettings?: () => void;
 }
 
 const SECTIONS: Array<{
@@ -737,10 +743,14 @@ export function CustomerAppSettingsPage({
   lang,
   onToggleLang,
   onBack,
+  onOpenZones,
+  onOpenGeneralSettings,
 }: CustomerAppSettingsPageProps) {
   const isAr = lang === "ar";
+  const canManageIntegrations = Boolean(user.is_platform_owner || hasPermission(user, "settings.manage"));
   const [activeSection, setActiveSection] = useState<SectionKey>("branding");
   const [searchQuery, setSearchQuery] = useState("");
+  const [advancedMenuOpen, setAdvancedMenuOpen] = useState(false);
   const [config, setConfig] = useState<CustomerAppSettingsConfig>(DEFAULT_SETTINGS);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -908,16 +918,18 @@ export function CustomerAppSettingsPage({
     if (!loadedFromServer || loadingRemote) return;
     const ok = window.confirm(
       isAr
-        ? "هل تريد استعادة جميع إعدادات تطبيق العميل إلى القيم الافتراضية؟"
-        : "Reset all Customer App settings to default values?"
+        ? "تنبيه مهم: سيتم تحميل نسخة احتياطية JSON من الإعدادات الحالية أولاً، ثم استعادة القيم الافتراضية في النموذج (دون حفظ حتى تضغط حفظ ونشر). هل تريد المتابعة؟"
+        : "Warning: A JSON backup of current settings will be downloaded first, then defaults will be loaded. Continue?"
     );
     if (!ok) return;
+    handleExportJson();
     setConfig(DEFAULT_SETTINGS);
     setDirty(true);
+    setAdvancedMenuOpen(false);
     showToast(
       isAr
-        ? "تمت استعادة الإعدادات الافتراضية — اضغط حفظ لتثبيتها"
-        : "Defaults restored — click Save to apply",
+        ? "تم حفظ نسخة احتياطية واستعادة الافتراضي — اضغط «حفظ ونشر للتطبيق» للتأكيد"
+        : "Backup downloaded & defaults restored — click Save to apply",
       "info"
     );
   }
@@ -940,10 +952,15 @@ export function CustomerAppSettingsPage({
     );
   }
 
+  const visibleSections = useMemo(
+    () => SECTIONS.filter((s) => s.key !== "integrations" || canManageIntegrations),
+    [canManageIntegrations]
+  );
+
   const filteredSections = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return SECTIONS;
-    return SECTIONS.filter(
+    if (!q) return visibleSections;
+    return visibleSections.filter(
       (s) =>
         s.titleAr.toLowerCase().includes(q) ||
         s.titleEn.toLowerCase().includes(q) ||
@@ -951,9 +968,15 @@ export function CustomerAppSettingsPage({
         s.descEn.toLowerCase().includes(q) ||
         s.keywords.toLowerCase().includes(q)
     );
-  }, [searchQuery]);
+  }, [searchQuery, visibleSections]);
 
-  const activeMeta = SECTIONS.find((s) => s.key === activeSection) ?? SECTIONS[0];
+  useEffect(() => {
+    if (searchQuery.trim() && filteredSections.length > 0 && !filteredSections.some((s) => s.key === activeSection)) {
+      setActiveSection(filteredSections[0].key);
+    }
+  }, [searchQuery, filteredSections, activeSection]);
+
+  const activeMeta = visibleSections.find((s) => s.key === activeSection) ?? visibleSections[0];
   const ActiveIcon = activeMeta.icon;
 
   // Quick summary stats for the standalone header strip
@@ -1041,37 +1064,52 @@ export function CustomerAppSettingsPage({
             {isAr ? descAr : descEn}
           </div>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={checked}
-          onClick={() => onChange(!checked)}
-          style={{
-            width: "48px",
-            height: "27px",
-            borderRadius: "999px",
-            border: "none",
-            background: checked ? "#10B981" : "rgba(148, 163, 184, 0.35)",
-            position: "relative",
-            cursor: "pointer",
-            flexShrink: 0,
-            transition: "background 0.2s ease",
-          }}
-        >
+        <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
           <span
             style={{
-              position: "absolute",
-              top: "3px",
-              left: checked ? "24px" : "3px",
-              width: "21px",
-              height: "21px",
-              borderRadius: "50%",
-              background: "#FFFFFF",
-              boxShadow: "0 2px 6px rgba(0,0,0,0.22)",
-              transition: "left 0.2s ease",
+              fontSize: "11px",
+              fontWeight: 800,
+              padding: "2px 8px",
+              borderRadius: "999px",
+              background: checked ? "rgba(16, 185, 129, 0.16)" : "rgba(148, 163, 184, 0.18)",
+              color: checked ? "#059669" : "var(--text-secondary)",
             }}
-          />
-        </button>
+          >
+            {checked ? (isAr ? "مفعّل" : "ON") : (isAr ? "معطّل" : "OFF")}
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={checked}
+            aria-label={isAr ? titleAr : titleEn}
+            onClick={() => onChange(!checked)}
+            style={{
+              width: "48px",
+              height: "27px",
+              borderRadius: "999px",
+              border: "none",
+              background: checked ? "#10B981" : "rgba(148, 163, 184, 0.35)",
+              position: "relative",
+              cursor: "pointer",
+              flexShrink: 0,
+              transition: "background 0.2s ease",
+            }}
+          >
+            <span
+              style={{
+                position: "absolute",
+                top: "3px",
+                left: checked ? "24px" : "3px",
+                width: "21px",
+                height: "21px",
+                borderRadius: "50%",
+                background: "#FFFFFF",
+                boxShadow: "0 2px 6px rgba(0,0,0,0.22)",
+                transition: "left 0.2s ease",
+              }}
+            />
+          </button>
+        </div>
       </div>
     );
   }
@@ -1700,44 +1738,90 @@ export function CustomerAppSettingsPage({
             </div>
 
             <div style={cardStyle}>
-              <h3 style={{ margin: "0 0 14px", fontSize: "15.5px", fontWeight: 800 }}>
+              <h3 style={{ margin: "0 0 10px", fontSize: "15.5px", fontWeight: 800 }}>
                 {isAr ? "تسعير التوصيل والتوصيل بغير وقت" : "Delivery Pricing & Scheduled Delivery"}
               </h3>
+              <div
+                style={{
+                  marginBottom: "14px",
+                  padding: "12px 14px",
+                  borderRadius: "12px",
+                  background: "rgba(255, 199, 0, 0.12)",
+                  border: "1px solid rgba(255, 199, 0, 0.4)",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: "10px",
+                }}
+              >
+                <span style={{ fontSize: "12.5px", fontWeight: 700, color: "var(--text-primary)" }}>
+                  {isAr
+                    ? "مصدر الحقيقة الوحيد لأجور التوصيل والحد الأدنى للطلب هو «الزونات وأجور التوصيل»، ورسوم الخدمة من «الإعدادات العامة». الحقول أدناه للعرض فقط لمنع التضارب."
+                    : "Zones & Pricing is the single source of truth for delivery fees and min order; General Settings owns service fee."}
+                </span>
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  {onOpenZones && (
+                    <button
+                      type="button"
+                      className="btn btn-yellow"
+                      style={{ padding: "6px 12px", fontSize: "12px", minHeight: "36px" }}
+                      onClick={onOpenZones}
+                    >
+                      <ExternalLink size={14} /> {isAr ? "عدّل في الزونات والتسعير" : "Edit in Zones"}
+                    </button>
+                  )}
+                  {onOpenGeneralSettings && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      style={{ padding: "6px 12px", fontSize: "12px", minHeight: "36px" }}
+                      onClick={onOpenGeneralSettings}
+                    >
+                      <ExternalLink size={14} /> {isAr ? "عدّل في الإعدادات العامة" : "Edit in General Settings"}
+                    </button>
+                  )}
+                </div>
+              </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "14px", marginBottom: "14px" }}>
                 <div>
-                  <label style={labelStyle}>{isAr ? "أجرة التوصيل الافتراضية (د.ع)" : "Default Delivery Fee (IQD)"}</label>
+                  <label style={labelStyle}>{isAr ? "أجرة التوصيل (قراءة من المصدر — د.ع)" : "Delivery Fee (Read-Only IQD)"}</label>
                   <input
                     type="number"
-                    style={inputStyle}
+                    dir="ltr"
+                    readOnly
+                    style={{ ...inputStyle, opacity: 0.82, cursor: "not-allowed" }}
                     value={config.delivery.defaultDeliveryFeeIqd}
-                    onChange={(e) => updateField("delivery", "defaultDeliveryFeeIqd", Number(e.target.value) || 0)}
                   />
                 </div>
                 <div>
-                  <label style={labelStyle}>{isAr ? "رسوم الخدمة (د.ع)" : "Service Fee (IQD)"}</label>
+                  <label style={labelStyle}>{isAr ? "رسوم الخدمة (قراءة من المصدر — د.ع)" : "Service Fee (Read-Only IQD)"}</label>
                   <input
                     type="number"
-                    style={inputStyle}
+                    dir="ltr"
+                    readOnly
+                    style={{ ...inputStyle, opacity: 0.82, cursor: "not-allowed" }}
                     value={config.delivery.serviceFeeIqd}
-                    onChange={(e) => updateField("delivery", "serviceFeeIqd", Number(e.target.value) || 0)}
                   />
                 </div>
                 <div>
-                  <label style={labelStyle}>{isAr ? "حد التوصيل المجاني (د.ع)" : "Free Delivery Threshold (IQD)"}</label>
+                  <label style={labelStyle}>{isAr ? "حد التوصيل المجاني (قراءة من المصدر — د.ع)" : "Free Delivery Threshold (Read-Only IQD)"}</label>
                   <input
                     type="number"
-                    style={inputStyle}
+                    dir="ltr"
+                    readOnly
+                    style={{ ...inputStyle, opacity: 0.82, cursor: "not-allowed" }}
                     value={config.delivery.freeDeliveryThresholdIqd}
-                    onChange={(e) => updateField("delivery", "freeDeliveryThresholdIqd", Number(e.target.value) || 0)}
                   />
                 </div>
                 <div>
-                  <label style={labelStyle}>{isAr ? "الحد الأدنى للطلب (د.ع)" : "Min Order Amount (IQD)"}</label>
+                  <label style={labelStyle}>{isAr ? "الحد الأدنى للطلب (قراءة من المصدر — د.ع)" : "Min Order Amount (Read-Only IQD)"}</label>
                   <input
                     type="number"
-                    style={inputStyle}
+                    dir="ltr"
+                    readOnly
+                    style={{ ...inputStyle, opacity: 0.82, cursor: "not-allowed" }}
                     value={config.delivery.minOrderAmountIqd}
-                    onChange={(e) => updateField("delivery", "minOrderAmountIqd", Number(e.target.value) || 0)}
                   />
                 </div>
                 <div>
@@ -2532,51 +2616,54 @@ export function CustomerAppSettingsPage({
         flexDirection: "column",
       }}
     >
-      {/* Standalone Top Header */}
+      {/* Standalone Top Header — Unified JEEBLI Executive Navy */}
       <header
         style={{
           position: "sticky",
           top: 0,
-          zIndex: 40,
-          background: "var(--bg-topbar)",
-          borderBottom: "1px solid var(--border-subtle)",
-          padding: "12px 24px",
+          zIndex: 60,
+          background: "linear-gradient(135deg, #0D1B3E 0%, #152B61 100%)",
+          borderBottom: "1px solid rgba(255, 199, 0, 0.35)",
+          padding: "12px 16px",
+          color: "#FFFFFF",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: "16px",
+          gap: "12px",
           flexWrap: "wrap",
-          boxShadow: "0 4px 18px rgba(3, 8, 20, 0.08)",
+          boxShadow: "0 6px 20px rgba(3, 8, 20, 0.22)",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", minWidth: 0 }}>
           <button
             type="button"
+            className="header-contrast-btn"
             onClick={onBack}
+            aria-label={isAr ? "العودة إلى لوحة الإدارة" : "Back to Dashboard"}
             style={{
+              minHeight: "44px",
+              padding: "0 14px",
+              borderRadius: "12px",
+              border: "1.5px solid #E2E8F0",
+              background: "#FFFFFF",
+              color: "#0D1B3E",
+              fontWeight: 800,
+              fontSize: "13px",
               display: "inline-flex",
               alignItems: "center",
-              gap: "7px",
-              padding: "9px 14px",
-              borderRadius: "12px",
-              border: "1px solid var(--border-subtle)",
-              background: "var(--bg-card-elevated)",
-              color: "var(--text-primary)",
-              fontWeight: 700,
-              fontSize: "13px",
+              gap: "6px",
               cursor: "pointer",
             }}
           >
-            {isAr ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}
-            <span>{isAr ? "العودة للوحة التحكم" : "Back to Dashboard"}</span>
+            {isAr ? <ArrowRight size={16} color="#0D1B3E" /> : <ArrowLeft size={16} color="#0D1B3E" />}
+            <span>{isAr ? "عودة" : "Back"}</span>
           </button>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "11px" }}>
-            <JeebliLogo variant={theme === "dark" ? "dark" : "light"} size="sm" />
-            <div style={{ height: "28px", width: "1px", background: "var(--border-subtle)" }} />
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <h1 style={{ margin: 0, fontSize: "17px", fontWeight: 800 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
+            <JeebliLogo variant="dark" size="sm" />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <h1 style={{ margin: 0, fontSize: "15.5px", fontWeight: 800, color: "#FFFFFF" }}>
                   {isAr ? "إعدادات تطبيق العميل" : "Customer App Settings"}
                 </h1>
                 <span
@@ -2585,97 +2672,212 @@ export function CustomerAppSettingsPage({
                     fontWeight: 800,
                     padding: "2px 9px",
                     borderRadius: "999px",
-                    background: "rgba(16, 185, 129, 0.14)",
-                    color: "#10B981",
+                    background: "rgba(16, 185, 129, 0.22)",
+                    border: "1px solid rgba(16, 185, 129, 0.5)",
+                    color: "#6EE7B7",
+                    whiteSpace: "nowrap",
                   }}
                 >
                   v{config.branding.androidVersion} • {isAr ? `${enabledFeaturesCount} ميزة مفعّلة` : `${enabledFeaturesCount} Active`}
                 </span>
               </div>
-              <div style={{ fontSize: "11.5px", color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                <span style={{ color: dbConnected ? "#10B981" : "#F59E0B", fontWeight: 700 }}>
+              <div style={{ fontSize: "11.5px", color: "#CBD5E1", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "2px" }}>
+                <span style={{ color: dbConnected ? "#6EE7B7" : "#FCD34D", fontWeight: 700 }}>
                   ●{" "}
                   {loadingRemote
                     ? isAr
                       ? "جارٍ المزامنة مع قاعدة البيانات..."
-                      : "Syncing with database..."
+                      : "Syncing..."
                     : dbConnected
                     ? isAr
-                      ? "متصل بقاعدة البيانات الحية"
-                      : "Connected to Live Database"
+                      ? "متصل حياً بالتطبيق"
+                      : "Connected Live"
                     : isAr
                     ? "غير متصل بالخادم"
                     : "Backend Offline"}
                 </span>
-                <span>•</span>
-                <span>
-                  {user.full_name || user.phone}
-                  {lastSavedAt ? (isAr ? ` • آخر حفظ ${lastSavedAt}` : ` • Saved ${lastSavedAt}`) : ""}
-                </span>
+                {lastSavedAt && (
+                  <>
+                    <span>•</span>
+                    <span>{isAr ? `آخر حفظ ${lastSavedAt}` : `Saved ${lastSavedAt}`}</span>
+                  </>
+                )}
               </div>
             </div>
           </div>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", position: "relative" }}>
           <button
             type="button"
-            className="icon-btn"
-            onClick={handleExportJson}
-            title={isAr ? "تصدير الإعدادات JSON" : "Export JSON"}
-            style={{ gap: "6px", paddingInline: "11px" }}
+            className="header-contrast-btn"
+            aria-label={isAr ? "تحديث إعدادات تطبيق العميل" : "Refresh Customer App Settings"}
+            onClick={() => void loadRemoteConfig()}
+            disabled={loadingRemote}
+            style={{
+              minHeight: "44px",
+              padding: "0 14px",
+              borderRadius: "12px",
+              background: "#FFFFFF",
+              color: "#0D1B3E",
+              border: "1.5px solid #E2E8F0",
+              fontWeight: 800,
+              fontSize: "13px",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              cursor: "pointer",
+            }}
           >
-            <Download size={15} />
-            <span style={{ fontSize: "12.5px", fontWeight: 700 }}>JSON</span>
+            <RefreshCw size={15} color="#0D1B3E" />
+            <span>{isAr ? "تحديث" : "Refresh"}</span>
           </button>
+
+          <div style={{ position: "relative" }}>
+            <button
+              type="button"
+              className="header-contrast-btn"
+              aria-label={isAr ? "أدوات متقدمة لإعدادات التطبيق" : "Advanced Settings Tools"}
+              aria-expanded={advancedMenuOpen}
+              onClick={() => setAdvancedMenuOpen((v) => !v)}
+              style={{
+                minHeight: "44px",
+                padding: "0 13px",
+                borderRadius: "12px",
+                background: "rgba(255, 255, 255, 0.14)",
+                color: "#FFFFFF",
+                border: "1.5px solid rgba(255, 255, 255, 0.42)",
+                fontWeight: 800,
+                fontSize: "13px",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                cursor: "pointer",
+              }}
+            >
+              <SlidersHorizontal size={15} color="#FFC700" />
+              <span>{isAr ? "أدوات متقدمة" : "Advanced"}</span>
+            </button>
+
+            {advancedMenuOpen && (
+              <div
+                style={{
+                  position: "absolute",
+                  top: "calc(100% + 8px)",
+                  insetInlineEnd: 0,
+                  width: "290px",
+                  background: "var(--bg-card)",
+                  color: "var(--text-primary)",
+                  border: "1px solid var(--border-subtle)",
+                  borderRadius: "14px",
+                  padding: "10px",
+                  boxShadow: "0 16px 38px rgba(3, 8, 20, 0.32)",
+                  zIndex: 90,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "6px",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleExportJson();
+                    setAdvancedMenuOpen(false);
+                  }}
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: "10px",
+                    padding: "10px",
+                    borderRadius: "10px",
+                    border: "1px solid var(--border-subtle)",
+                    background: "var(--bg-card-elevated)",
+                    color: "var(--text-primary)",
+                    cursor: "pointer",
+                    textAlign: "right",
+                  }}
+                >
+                  <Download size={16} color="#0D1B3E" style={{ marginTop: "2px", flexShrink: 0 }} />
+                  <div>
+                    <div style={{ fontWeight: 800, fontSize: "12.5px" }}>{isAr ? "تصدير نسخة إعدادات (JSON)" : "Export Settings (JSON)"}</div>
+                    <div style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "2px" }}>
+                      {isAr ? "يحفظ نسخة احتياطية آمنة بدون أي مفاتيح أو أسرار." : "Exports sanitized settings without secrets."}
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleResetDefaults}
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: "10px",
+                    padding: "10px",
+                    borderRadius: "10px",
+                    border: "1px solid rgba(239, 68, 68, 0.32)",
+                    background: "rgba(239, 68, 68, 0.06)",
+                    color: "var(--text-primary)",
+                    cursor: "pointer",
+                    textAlign: "right",
+                  }}
+                >
+                  <RotateCcw size={16} color="#DC2626" style={{ marginTop: "2px", flexShrink: 0 }} />
+                  <div>
+                    <div style={{ fontWeight: 800, fontSize: "12.5px", color: "#DC2626" }}>
+                      {isAr ? "استعادة الإعدادات الافتراضية" : "Restore Default Settings"}
+                    </div>
+                    <div style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "2px" }}>
+                      {isAr ? "يحمّل نسخة احتياطية تلقائياً قبل استعادة القيم القياسية." : "Auto-downloads a backup before resetting."}
+                    </div>
+                  </div>
+                </button>
+
+                <div style={{ display: "flex", gap: "6px", paddingTop: "4px", borderTop: "1px solid var(--border-subtle)" }}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ flex: 1, fontSize: "12px", minHeight: "38px" }}
+                    onClick={() => {
+                      onToggleLang();
+                      setAdvancedMenuOpen(false);
+                    }}
+                  >
+                    {isAr ? "لغة العرض: EN" : "Language: AR"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ flex: 1, fontSize: "12px", minHeight: "38px" }}
+                    onClick={() => {
+                      onToggleTheme();
+                      setAdvancedMenuOpen(false);
+                    }}
+                  >
+                    {theme === "dark" ? <Sun size={14} color="#FFC700" /> : <Moon size={14} />}
+                    <span>{theme === "dark" ? "الوضع النهاري" : "الوضع الداكن"}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
-            className="icon-btn"
-            onClick={handleResetDefaults}
-            title={isAr ? "استعادة الافتراضي" : "Reset Defaults"}
-            style={{ gap: "6px", paddingInline: "11px" }}
-          >
-            <RotateCcw size={15} />
-            <span style={{ fontSize: "12.5px", fontWeight: 700 }}>
-              {isAr ? "افتراضي" : "Reset"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onToggleLang}
-            style={{ fontSize: "12.5px", fontWeight: 700 }}
-          >
-            {isAr ? "EN" : "AR"}
-          </button>
-
-          <button type="button" className="icon-btn" onClick={onToggleTheme}>
-            {theme === "dark" ? <Sun size={16} color="#FFC700" /> : <Moon size={16} />}
-          </button>
-
-          <button
-            type="button"
+            className="btn btn-yellow"
             onClick={() => void handleSaveAll()}
             disabled={saving || loadingRemote || !loadedFromServer || Boolean(loadError)}
             style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "8px",
-              padding: "10px 18px",
-              borderRadius: "12px",
-              border: "none",
-              background: "linear-gradient(135deg, #FFC700 0%, #FFB000 100%)",
-              color: "#0D1B3E",
-              fontWeight: 800,
+              minHeight: "44px",
+              padding: "0 16px",
+              fontWeight: 900,
               fontSize: "13.5px",
               cursor: saving || loadingRemote || !loadedFromServer || loadError ? "not-allowed" : "pointer",
               opacity: saving || loadingRemote || !loadedFromServer || loadError ? 0.55 : 1,
               boxShadow: dirty && loadedFromServer ? "0 6px 20px rgba(255, 199, 0, 0.35)" : "none",
             }}
           >
-            <Save size={16} />
+            <Save size={15} />
             <span>
               {saving
                 ? isAr
@@ -2683,11 +2885,11 @@ export function CustomerAppSettingsPage({
                   : "Saving..."
                 : isAr
                 ? dirty
-                  ? "حفظ التغييرات *"
-                  : "حفظ جميع الإعدادات"
+                  ? "حفظ ونشر للتطبيق *"
+                  : "حفظ ونشر للتطبيق"
                 : dirty
-                ? "Save Changes *"
-                : "Save All Settings"}
+                ? "Save & Publish *"
+                : "Save & Publish"}
             </span>
           </button>
         </div>

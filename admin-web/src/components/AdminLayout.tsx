@@ -16,6 +16,7 @@ import {
   Menu,
   MessageCircle,
   Moon,
+  MoreVertical,
   RefreshCw,
   Search,
   Settings,
@@ -126,12 +127,14 @@ export function AdminLayout({
   const [showAppsMenu, setShowAppsMenu] = useState(false);
   const [showMapMenu, setShowMapMenu] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [showMobileMore, setShowMobileMore] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const appsMenuRef = useRef<HTMLDivElement | null>(null);
   const mapMenuRef = useRef<HTMLDivElement | null>(null);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
+  const mobileMoreRef = useRef<HTMLDivElement | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
   const inboxUnread = inboxPreview?.summary.unread_count ?? pendingRidersCount;
   const chatUnread = liveChatSummary?.total_unread_messages ?? 0;
@@ -167,7 +170,7 @@ export function AdminLayout({
   }, [mobileNavOpen]);
 
   useEffect(() => {
-    if (!showAppsMenu && !showProfileMenu) return;
+    if (!showAppsMenu && !showProfileMenu && !showMobileMore) return;
     function handleOutside(e: MouseEvent) {
       if (appsMenuRef.current && !appsMenuRef.current.contains(e.target as Node)) {
         setShowAppsMenu(false);
@@ -175,11 +178,15 @@ export function AdminLayout({
       if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
         setShowProfileMenu(false);
       }
+      if (mobileMoreRef.current && !mobileMoreRef.current.contains(e.target as Node)) {
+        setShowMobileMore(false);
+      }
     }
     function handleEsc(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setShowAppsMenu(false);
         setShowProfileMenu(false);
+        setShowMobileMore(false);
       }
     }
     document.addEventListener("mousedown", handleOutside);
@@ -188,7 +195,7 @@ export function AdminLayout({
       document.removeEventListener("mousedown", handleOutside);
       document.removeEventListener("keydown", handleEsc);
     };
-  }, [showAppsMenu, showProfileMenu]);
+  }, [showAppsMenu, showProfileMenu, showMobileMore]);
 
   const initials = (user.full_name || user.phone || "A").slice(0, 1);
   const currentNavItem = NAV_ITEMS.find((n) => n.id === activeNav) ?? NAV_ITEMS[0];
@@ -274,7 +281,7 @@ export function AdminLayout({
 
           <div className="topbar-actions" style={{ position: "relative" }}>
             {canOpenCustomerAppSettings && (
-            <div ref={appsMenuRef} style={{ position: "relative" }}>
+            <div ref={appsMenuRef} className="topbar-desktop-only" style={{ position: "relative" }}>
               <button
                 type="button"
                 className="icon-btn topbar-labeled-btn"
@@ -564,7 +571,7 @@ export function AdminLayout({
             )}
 
             {canViewMap && (
-              <div ref={mapMenuRef} style={{ position: "relative" }}>
+              <div ref={mapMenuRef} className="topbar-desktop-only" style={{ position: "relative" }}>
                 <button
                   type="button"
                   className="icon-btn topbar-labeled-btn"
@@ -737,7 +744,8 @@ export function AdminLayout({
             {canViewLiveChat && liveChatSummary?.chat_settings?.show_topbar_button !== false && (
               <button
                 type="button"
-                className="icon-btn"
+                className="icon-btn topbar-desktop-only"
+                aria-label="الدردشة المباشرة"
                 onClick={() => {
                   setShowAppsMenu(false);
                   setShowNotif(false);
@@ -754,7 +762,8 @@ export function AdminLayout({
 
             <button
               type="button"
-              className="icon-btn"
+              className="icon-btn topbar-desktop-only"
+              aria-label="تبديل اللغة"
               onClick={onToggleLang}
               title="تبديل اللغة"
               style={{ fontSize: "12.5px", fontWeight: 700 }}
@@ -764,12 +773,151 @@ export function AdminLayout({
 
             <button
               type="button"
-              className="icon-btn"
+              className="icon-btn topbar-desktop-only"
+              aria-label={theme === "dark" ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الداكن"}
               onClick={onToggleTheme}
               title={theme === "dark" ? "الوضع الفاتح" : "الوضع الداكن"}
             >
               {theme === "dark" ? <Sun size={17} color="#FFC700" /> : <Moon size={17} />}
             </button>
+
+            {/* Mobile-Only «المزيد» Dropdown (<= 640px) */}
+            <div ref={mobileMoreRef} className="topbar-mobile-more" style={{ position: "relative" }}>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="المزيد من الأدوات"
+                aria-expanded={showMobileMore}
+                onClick={() => {
+                  setShowNotif(false);
+                  setShowProfileMenu(false);
+                  setShowLiveChat(false);
+                  setShowMobileMore((v) => !v);
+                }}
+                title="المزيد"
+              >
+                <MoreVertical size={18} />
+                {chatUnread > 0 && <span className="notif-dot">{chatUnread > 99 ? "99+" : chatUnread}</span>}
+              </button>
+
+              {showMobileMore && (
+                <div
+                  role="menu"
+                  className="topbar-dropdown-menu"
+                  style={{
+                    position: "absolute",
+                    top: "calc(100% + 10px)",
+                    insetInlineEnd: 0,
+                    minWidth: "240px",
+                    background: "var(--bg-card)",
+                    border: "1px solid var(--border-gold)",
+                    borderRadius: "16px",
+                    boxShadow: "0 18px 44px rgba(3, 8, 20, 0.34)",
+                    padding: "8px",
+                    zIndex: 140,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "4px",
+                  }}
+                >
+                  {canOpenCustomerAppSettings && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="rider-actions-item"
+                      onClick={() => {
+                        setShowMobileMore(false);
+                        onOpenCustomerAppSettings();
+                      }}
+                    >
+                      <Smartphone size={15} color="#FFC700" />
+                      <span>إعدادات تطبيق العميل</span>
+                    </button>
+                  )}
+                  {canOpenCustomerAppSettings && onOpenRiderAppSettings && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="rider-actions-item"
+                      onClick={() => {
+                        setShowMobileMore(false);
+                        onOpenRiderAppSettings();
+                      }}
+                    >
+                      <Bike size={15} color="#FFC700" />
+                      <span>إعدادات تطبيق المندوب</span>
+                    </button>
+                  )}
+                  {canViewMap && (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="rider-actions-item"
+                        onClick={() => {
+                          setShowMobileMore(false);
+                          onOpenStandaloneMap();
+                        }}
+                      >
+                        <MapPin size={15} color="#38BDF8" />
+                        <span>خريطة التتبع الحي</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="rider-actions-item"
+                        onClick={() => {
+                          setShowMobileMore(false);
+                          onOpenStandaloneZonesPricing();
+                        }}
+                      >
+                        <Bike size={15} color="#D97706" />
+                        <span>الزونات وأجور التوصيل</span>
+                      </button>
+                    </>
+                  )}
+                  {canViewLiveChat && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="rider-actions-item"
+                      onClick={() => {
+                        setShowMobileMore(false);
+                        setShowLiveChat(true);
+                      }}
+                    >
+                      <MessageCircle size={15} color="#10B981" />
+                      <span>الدردشة المباشرة {chatUnread > 0 ? `(${chatUnread})` : ""}</span>
+                    </button>
+                  )}
+                  <div style={{ height: "1px", background: "var(--border-subtle)", margin: "4px 0" }} />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="rider-actions-item"
+                    onClick={() => {
+                      setShowMobileMore(false);
+                      onToggleLang();
+                    }}
+                  >
+                    <Globe size={15} />
+                    <span>{lang === "ar" ? "تبديل اللغة إلى English" : "تبديل اللغة إلى العربية"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="rider-actions-item"
+                    onClick={() => {
+                      setShowMobileMore(false);
+                      onToggleTheme();
+                    }}
+                  >
+                    {theme === "dark" ? <Sun size={15} color="#FFC700" /> : <Moon size={15} />}
+                    <span>{theme === "dark" ? "الوضع النهاري" : "الوضع الداكن"}</span>
+                  </button>
+                </div>
+              )}
+            </div>
 
             <div ref={profileMenuRef} style={{ position: "relative" }}>
               <button

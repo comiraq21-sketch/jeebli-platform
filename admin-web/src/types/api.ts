@@ -46,6 +46,7 @@ export interface AdminUser {
   full_name: string;
   preferred_language: "ar" | "en";
   is_superuser?: boolean;
+  is_platform_owner?: boolean;
   mfa_enabled?: boolean;
   is_active?: boolean;
   roles: string[];

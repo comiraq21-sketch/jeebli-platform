@@ -15,6 +15,7 @@ from apps.accounts.models import (
     User,
     UserSession,
 )
+from apps.accounts.rbac import mask_phone_for_viewer
 from apps.accounts.services import get_tier_progress
 from apps.notifications.models import NotificationTemplate
 from apps.orders.models import Order
@@ -303,7 +304,7 @@ class AdminRiderDocumentReviewSerializer(serializers.Serializer):
 
 class AdminRiderListSerializer(serializers.ModelSerializer):
     user_id = serializers.UUIDField(source="user.id", read_only=True)
-    phone = serializers.CharField(source="user.phone", read_only=True)
+    phone = serializers.SerializerMethodField()
     email = serializers.EmailField(source="user.email", read_only=True, allow_null=True)
     full_name = serializers.CharField(source="user.full_name", read_only=True)
     user_is_active = serializers.BooleanField(source="user.is_active", read_only=True)
@@ -355,6 +356,11 @@ class AdminRiderListSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def get_phone(self, obj: RiderProfile) -> str:
+        req = self.context.get("request")
+        viewer = getattr(req, "user", None) if req is not None else None
+        return mask_phone_for_viewer(obj.user.phone, viewer)
 
     def get_avatar_url(self, obj: RiderProfile) -> str:
         if obj.avatar:
@@ -526,6 +532,7 @@ class AdminMFAToggleSerializer(serializers.Serializer):
 
 
 class AdminCustomerSerializer(serializers.ModelSerializer):
+    phone = serializers.SerializerMethodField()
     roles = serializers.SerializerMethodField()
     loyalty_tier = serializers.SerializerMethodField()
     marketing_opt_in = serializers.SerializerMethodField()
@@ -593,6 +600,11 @@ class AdminCustomerSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def get_phone(self, obj: User) -> str:
+        req = self.context.get("request")
+        viewer = getattr(req, "user", None) if req is not None else None
+        return mask_phone_for_viewer(obj.phone, viewer)
 
     def _get_profile(self, obj: User) -> CustomerProfile | None:
         return getattr(obj, "customer_profile", None)
