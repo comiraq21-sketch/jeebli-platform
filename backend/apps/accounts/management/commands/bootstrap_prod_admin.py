@@ -1,20 +1,22 @@
-"""Safely bootstrap the initial production ADMIN_SUPER account without printing secrets."""
+"""Safely bootstrap the initial production ADMIN_SUPER account without printing secrets.
+
+MFA is NOT pre-activated before owner confirmation: the account starts with
+mfa_enabled=False and mfa_secret="", and the owner completes interactive TOTP QR
+enrollment and 6-digit verification on first login (while ADMIN_MFA_REQUIRED=True).
+"""
 
 from __future__ import annotations
 
 import getpass
 import os
-import secrets
-from pathlib import Path
 
-import pyotp
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.accounts.models import Role, RoleCode, User, UserRole
 
 
 class Command(BaseCommand):
-    help = "Create or verify the initial production ADMIN_SUPER account without printing passwords."
+    help = "Create or verify the initial production ADMIN_SUPER account without printing passwords or pre-activating MFA."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -33,15 +35,10 @@ class Command(BaseCommand):
             help="Optional admin email address.",
         )
         parser.add_argument(
-            "--enable-mfa",
+            "--reset-unconfirmed-mfa",
             action="store_true",
-            default=True,
-            help="Initialize TOTP MFA secret for the admin account (default: True).",
-        )
-        parser.add_argument(
-            "--mfa-out-file",
-            default="",
-            help="Optional root-only (0600) file path to store the TOTP provisioning URI safely.",
+            default=False,
+            help="Reset MFA to pending (mfa_enabled=False, mfa_secret='') for an existing admin who has not confirmed MFA yet.",
         )
 
     def handle(self, *args, **options):
@@ -56,9 +53,17 @@ class Command(BaseCommand):
                 defaults={"name_ar": "مدير عام", "name_en": "Super Admin"},
             )
             UserRole.objects.get_or_create(user=existing, role=super_role)
-            self.stdout.write(
-                f"Admin account already exists for phone={phone} (id={existing.id}). No password changed."
-            )
+            if options["reset_unconfirmed_mfa"]:
+                existing.mfa_enabled = False
+                existing.mfa_secret = ""
+                existing.save(update_fields=["mfa_enabled", "mfa_secret", "updated_at"])
+                self.stdout.write(
+                    f"Reset MFA to pending enrollment for admin id={existing.id}. Owner must scan QR and confirm TOTP on next login."
+                )
+            else:
+                self.stdout.write(
+                    f"Admin account already exists (id={existing.id}, mfa_enabled={existing.mfa_enabled}). No password changed."
+                )
             return
 
         password = os.getenv("INIT_ADMIN_PASSWORD", "").strip()
@@ -76,6 +81,8 @@ class Command(BaseCommand):
             password=password,
             full_name=options["full_name"],
             email=email,
+            mfa_enabled=False,
+            mfa_secret="",
         )
 
         # Ensure all base roles exist in the database (metadata only, zero fake users/orders)
@@ -86,21 +93,7 @@ class Command(BaseCommand):
                 defaults={"name_ar": ar_name.strip(), "name_en": (en_name or ar_name).strip()},
             )
 
-        if options["enable_mfa"]:
-            secret = pyotp.random_base32()
-            user.mfa_secret = secret
-            user.mfa_enabled = True
-            user.save(update_fields=["mfa_secret", "mfa_enabled", "updated_at"])
-            mfa_out = (options["mfa_out_file"] or "").strip()
-            if mfa_out:
-                uri = pyotp.TOTP(secret).provisioning_uri(name=phone, issuer_name="JEEBLI Admin")
-                out_path = Path(mfa_out)
-                out_path.parent.mkdir(parents=True, exist_ok=True)
-                fd = os.open(str(out_path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-                with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                    fh.write(f"phone={phone}\ntotp_uri={uri}\n")
-                self.stdout.write(f"MFA provisioning URI written securely (0600) to {out_path}")
-
         self.stdout.write(
-            f"Initial ADMIN_SUPER created successfully (id={user.id}, mfa_enabled={user.mfa_enabled}). Password was NOT printed."
+            f"Initial ADMIN_SUPER created successfully (id={user.id}, mfa_enabled=False). "
+            "Owner will complete TOTP MFA QR setup and confirmation on first login. Password was NOT printed."
         )

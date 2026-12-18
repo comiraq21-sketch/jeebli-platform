@@ -88,7 +88,7 @@ assert settings.APP_ENV == "production", "FAIL: APP_ENV must be production!"
 assert settings.ENABLE_PROD_API_DOCS is False, "FAIL: ENABLE_PROD_API_DOCS must be False!"
 assert settings.DJANGO_ADMIN_ENABLED is False, "FAIL: DJANGO_ADMIN_ENABLED must be False!"
 
-pub_cfg = build_unified_public_settings()
+pub_cfg = build_unified_public_settings(APIRequestFactory().get("/api/v1/support/public/settings/"))
 flags = pub_cfg["feature_flags"]
 assert flags["cod_enabled"] is True, f"FAIL: cod_enabled={flags}"
 for disabled_key in (
@@ -150,8 +150,8 @@ with transaction.atomic():
     # 2) Disabled WALLET checkout MUST be rejected
     for label, kwargs in [
         ("wallet_checkout_blocked", dict(order_type=Order.OrderType.PARTNER_STORE, branch=branch, items_data=[{"product": str(prod.id), "quantity": 1}], payment_method=Order.PaymentMethod.WALLET)),
-        ("non_partner_blocked", dict(order_type=Order.OrderType.NON_PARTNER_PURCHASE, task_description="test", estimated_budget_iqd=10000, payment_method=Order.PaymentMethod.COD)),
-        ("private_rider_blocked", dict(order_type=Order.OrderType.PRIVATE_RIDER, task_description="test", payment_method=Order.PaymentMethod.COD)),
+        ("non_partner_blocked", dict(order_type=Order.OrderType.NON_PARTNER_PURCHASE, items_data=[], task_description="test", estimated_budget_iqd=10000, payment_method=Order.PaymentMethod.COD)),
+        ("private_rider_blocked", dict(order_type=Order.OrderType.PRIVATE_RIDER, items_data=[], task_description="test", payment_method=Order.PaymentMethod.COD)),
     ]:
         try:
             create_order(customer=customer, dropoff_address_snapshot={"address": "test"}, **kwargs)
@@ -172,6 +172,51 @@ with transaction.atomic():
     resp_topup = TopUpRequestViewSet.as_view({"post": "create"})(req_topup)
     assert resp_topup.status_code == 400, f"FAIL: topup status={resp_topup.status_code}"
     results["manual_topup_blocked"] = True
+
+    # 4) First-login Admin MFA enrollment & confirmation flow (zero secrets printed)
+    import pyotp
+    from apps.accounts.views import AdminLoginView
+
+    assert settings.ADMIN_MFA_REQUIRED is True, "FAIL: ADMIN_MFA_REQUIRED must stay True!"
+    smoke_admin = User.objects.create_superuser(
+        phone="+9647709990088",
+        password="SmokeAdminStrong!2026",
+        full_name="Smoke Admin MFA",
+        mfa_enabled=False,
+        mfa_secret="",
+    )
+    login_view = AdminLoginView.as_view()
+
+    r_bad_pw = login_view(rf.post("/api/v1/auth/admin/login/", {"identifier": "+9647709990088", "password": "WrongPassword!1"}, format="json"))
+    assert r_bad_pw.status_code == 401 and "qr_svg_data_uri" not in str(r_bad_pw.data)
+    results["mfa_wrong_pw_no_qr"] = True
+
+    r_setup = login_view(rf.post("/api/v1/auth/admin/login/", {"identifier": "+9647709990088", "password": "SmokeAdminStrong!2026"}, format="json"))
+    setup_payload = r_setup.data["data"]
+    assert r_setup.status_code == 200 and setup_payload["mfa_setup_required"] is True
+    assert setup_payload["qr_svg_data_uri"].startswith("data:image/svg+xml;base64,")
+    assert "tokens" not in setup_payload
+    smoke_admin.refresh_from_db()
+    assert smoke_admin.mfa_enabled is False
+    pending_secret = setup_payload["totp_secret"]
+    results["mfa_first_login_shows_qr_no_tokens"] = True
+
+    r_bad_totp = login_view(rf.post("/api/v1/auth/admin/login/", {"identifier": "+9647709990088", "password": "SmokeAdminStrong!2026", "totp_code": "000000"}, format="json"))
+    assert r_bad_totp.status_code == 401
+    smoke_admin.refresh_from_db()
+    assert smoke_admin.mfa_enabled is False
+    results["mfa_wrong_totp_rejected"] = True
+
+    r_confirm = login_view(rf.post("/api/v1/auth/admin/login/", {"identifier": "+9647709990088", "password": "SmokeAdminStrong!2026", "totp_code": pyotp.TOTP(pending_secret).now()}, format="json"))
+    confirm_payload = r_confirm.data["data"]
+    assert r_confirm.status_code == 200 and "tokens" in confirm_payload and "totp_secret" not in confirm_payload
+    smoke_admin.refresh_from_db()
+    assert smoke_admin.mfa_enabled is True
+    results["mfa_valid_totp_confirms_and_logs_in"] = True
+
+    r_next_no_code = login_view(rf.post("/api/v1/auth/admin/login/", {"identifier": "+9647709990088", "password": "SmokeAdminStrong!2026"}, format="json"))
+    assert r_next_no_code.status_code == 401 and "qr_svg_data_uri" not in str(r_next_no_code.data) and "totp_secret" not in str(r_next_no_code.data)
+    results["mfa_subsequent_login_code_only_no_qr"] = True
 
     # Roll back everything so ZERO test data persists in production DB
     transaction.set_rollback(True)

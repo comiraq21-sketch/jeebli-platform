@@ -16,6 +16,7 @@ Pillow>=11.0
 boto3>=1.35
 django-storages>=1.14
 pyotp>=2.9
+segno>=1.6
 openpyxl>=3.1
 python-dotenv>=1.0
 pytest>=8.3

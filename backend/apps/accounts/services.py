@@ -264,6 +264,32 @@ def verify_otp_and_create_session(
     return user, tokens
 
 
+def _build_totp_setup_payload(user: User) -> dict:
+    """Generate an offline QR SVG data URI and manual secret for unconfirmed admin MFA setup."""
+    import base64
+    import io
+
+    import segno
+
+    issuer = "JEEBLI Admin"
+    account_label = user.phone or user.email or str(user.id)
+    totp_uri = pyotp.TOTP(user.mfa_secret).provisioning_uri(name=account_label, issuer_name=issuer)
+
+    qr = segno.make(totp_uri, error="m")
+    buf = io.BytesIO()
+    qr.save(buf, kind="svg", scale=6, border=2, xmldecl=False)
+    qr_svg_data_uri = "data:image/svg+xml;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+    return {
+        "mfa_setup_required": True,
+        "issuer": issuer,
+        "account_label": account_label,
+        "totp_secret": user.mfa_secret,
+        "totp_uri": totp_uri,
+        "qr_svg_data_uri": qr_svg_data_uri,
+    }
+
+
 def authenticate_admin_with_mfa(
     *,
     identifier: str,
@@ -271,8 +297,15 @@ def authenticate_admin_with_mfa(
     totp_code: str = "",
     device_id: str = "",
     ip_address: str | None = None,
-) -> tuple[User, dict]:
-    """Authenticate an admin user by phone or email + password + mandatory TOTP MFA."""
+) -> tuple[User, dict | None, dict | None]:
+    """Authenticate an admin user with mandatory TOTP MFA and first-login enrollment confirmation.
+
+    Returns:
+        (user, tokens, mfa_setup_payload)
+        - When MFA is not yet confirmed and no valid TOTP code is supplied, returns (user, None, mfa_setup_payload)
+          without issuing any JWT session tokens.
+        - When MFA is confirmed (or confirmed during this request), returns (user, tokens, None).
+    """
     ident = identifier.strip()
     user = find_user_by_identifier(ident)
     if user is None or not user.check_password(password):
@@ -282,16 +315,46 @@ def authenticate_admin_with_mfa(
     if not (user.is_superuser or user.is_platform_admin):
         raise AuthenticationFailed("هذا المسار مخصص لمشرفي المنصة فقط.")
 
-    if getattr(settings, "ADMIN_MFA_REQUIRED", True) or user.mfa_enabled:
-        if not user.mfa_secret:
-            raise AuthenticationFailed("يجب تفعيل المصادقة متعددة العوامل MFA لهذا الحساب أولاً.")
-        if not totp_code or not totp_code.strip():
-            raise AuthenticationFailed(
-                "يرجى إدخال رمز المصادقة الثنائية (6 أرقام).",
-                code="mfa_required",
+    mfa_required = bool(getattr(settings, "ADMIN_MFA_REQUIRED", True))
+    code_clean = (totp_code or "").strip().replace(" ", "")
+
+    if mfa_required or user.mfa_enabled:
+        if not user.mfa_enabled:
+            # First-time MFA enrollment: generate pending secret (mfa_enabled remains False until confirmed)
+            if not user.mfa_secret:
+                user.mfa_secret = pyotp.random_base32()
+                user.save(update_fields=["mfa_secret", "updated_at"])
+
+            if not code_clean:
+                return user, None, _build_totp_setup_payload(user)
+
+            if not pyotp.TOTP(user.mfa_secret).verify(code_clean, valid_window=1):
+                raise AuthenticationFailed(
+                    "رمز المصادقة الثنائية غير صحيح. يرجى مسح رمز QR وإدخال الرمز المكوّن من 6 أرقام.",
+                    code="mfa_invalid",
+                )
+
+            # Owner confirmed a valid TOTP code -> permanently activate MFA for this account
+            user.mfa_enabled = True
+            user.save(update_fields=["mfa_enabled", "updated_at"])
+            record_audit_log(
+                actor=user,
+                action="ADMIN_MFA_CONFIRMED",
+                entity_type="User",
+                entity_id=str(user.id),
+                after={"mfa_enabled": True},
             )
-        if not pyotp.TOTP(user.mfa_secret).verify(totp_code.strip(), valid_window=1):
-            raise AuthenticationFailed("رمز المصادقة الثنائية MFA غير صحيح.")
+        else:
+            # MFA already confirmed: NEVER expose secret/QR again; require valid TOTP code only
+            if not user.mfa_secret:
+                raise AuthenticationFailed("يجب إعادة إعداد المصادقة متعددة العوامل MFA لهذا الحساب.")
+            if not code_clean:
+                raise AuthenticationFailed(
+                    "يرجى إدخال رمز المصادقة الثنائية (6 أرقام).",
+                    code="mfa_required",
+                )
+            if not pyotp.TOTP(user.mfa_secret).verify(code_clean, valid_window=1):
+                raise AuthenticationFailed("رمز المصادقة الثنائية MFA غير صحيح.", code="mfa_invalid")
 
     tokens = issue_session_tokens(
         user,
@@ -299,7 +362,7 @@ def authenticate_admin_with_mfa(
         device_platform="admin-web",
         ip_address=ip_address,
     )
-    return user, tokens
+    return user, tokens, None
 
 
 def record_audit_log(

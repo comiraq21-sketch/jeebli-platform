@@ -26,6 +26,10 @@ _SECRET_KEYS = {
     "pin",
     "private_key",
     "webhook_secret",
+    "totp_secret",
+    "totp_uri",
+    "mfa_secret",
+    "qr_svg_data_uri",
 }
 
 _GPS_KEYS = {
@@ -43,8 +47,9 @@ _GPS_KEYS = {
 _PHONE_RE = re.compile(r"(?:\+?964|00964|0)7\d{9}\b")
 _BEARER_RE = re.compile(r"(?i)(Bearer\s+)[A-Za-z0-9._\-]+")
 _KV_SECRET_RE = re.compile(
-    r"(?i)(password|secret|token|api_key|apikey|otp|authorization)\s*[:=]\s*['\"]?[^\s,'\"\}]+['\"]?"
+    r"(?i)(password|secret|token|api_key|apikey|otp|authorization|totp_uri|mfa_secret)\s*[:=]\s*['\"]?[^\s,'\"\}]+['\"]?"
 )
+_OTPAUTH_RE = re.compile(r"otpauth://[^\s'\"\}]+")
 _COORD_PAIR_RE = re.compile(r"\b(3[0-7]\.\d{4,})\s*,\s*(3[8-9]\.\d{4,}|4[0-9]\.\d{4,})\b")
 
 
@@ -53,6 +58,7 @@ def redact_text(value: str) -> str:
     if not value:
         return value
     out = _BEARER_RE.sub(r"\1[REDACTED]", value)
+    out = _OTPAUTH_RE.sub("[REDACTED_OTPAUTH]", out)
     out = _KV_SECRET_RE.sub(r"\1=[REDACTED]", out)
     out = _PHONE_RE.sub("[REDACTED_PHONE]", out)
     out = _COORD_PAIR_RE.sub("[REDACTED_GPS]", out)

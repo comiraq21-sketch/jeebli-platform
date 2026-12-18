@@ -217,3 +217,98 @@ def test_admin_mfa_toggle_on_and_off():
         {"identifier": "+9647709990010", "password": "StrongPassword!123"},
     )
     assert login_after_off.status_code == 200
+
+
+@pytest.mark.django_db
+def test_admin_first_login_mfa_enrollment_and_confirmation(settings):
+    """Verify full first-login MFA QR setup, confirmation, and subsequent TOTP-only login."""
+    from django.core.cache import cache
+
+    cache.clear()
+    settings.ADMIN_MFA_REQUIRED = True
+
+    admin_user = User.objects.create_superuser(
+        phone="+9647709990055",
+        password="VeryStrongAdminPass!2026",
+        full_name="مدير الإنتاج الأول",
+        mfa_enabled=False,
+        mfa_secret="",
+    )
+    client = APIClient()
+
+    # 1) Wrong password MUST NOT expose QR or secret
+    wrong_pw = client.post(
+        "/api/v1/auth/admin/login/",
+        {"identifier": "+9647709990055", "password": "WrongPassword!999"},
+    )
+    assert wrong_pw.status_code == 401
+    assert "qr_svg_data_uri" not in str(wrong_pw.json())
+    assert "totp_secret" not in str(wrong_pw.json())
+    assert "mfa_setup_required" not in str(wrong_pw.json())
+
+    # 2) Correct password before MFA confirmation returns QR + manual secret, NO tokens, mfa_enabled stays False
+    setup_res = client.post(
+        "/api/v1/auth/admin/login/",
+        {"identifier": "+9647709990055", "password": "VeryStrongAdminPass!2026"},
+    )
+    assert setup_res.status_code == 200
+    setup_data = setup_res.json()["data"]
+    assert setup_data["mfa_setup_required"] is True
+    assert setup_data["qr_svg_data_uri"].startswith("data:image/svg+xml;base64,")
+    assert len(setup_data["totp_secret"]) >= 16
+    assert "tokens" not in setup_data
+    admin_user.refresh_from_db()
+    assert admin_user.mfa_enabled is False
+
+    # 3) Wrong TOTP code during activation is rejected and keeps mfa_enabled=False
+    bad_totp = client.post(
+        "/api/v1/auth/admin/login/",
+        {
+            "identifier": "+9647709990055",
+            "password": "VeryStrongAdminPass!2026",
+            "totp_code": "000000",
+        },
+    )
+    assert bad_totp.status_code == 401
+    admin_user.refresh_from_db()
+    assert admin_user.mfa_enabled is False
+
+    # 4) Valid TOTP code confirms MFA permanently and completes login with JWT tokens
+    valid_code = pyotp.TOTP(setup_data["totp_secret"]).now()
+    confirm_res = client.post(
+        "/api/v1/auth/admin/login/",
+        {
+            "identifier": "+9647709990055",
+            "password": "VeryStrongAdminPass!2026",
+            "totp_code": valid_code,
+        },
+    )
+    assert confirm_res.status_code == 200
+    confirm_data = confirm_res.json()["data"]
+    assert "tokens" in confirm_data and confirm_data["tokens"]["access"]
+    assert "totp_secret" not in confirm_data
+    assert "qr_svg_data_uri" not in confirm_data
+    admin_user.refresh_from_db()
+    assert admin_user.mfa_enabled is True
+    assert AdminAuditLog.objects.filter(action="ADMIN_MFA_CONFIRMED", entity_id=str(admin_user.id)).exists()
+
+    # 5) Subsequent login asks for TOTP code ONLY and NEVER exposes secret or QR again
+    next_login_no_code = client.post(
+        "/api/v1/auth/admin/login/",
+        {"identifier": "+9647709990055", "password": "VeryStrongAdminPass!2026"},
+    )
+    assert next_login_no_code.status_code == 401
+    assert next_login_no_code.json()["error"]["code"] == "MFA_REQUIRED"
+    assert "qr_svg_data_uri" not in str(next_login_no_code.json())
+    assert "totp_secret" not in str(next_login_no_code.json())
+
+    next_login_ok = client.post(
+        "/api/v1/auth/admin/login/",
+        {
+            "identifier": "+9647709990055",
+            "password": "VeryStrongAdminPass!2026",
+            "totp_code": pyotp.TOTP(setup_data["totp_secret"]).now(),
+        },
+    )
+    assert next_login_ok.status_code == 200
+    assert next_login_ok.json()["data"]["tokens"]["access"]

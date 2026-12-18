@@ -196,13 +196,15 @@ class AdminLoginView(APIView):
         serializer = AdminLoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        user, tokens = authenticate_admin_with_mfa(
+        user, tokens, mfa_setup = authenticate_admin_with_mfa(
             identifier=data["identifier"],
             password=data["password"],
             totp_code=data["totp_code"],
             device_id=data["device_id"],
             ip_address=get_client_ip(request),
         )
+        if mfa_setup is not None:
+            return api_success(mfa_setup, status_code=status.HTTP_200_OK)
         return api_success({"tokens": tokens, "user": UserMeSerializer(user).data})
 
 

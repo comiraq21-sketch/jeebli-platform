@@ -276,9 +276,27 @@ async function requestPaginated<T>(path: string, init: RequestInit = {}): Promis
   return { items, pagination: p };
 }
 
+export interface AdminMfaSetupPayload {
+  mfa_setup_required: true;
+  issuer: string;
+  account_label: string;
+  totp_secret: string;
+  totp_uri: string;
+  qr_svg_data_uri: string;
+}
+
+export type AdminLoginResult =
+  | { mfa_setup_required?: false; tokens: AuthTokens; user: AdminUser }
+  | AdminMfaSetupPayload;
+
 export const api = {
-  async adminLogin(identifier: string, password: string, totp_code: string, remember: boolean) {
-    const data = await request<{ tokens: AuthTokens; user: AdminUser }>(
+  async adminLogin(
+    identifier: string,
+    password: string,
+    totp_code: string,
+    remember: boolean
+  ): Promise<AdminLoginResult> {
+    const data = await request<AdminLoginResult>(
       "/api/v1/auth/admin/login/",
       {
         method: "POST",
@@ -286,6 +304,9 @@ export const api = {
       },
       false
     );
+    if ("mfa_setup_required" in data && data.mfa_setup_required) {
+      return data;
+    }
     setStoredAuth({
       access: data.tokens.access,
       refresh: data.tokens.refresh,
