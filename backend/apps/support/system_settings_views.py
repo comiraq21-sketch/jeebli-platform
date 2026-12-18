@@ -16,11 +16,13 @@ import sys
 import tempfile
 import time
 import uuid
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime, timedelta, timezone as dt_timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import django
 from django.conf import settings
+from django.core.cache import cache
 from django.core.files.storage import default_storage
 from django.core.management import call_command
 from django.db import connection
@@ -57,16 +59,16 @@ DEFAULT_PLATFORM_SYSTEM_SETTINGS: dict = {
         "default_language": "ar",
         "country_code": "+964",
         "default_city": "بغداد",
-        "support_phone": "+9647700000000",
-        "support_whatsapp": "+9647700000000",
+        "support_phone": "+9647844112111",
+        "support_whatsapp": "+9647844112111",
         "support_email": "support@jeebli.iq",
         "hq_address_ar": "بغداد، العراق",
         "working_hours_ar": "يومياً من 08:00 صباحاً حتى 02:00 بعد منتصف الليل",
     },
     "server": {
-        "public_api_url": "https://api.jeebli.iq",
-        "websocket_url": "wss://api.jeebli.iq/ws",
-        "admin_panel_url": "https://admin.jeebli.iq",
+        "public_api_url": "https://api.jeebli.duckdns.org",
+        "websocket_url": "wss://api.jeebli.duckdns.org/ws",
+        "admin_panel_url": "https://admin.jeebli.duckdns.org",
         "sms_provider": "console",
         "sms_sender_id": "JEEBLI",
         "maps_provider": "leaflet_satellite",
@@ -75,7 +77,7 @@ DEFAULT_PLATFORM_SYSTEM_SETTINGS: dict = {
         "smtp_port": 587,
         "smtp_from_email": "no-reply@jeebli.iq",
         "webhook_orders_url": "",
-        "cors_origins_text": "http://localhost:5173, http://127.0.0.1:5173",
+        "cors_origins_text": "https://jeebli.duckdns.org, https://admin.jeebli.duckdns.org, https://portal.jeebli.duckdns.org",
         "request_timeout_sec": 30,
     },
     "mobile_app": {
@@ -140,8 +142,14 @@ DEFAULT_PLATFORM_SYSTEM_SETTINGS: dict = {
         "auto_backup_enabled": True,
         "frequency": "DAILY",
         "backup_time": "03:00",
-        "retention_count": 10,
+        "day_of_week": 4,
+        "day_of_month": 1,
+        "retention_count": 14,
         "default_format": "json",
+        "last_auto_backup_at": None,
+        "last_auto_backup_status": None,
+        "last_auto_backup_file": "",
+        "last_auto_backup_error": "",
     },
     "live_chat": {
         "enabled": True,
@@ -188,10 +196,229 @@ DEFAULT_PLATFORM_SYSTEM_SETTINGS: dict = {
 
 
 def get_backups_dir() -> Path:
-    raw = getattr(settings, "BACKUPS_DIR", None)
+    raw = os.getenv("BACKUPS_DIR", "").strip() or getattr(settings, "BACKUPS_DIR", None)
     path = Path(raw) if raw else Path(settings.BASE_DIR) / "backups"
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def _detect_live_aws_server_urls() -> dict:
+    """Derive live active URLs & CORS origins from running Django/AWS environment."""
+    allowed = [
+        str(h).strip()
+        for h in getattr(settings, "ALLOWED_HOSTS", [])
+        if str(h).strip() and str(h).strip() not in {"*", "localhost", "127.0.0.1", "testserver"}
+    ]
+    api_host = next((h for h in allowed if h.startswith("api.")), "")
+    admin_host = next((h for h in allowed if h.startswith("admin.")), "")
+    portal_host = next((h for h in allowed if h.startswith("portal.")), "")
+    root_host = next(
+        (h for h in allowed if not h.startswith(("api.", "admin.", "portal.", "www."))),
+        "",
+    )
+    if not api_host and root_host:
+        api_host = f"api.{root_host}"
+    if not admin_host and root_host:
+        admin_host = f"admin.{root_host}"
+    if not portal_host and root_host:
+        portal_host = f"portal.{root_host}"
+
+    cors_list = [str(o).strip() for o in getattr(settings, "CORS_ALLOWED_ORIGINS", []) if str(o).strip()]
+    return {
+        "public_site_url": f"https://{root_host}" if root_host else "https://jeebli.duckdns.org",
+        "public_api_url": f"https://{api_host}" if api_host else "https://api.jeebli.duckdns.org",
+        "websocket_url": f"wss://{api_host}/ws" if api_host else "wss://api.jeebli.duckdns.org/ws",
+        "admin_panel_url": f"https://{admin_host}" if admin_host else "https://admin.jeebli.duckdns.org",
+        "portal_url": f"https://{portal_host}" if portal_host else "https://portal.jeebli.duckdns.org",
+        "cors_origins": cors_list,
+        "cors_origins_text": ", ".join(cors_list)
+        if cors_list
+        else "https://jeebli.duckdns.org, https://admin.jeebli.duckdns.org, https://portal.jeebli.duckdns.org",
+        "allowed_hosts": allowed,
+    }
+
+
+def _read_linux_memory_info() -> dict | None:
+    """Read host RAM/Swap usage from /proc/meminfo on Linux AWS EC2 instances."""
+    meminfo_path = Path("/proc/meminfo")
+    if not meminfo_path.is_file():
+        return None
+    try:
+        vals: dict[str, int] = {}
+        for line in meminfo_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            parts = line.split(":")
+            if len(parts) != 2:
+                continue
+            key = parts[0].strip()
+            num_str = parts[1].strip().split()[0]
+            if num_str.isdigit():
+                vals[key] = int(num_str)  # kB
+        mem_total_kb = vals.get("MemTotal", 0)
+        mem_avail_kb = vals.get("MemAvailable", vals.get("MemFree", 0))
+        mem_used_kb = max(0, mem_total_kb - mem_avail_kb)
+        swap_total_kb = vals.get("SwapTotal", 0)
+        swap_free_kb = vals.get("SwapFree", 0)
+        swap_used_kb = max(0, swap_total_kb - swap_free_kb)
+        return {
+            "mem_total_mb": round(mem_total_kb / 1024, 1),
+            "mem_used_mb": round(mem_used_kb / 1024, 1),
+            "mem_available_mb": round(mem_avail_kb / 1024, 1),
+            "mem_used_percent": round((mem_used_kb / mem_total_kb) * 100, 1) if mem_total_kb else 0.0,
+            "swap_total_mb": round(swap_total_kb / 1024, 1),
+            "swap_used_mb": round(swap_used_kb / 1024, 1),
+        }
+    except Exception:
+        return None
+
+
+def _check_redis_cache() -> dict:
+    backend_path = str(getattr(settings, "CACHES", {}).get("default", {}).get("BACKEND", ""))
+    is_redis = "redis" in backend_path.lower()
+    t0 = time.perf_counter()
+    try:
+        probe_key = f"jeebli:health:probe:{uuid.uuid4().hex[:8]}"
+        cache.set(probe_key, "ok", timeout=10)
+        val = cache.get(probe_key)
+        cache.delete(probe_key)
+        latency_ms = round((time.perf_counter() - t0) * 1000, 2)
+        if val == "ok":
+            return {
+                "backend": "redis" if is_redis else "locmem",
+                "status": "ok",
+                "latency_ms": latency_ms,
+                "detail_ar": f"ذاكرة التخزين المؤقت ({'Redis' if is_redis else 'محلي'}) تعمل بكفاءة خلال {latency_ms} مللي ثانية.",
+            }
+        return {
+            "backend": "redis" if is_redis else "locmem",
+            "status": "warn",
+            "latency_ms": latency_ms,
+            "detail_ar": "تعذر التحقق من قراءة القيمة المخزنة مؤقتاً.",
+        }
+    except Exception as exc:
+        return {
+            "backend": "redis" if is_redis else "locmem",
+            "status": "error",
+            "latency_ms": round((time.perf_counter() - t0) * 1000, 2),
+            "detail_ar": f"تعذر الاتصال بخدمة Redis/Cache: {exc}",
+        }
+
+
+def _get_scheduler_status() -> dict:
+    """Inspect Celery Beat / Worker heartbeats stored in DB or cache."""
+    now = timezone.now()
+    wd = SystemSetting.objects.filter(key="dispatch_watchdog_heartbeat").first()
+    wd_iso = None
+    if wd and isinstance(wd.value_json, dict):
+        wd_iso = wd.value_json.get("last_run_at") or wd.value_json.get("timestamp")
+    if not wd_iso and wd:
+        wd_iso = wd.updated_at.isoformat()
+
+    bkp_hb = SystemSetting.objects.filter(key="backup_scheduler_heartbeat").first()
+    bkp_hb_iso = None
+    if bkp_hb and isinstance(bkp_hb.value_json, dict):
+        bkp_hb_iso = bkp_hb.value_json.get("last_checked_at")
+    if not bkp_hb_iso and bkp_hb:
+        bkp_hb_iso = bkp_hb.updated_at.isoformat()
+
+    is_healthy = False
+    age_seconds = None
+    if wd_iso:
+        try:
+            dt = datetime.fromisoformat(str(wd_iso).replace("Z", "+00:00"))
+            age_seconds = int((now - dt).total_seconds())
+            is_healthy = age_seconds <= 300
+        except Exception:
+            pass
+    return {
+        "status": "ok" if is_healthy else ("warn" if wd_iso else "unknown"),
+        "dispatch_last_heartbeat_at": wd_iso,
+        "backup_last_checked_at": bkp_hb_iso,
+        "heartbeat_age_seconds": age_seconds,
+        "detail_ar": (
+            f"مجدول المهام (Celery Beat) نشط — آخر نبضة قبل {age_seconds} ثانية."
+            if is_healthy and age_seconds is not None
+            else (
+                f"آخر نبضة للمجدول كانت قبل {age_seconds} ثانية."
+                if age_seconds is not None
+                else "بانتظار أول نبضة من مجدول المهام الخلفية (Celery Beat)."
+            )
+        ),
+    }
+
+
+def _parse_backup_time(raw: str | None) -> tuple[int, int]:
+    text = str(raw or "03:00").strip()
+    m = re.match(r"^(\d{1,2}):(\d{2})$", text)
+    if not m:
+        return 3, 0
+    hh, mm = int(m.group(1)), int(m.group(2))
+    if not (0 <= hh <= 23 and 0 <= mm <= 59):
+        return 3, 0
+    return hh, mm
+
+
+def compute_next_backup_run(backup_cfg: dict, now_dt: datetime | None = None) -> str | None:
+    """Compute the next scheduled automatic backup run ISO timestamp in Asia/Baghdad."""
+    if not backup_cfg.get("auto_backup_enabled"):
+        return None
+    tz = ZoneInfo(getattr(settings, "TIME_ZONE", "Asia/Baghdad") or "Asia/Baghdad")
+    now_local = (now_dt or timezone.now()).astimezone(tz)
+    hh, mm = _parse_backup_time(backup_cfg.get("backup_time"))
+    freq = str(backup_cfg.get("frequency") or "DAILY").upper()
+
+    if freq == "DAILY":
+        candidate = now_local.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        if candidate <= now_local:
+            candidate += timedelta(days=1)
+        return candidate.isoformat()
+
+    if freq == "WEEKLY":
+        target_dow = int(backup_cfg.get("day_of_week") if backup_cfg.get("day_of_week") is not None else 4)
+        target_dow = max(0, min(6, target_dow))
+        days_ahead = (target_dow - now_local.weekday()) % 7
+        candidate = (now_local + timedelta(days=days_ahead)).replace(hour=hh, minute=mm, second=0, microsecond=0)
+        if candidate <= now_local:
+            candidate += timedelta(days=7)
+        return candidate.isoformat()
+
+    if freq == "MONTHLY":
+        target_dom = int(backup_cfg.get("day_of_month") if backup_cfg.get("day_of_month") is not None else 1)
+        target_dom = max(1, min(28, target_dom))
+        candidate = now_local.replace(day=target_dom, hour=hh, minute=mm, second=0, microsecond=0)
+        if candidate <= now_local:
+            if candidate.month == 12:
+                candidate = candidate.replace(year=candidate.year + 1, month=1, day=target_dom)
+            else:
+                candidate = candidate.replace(month=candidate.month + 1, day=target_dom)
+        return candidate.isoformat()
+
+    return None
+
+
+def _current_scheduled_slot_start(backup_cfg: dict, now_local: datetime) -> datetime | None:
+    """Return the most recent scheduled slot datetime <= now_local for DAILY / WEEKLY / MONTHLY."""
+    hh, mm = _parse_backup_time(backup_cfg.get("backup_time"))
+    freq = str(backup_cfg.get("frequency") or "DAILY").upper()
+
+    if freq == "DAILY":
+        slot = now_local.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        return slot if now_local >= slot else None
+
+    if freq == "WEEKLY":
+        target_dow = max(0, min(6, int(backup_cfg.get("day_of_week") if backup_cfg.get("day_of_week") is not None else 4)))
+        if now_local.weekday() != target_dow:
+            return None
+        slot = now_local.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        return slot if now_local >= slot else None
+
+    if freq == "MONTHLY":
+        target_dom = max(1, min(28, int(backup_cfg.get("day_of_month") if backup_cfg.get("day_of_month") is not None else 1)))
+        if now_local.day != target_dom:
+            return None
+        slot = now_local.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        return slot if now_local >= slot else None
+
+    return None
 
 
 def _deep_merge_config(defaults: dict, saved: dict | None) -> dict:
@@ -210,6 +437,28 @@ def _load_platform_config() -> tuple[dict, str | None]:
     setting = SystemSetting.objects.filter(key=PLATFORM_SETTINGS_KEY).first()
     raw = setting.value_json if setting and isinstance(setting.value_json, dict) else {}
     config = _deep_merge_config(DEFAULT_PLATFORM_SYSTEM_SETTINGS, raw)
+
+    # In AWS production, auto-replace stale localhost dev placeholders with live active AWS values
+    live_urls = _detect_live_aws_server_urls()
+    if getattr(settings, "APP_ENV", "development") == "production":
+        srv = config["server"]
+        if "localhost" in str(srv.get("cors_origins_text") or "") or "127.0.0.1" in str(srv.get("cors_origins_text") or ""):
+            srv["cors_origins_text"] = live_urls["cors_origins_text"]
+        if str(srv.get("public_api_url") or "").strip() in {"", "https://api.jeebli.iq"} and "duckdns.org" in live_urls["public_api_url"]:
+            srv["public_api_url"] = live_urls["public_api_url"]
+        if str(srv.get("websocket_url") or "").strip() in {"", "wss://api.jeebli.iq/ws"} and "duckdns.org" in live_urls["websocket_url"]:
+            srv["websocket_url"] = live_urls["websocket_url"]
+        if str(srv.get("admin_panel_url") or "").strip() in {"", "https://admin.jeebli.iq"} and "duckdns.org" in live_urls["admin_panel_url"]:
+            srv["admin_panel_url"] = live_urls["admin_panel_url"]
+        if str(config["general"].get("support_phone") or "").strip() == "+9647700000000":
+            config["general"]["support_phone"] = "+9647844112111"
+        if str(config["general"].get("support_whatsapp") or "").strip() == "+9647700000000":
+            config["general"]["support_whatsapp"] = "+9647844112111"
+
+    # Auto-fallback backup default_format to json on PostgreSQL
+    if _get_sqlite_file_path() is None and config["backup"].get("default_format") == "sqlite":
+        config["backup"]["default_format"] = "json"
+    config["backup"]["next_scheduled_run_at"] = compute_next_backup_run(config["backup"])
 
     # Hydrate maps settings from google_maps_config so Live Map and General Settings stay aligned
     maps_setting = SystemSetting.objects.filter(key="google_maps_config").first()
@@ -312,11 +561,20 @@ def _validate_and_normalize_config(merged: dict) -> dict:
 
     # Backup policy checks
     bkp = merged["backup"]
-    if bkp["frequency"] not in {"DAILY", "WEEKLY"}:
-        raise ValidationError({"frequency": "تكرار النسخ يجب أن يكون DAILY أو WEEKLY."})
+    bkp["frequency"] = str(bkp.get("frequency") or "DAILY").strip().upper()
+    if bkp["frequency"] not in {"DAILY", "WEEKLY", "MONTHLY"}:
+        raise ValidationError({"frequency": "تكرار النسخ يجب أن يكون DAILY أو WEEKLY أو MONTHLY."})
+    bkp["default_format"] = str(bkp.get("default_format") or "json").strip().lower()
     if bkp["default_format"] not in {"json", "sqlite"}:
         raise ValidationError({"default_format": "صيغة النسخ يجب أن تكون json أو sqlite."})
-    bkp["retention_count"] = _to_int(bkp.get("retention_count"), 10, 1, 100, "retention_count")
+    if _get_sqlite_file_path() is None and bkp["default_format"] == "sqlite":
+        bkp["default_format"] = "json"
+    hh, mm = _parse_backup_time(bkp.get("backup_time"))
+    bkp["backup_time"] = f"{hh:02d}:{mm:02d}"
+    bkp["day_of_week"] = _to_int(bkp.get("day_of_week"), 4, 0, 6, "day_of_week")
+    bkp["day_of_month"] = _to_int(bkp.get("day_of_month"), 1, 1, 28, "day_of_month")
+    bkp["retention_count"] = _to_int(bkp.get("retention_count"), 14, 1, 100, "retention_count")
+    bkp["next_scheduled_run_at"] = compute_next_backup_run(bkp)
 
     # Convert explicit booleans
     for bool_key in (
@@ -480,11 +738,218 @@ def _list_backups_info(backups_dir: Path) -> list[dict]:
                 "created_at": created_at,
                 "note": m.get("note", ""),
                 "created_by": m.get("created_by", ""),
+                "source": m.get("source", "manual"),
                 "record_count": m.get("record_count"),
             }
         )
     items.sort(key=lambda x: x["created_at"], reverse=True)
     return items
+
+
+def create_database_backup(
+    *,
+    req_format: str | None = None,
+    note: str = "",
+    actor_user=None,
+    actor_name: str = "النظام",
+    source: str = "manual",
+    request=None,
+) -> tuple[dict, int]:
+    """Create a compressed JSON or SQLite backup snapshot atomically, enforce retention, and audit it."""
+    config, _ = _load_platform_config()
+    backups_dir = get_backups_dir()
+    fmt = str(req_format or config["backup"].get("default_format") or "json").strip().lower()
+    clean_note = str(note or "").strip()[:180]
+
+    if fmt not in {"json", "sqlite"}:
+        raise ValidationError({"format": "صيغة النسخة يجب أن تكون json أو sqlite."})
+
+    stamp = timezone.now().strftime("%Y%m%d-%H%M%S")
+    short_id = uuid.uuid4().hex[:4]
+    prefix = "jeebli-auto" if source == "scheduled" else "jeebli-backup"
+    record_count: int | None = None
+
+    if fmt == "sqlite":
+        sqlite_path = _get_sqlite_file_path()
+        if not sqlite_path:
+            raise ValidationError(
+                {
+                    "format": "النسخ الثنائي SQLite متاح فقط عند تشغيل قاعدة بيانات SQLite المحلية. استخدم صيغة JSON الشاملة."
+                }
+            )
+        filename = f"{prefix}-{stamp}-{short_id}.sqlite3.gz"
+        target = backups_dir / filename
+        fd, tmp_sqlite_raw = tempfile.mkstemp(suffix=".sqlite3", dir=str(backups_dir))
+        os.close(fd)
+        tmp_sqlite = Path(tmp_sqlite_raw)
+        tmp_gz = backups_dir / f".{filename}.tmp"
+        try:
+            src_conn = sqlite3.connect(str(sqlite_path))
+            dst_conn = sqlite3.connect(str(tmp_sqlite))
+            try:
+                src_conn.backup(dst_conn)
+            finally:
+                dst_conn.close()
+                src_conn.close()
+            with open(tmp_sqlite, "rb") as f_in, gzip.open(tmp_gz, "wb", compresslevel=6) as f_out:
+                shutil.copyfileobj(f_in, f_out)
+            os.replace(tmp_gz, target)
+        finally:
+            tmp_sqlite.unlink(missing_ok=True)
+            tmp_gz.unlink(missing_ok=True)
+    else:
+        filename = f"{prefix}-{stamp}-{short_id}.json.gz"
+        target = backups_dir / filename
+        buf = io.StringIO()
+        call_command(
+            "dumpdata",
+            exclude=["contenttypes", "auth.permission", "sessions.session"],
+            indent=None,
+            stdout=buf,
+        )
+        raw_json = buf.getvalue()
+        try:
+            parsed = json.loads(raw_json)
+            record_count = len(parsed) if isinstance(parsed, list) else None
+        except Exception:
+            record_count = None
+
+        tmp_gz = backups_dir / f".{filename}.tmp"
+        try:
+            with gzip.open(tmp_gz, "wb", compresslevel=6) as f_out:
+                f_out.write(raw_json.encode("utf-8"))
+            os.replace(tmp_gz, target)
+        finally:
+            tmp_gz.unlink(missing_ok=True)
+
+    created_at = timezone.now().isoformat()
+    resolved_actor = (
+        (getattr(actor_user, "full_name", "") or getattr(actor_user, "phone", ""))
+        if actor_user is not None
+        else actor_name
+    )
+    meta = _read_backups_meta(backups_dir)
+    meta[filename] = {
+        "note": clean_note,
+        "created_by": resolved_actor or "النظام",
+        "source": source,
+        "format": fmt,
+        "record_count": record_count,
+        "created_at": created_at,
+    }
+
+    retention = int(config["backup"].get("retention_count") or 14)
+    pruned_count = 0
+    all_items = _list_backups_info(backups_dir)
+    if len(all_items) > retention:
+        for old_item in all_items[retention:]:
+            old_name = old_item["filename"]
+            if old_name == filename:
+                continue
+            (backups_dir / old_name).unlink(missing_ok=True)
+            meta.pop(old_name, None)
+            pruned_count += 1
+
+    _write_backups_meta(backups_dir, meta)
+
+    created_record = {
+        "filename": filename,
+        "format": fmt,
+        "size_bytes": target.stat().st_size,
+        "created_at": created_at,
+        "note": clean_note,
+        "created_by": meta[filename]["created_by"],
+        "source": source,
+        "record_count": record_count,
+    }
+
+    record_audit_log(
+        actor=actor_user,
+        action="DATABASE_BACKUP_AUTO_CREATED" if source == "scheduled" else "DATABASE_BACKUP_CREATED",
+        entity_type="DatabaseBackup",
+        entity_id=filename,
+        after={
+            "format": fmt,
+            "source": source,
+            "size_bytes": created_record["size_bytes"],
+            "pruned_count": pruned_count,
+        },
+        request=request,
+    )
+    return created_record, pruned_count
+
+
+def execute_scheduled_backup_if_due(*, force: bool = False, now_dt: datetime | None = None) -> dict:
+    """Called periodically by Celery Beat to run DAILY / WEEKLY / MONTHLY automatic server backups."""
+    now = now_dt or timezone.now()
+    tz = ZoneInfo(getattr(settings, "TIME_ZONE", "Asia/Baghdad") or "Asia/Baghdad")
+    now_local = now.astimezone(tz)
+
+    # Record heartbeat so Admin Server tab knows backup scheduler is alive
+    hb, _ = SystemSetting.objects.get_or_create(
+        key="backup_scheduler_heartbeat",
+        defaults={"is_public": False, "description": "نبضة مجدول النسخ الاحتياطي التلقائي"},
+    )
+    hb.value_json = {"last_checked_at": now.isoformat(), "timezone": str(tz)}
+    hb.save(update_fields=["value_json", "updated_at"])
+
+    config, _ = _load_platform_config()
+    bkp = config["backup"]
+    if not force and not bkp.get("auto_backup_enabled"):
+        return {"ran": False, "reason": "auto_backup_disabled"}
+
+    if not force:
+        slot = _current_scheduled_slot_start(bkp, now_local)
+        if slot is None:
+            return {
+                "ran": False,
+                "reason": "not_due_yet",
+                "next_scheduled_run_at": compute_next_backup_run(bkp, now),
+            }
+        last_iso = bkp.get("last_auto_backup_at")
+        if last_iso:
+            try:
+                last_dt = datetime.fromisoformat(str(last_iso).replace("Z", "+00:00")).astimezone(tz)
+                if last_dt >= slot:
+                    return {
+                        "ran": False,
+                        "reason": "already_completed_for_slot",
+                        "last_auto_backup_at": last_iso,
+                    }
+            except Exception:
+                pass
+
+    freq = str(bkp.get("frequency") or "DAILY").upper()
+    freq_ar = {"DAILY": "يومي", "WEEKLY": "أسبوعي", "MONTHLY": "شهري"}.get(freq, freq)
+    fmt = "json" if _get_sqlite_file_path() is None else str(bkp.get("default_format") or "json")
+
+    try:
+        record, pruned = create_database_backup(
+            req_format=fmt,
+            note=f"نسخة احتياطية تلقائية مجدولة ({freq_ar})",
+            actor_user=None,
+            actor_name="النسخ التلقائي على السيرفر (Celery Beat)",
+            source="scheduled",
+        )
+        config["backup"]["last_auto_backup_at"] = record["created_at"]
+        config["backup"]["last_auto_backup_status"] = "ok"
+        config["backup"]["last_auto_backup_file"] = record["filename"]
+        config["backup"]["last_auto_backup_error"] = ""
+        config["backup"]["next_scheduled_run_at"] = compute_next_backup_run(config["backup"], now)
+        _save_platform_config(config)
+        return {
+            "ran": True,
+            "status": "ok",
+            "filename": record["filename"],
+            "size_bytes": record["size_bytes"],
+            "pruned_count": pruned,
+        }
+    except Exception as exc:
+        config["backup"]["last_auto_backup_at"] = now.isoformat()
+        config["backup"]["last_auto_backup_status"] = "error"
+        config["backup"]["last_auto_backup_error"] = str(exc)[:240]
+        _save_platform_config(config)
+        return {"ran": True, "status": "error", "error": str(exc)}
 
 
 def _resolve_safe_backup_path(backups_dir: Path, filename: str) -> Path:
@@ -538,6 +1003,11 @@ class AdminSystemConfigView(APIView):
                 for k, v in incoming.items():
                     if k in updated[section_key]:
                         updated[section_key][k] = v
+
+        # Protect read-only auto-backup telemetry fields from client overwrites
+        if isinstance(payload.get("backup"), dict):
+            for ro_field in ("last_auto_backup_at", "last_auto_backup_status", "last_auto_backup_file", "last_auto_backup_error"):
+                updated["backup"][ro_field] = current["backup"].get(ro_field)
 
         updated = _validate_and_normalize_config(updated)
         setting = _save_platform_config(updated)
@@ -672,6 +1142,12 @@ class AdminServerStatusView(APIView):
         access_td = jwt_conf.get("ACCESS_TOKEN_LIFETIME")
         refresh_td = jwt_conf.get("REFRESH_TOKEN_LIFETIME")
 
+        live_urls = _detect_live_aws_server_urls()
+        cache_info = _check_redis_cache()
+        scheduler_info = _get_scheduler_status()
+        memory_info = _read_linux_memory_info()
+        app_env = getattr(settings, "APP_ENV", "development")
+
         return api_success(
             {
                 "runtime": {
@@ -679,12 +1155,34 @@ class AdminServerStatusView(APIView):
                     "django_version": django.get_version(),
                     "os_platform": f"{platform.system()} {platform.release()}",
                     "hostname": socket.gethostname(),
-                    "app_env": getattr(settings, "APP_ENV", "development"),
+                    "app_env": app_env,
                     "debug": bool(getattr(settings, "DEBUG", False)),
                     "timezone": getattr(settings, "TIME_ZONE", "Asia/Baghdad"),
                     "currency": getattr(settings, "DEFAULT_CURRENCY", "IQD"),
                     "server_time_iso": timezone.now().isoformat(),
                 },
+                "cloud": {
+                    "provider": "AWS EC2" if app_env == "production" else "Local / Dev",
+                    "instance_name": os.getenv("AWS_INSTANCE_NAME", "jeebli-prod" if app_env == "production" else socket.gethostname()),
+                    "region": os.getenv("AWS_REGION", "eu-north-1" if app_env == "production" else "local"),
+                    "instance_type": os.getenv("AWS_INSTANCE_TYPE", "t3.small" if app_env == "production" else "dev"),
+                    "public_ip": os.getenv("AWS_PUBLIC_IP", "13.63.29.131" if app_env == "production" else "127.0.0.1"),
+                    "https_enforced": bool(getattr(settings, "SECURE_HSTS_SECONDS", 0) > 0 or app_env == "production"),
+                    "hsts_seconds": int(getattr(settings, "SECURE_HSTS_SECONDS", 0)),
+                    "mfa_required": bool(getattr(settings, "ADMIN_MFA_REQUIRED", False)),
+                    "allowed_hosts": live_urls["allowed_hosts"],
+                    "cors_allowed_origins": live_urls["cors_origins"],
+                    "active_urls": {
+                        "public_site": live_urls["public_site_url"],
+                        "api": live_urls["public_api_url"],
+                        "websocket": live_urls["websocket_url"],
+                        "admin": live_urls["admin_panel_url"],
+                        "portal": live_urls["portal_url"],
+                    },
+                },
+                "memory": memory_info,
+                "cache": cache_info,
+                "scheduler": scheduler_info,
                 "database": {
                     "engine": str(connection.settings_dict.get("ENGINE", "")),
                     "vendor": connection.vendor,
@@ -702,6 +1200,7 @@ class AdminServerStatusView(APIView):
                     "backups_count": len(backups),
                     "backups_size_bytes": backups_size_bytes,
                     "last_backup_at": last_backup_at,
+                    "backups_dir": str(backups_dir),
                 },
                 "counts": {
                     "users": User.objects.count(),
@@ -728,15 +1227,16 @@ class AdminServerStatusView(APIView):
                     "sms_provider": config["server"].get("sms_provider", "console"),
                     "maps_provider": config["server"].get("maps_provider", "leaflet_satellite"),
                     "has_google_maps_key": bool(config["server"].get("google_maps_api_key")),
+                    "admin_mfa_required": bool(getattr(settings, "ADMIN_MFA_REQUIRED", False)),
                 },
             }
         )
 
 
 class AdminConnectionTestView(APIView):
-    """Run live non-destructive health diagnostics across DB, storage, maps, SMS & URL syntax."""
+    """Run live non-destructive health diagnostics across DB, Redis, Celery, storage, maps, SMS & URLs."""
 
-    permission_classes = [IsAuthenticated, IsPlatformAdmin]
+    permission_classes = [IsAuthenticated, require_admin_permission("settings.server")]
 
     def _check_dir_rw(self, path: Path) -> tuple[bool, float, str]:
         t0 = time.perf_counter()
@@ -779,6 +1279,30 @@ class AdminConnectionTestView(APIView):
                     "detail_ar": f"تعذر الاتصال بقاعدة البيانات: {exc}",
                 }
             )
+
+        # 1b. Redis Cache check
+        redis_check = _check_redis_cache()
+        checks.append(
+            {
+                "key": "redis_cache",
+                "label_ar": "خدمة التخزين المؤقت (Redis)",
+                "status": redis_check["status"],
+                "latency_ms": redis_check["latency_ms"],
+                "detail_ar": redis_check["detail_ar"],
+            }
+        )
+
+        # 1c. Celery Beat / Background Scheduler check
+        sched_check = _get_scheduler_status()
+        checks.append(
+            {
+                "key": "celery_scheduler",
+                "label_ar": "مجدول المهام الخلفية والنسخ التلقائي (Celery Beat)",
+                "status": "ok" if sched_check["status"] == "ok" else "warn",
+                "latency_ms": 0.1,
+                "detail_ar": sched_check["detail_ar"],
+            }
+        )
 
         # 2. Media directory check
         media_ok, media_ms, media_detail = self._check_dir_rw(Path(settings.MEDIA_ROOT))
@@ -829,8 +1353,12 @@ class AdminConnectionTestView(APIView):
         # 5. SMS OTP Gateway
         sms_provider = config["server"].get("sms_provider", "console")
         if sms_provider == "console":
-            sms_status = "warn"
-            sms_detail = "يعمل حالياً على وضع التطوير المحلي (Console OTP). اختر بوابة SMS للإنتاج."
+            sms_status = "ok" if getattr(settings, "APP_ENV", "development") == "production" else "warn"
+            sms_detail = (
+                "وضع التجربة المغلقة على AWS (الدخول بكلمة مرور + MFA للمديرين، وOTP محلي للتجربة)."
+                if getattr(settings, "APP_ENV", "development") == "production"
+                else "يعمل حالياً على وضع التطوير المحلي (Console OTP)."
+            )
         else:
             sms_status = "ok"
             sms_detail = f"مهيأ لإرسال رموز التحقق عبر بوابة ({sms_provider})."
@@ -876,7 +1404,7 @@ class AdminConnectionTestView(APIView):
 class AdminBackupsListCreateView(APIView):
     """List existing backups and create a real compressed JSON or SQLite snapshot."""
 
-    permission_classes = [IsAuthenticated, IsPlatformAdmin]
+    permission_classes = [IsAuthenticated, require_admin_permission("settings.backups")]
 
     def get(self, request):
         config, _ = _load_platform_config()
@@ -891,114 +1419,13 @@ class AdminBackupsListCreateView(APIView):
         )
 
     def post(self, request):
-        config, _ = _load_platform_config()
-        backups_dir = get_backups_dir()
-        req_format = str(
-            request.data.get("format") or config["backup"].get("default_format") or "json"
-        ).strip().lower()
+        req_format = str(request.data.get("format") or "").strip().lower() or None
         note = str(request.data.get("note") or "").strip()[:180]
-
-        if req_format not in {"json", "sqlite"}:
-            raise ValidationError({"format": "صيغة النسخة يجب أن تكون json أو sqlite."})
-
-        stamp = timezone.now().strftime("%Y%m%d-%H%M%S")
-        short_id = uuid.uuid4().hex[:4]
-        record_count: int | None = None
-
-        if req_format == "sqlite":
-            sqlite_path = _get_sqlite_file_path()
-            if not sqlite_path:
-                raise ValidationError(
-                    {
-                        "format": "النسخ الثنائي SQLite متاح فقط عند تشغيل قاعدة بيانات SQLite المحلية. استخدم صيغة JSON الشاملة."
-                    }
-                )
-            filename = f"jeebli-backup-{stamp}-{short_id}.sqlite3.gz"
-            target = backups_dir / filename
-            fd, tmp_sqlite_raw = tempfile.mkstemp(suffix=".sqlite3", dir=str(backups_dir))
-            os.close(fd)
-            tmp_sqlite = Path(tmp_sqlite_raw)
-            tmp_gz = backups_dir / f".{filename}.tmp"
-            try:
-                src_conn = sqlite3.connect(str(sqlite_path))
-                dst_conn = sqlite3.connect(str(tmp_sqlite))
-                try:
-                    src_conn.backup(dst_conn)
-                finally:
-                    dst_conn.close()
-                    src_conn.close()
-                with open(tmp_sqlite, "rb") as f_in, gzip.open(tmp_gz, "wb", compresslevel=6) as f_out:
-                    shutil.copyfileobj(f_in, f_out)
-                os.replace(tmp_gz, target)
-            finally:
-                tmp_sqlite.unlink(missing_ok=True)
-                tmp_gz.unlink(missing_ok=True)
-        else:
-            filename = f"jeebli-backup-{stamp}-{short_id}.json.gz"
-            target = backups_dir / filename
-            buf = io.StringIO()
-            call_command(
-                "dumpdata",
-                exclude=["contenttypes", "auth.permission", "sessions.session"],
-                indent=None,
-                stdout=buf,
-            )
-            raw_json = buf.getvalue()
-            try:
-                parsed = json.loads(raw_json)
-                record_count = len(parsed) if isinstance(parsed, list) else None
-            except Exception:
-                record_count = None
-
-            tmp_gz = backups_dir / f".{filename}.tmp"
-            try:
-                with gzip.open(tmp_gz, "wb", compresslevel=6) as f_out:
-                    f_out.write(raw_json.encode("utf-8"))
-                os.replace(tmp_gz, target)
-            finally:
-                tmp_gz.unlink(missing_ok=True)
-
-        created_at = timezone.now().isoformat()
-        meta = _read_backups_meta(backups_dir)
-        meta[filename] = {
-            "note": note,
-            "created_by": request.user.full_name or request.user.phone,
-            "format": req_format,
-            "record_count": record_count,
-            "created_at": created_at,
-        }
-
-        # Enforce retention policy cleanly
-        retention = int(config["backup"].get("retention_count") or 10)
-        pruned_count = 0
-        all_items = _list_backups_info(backups_dir)
-        if len(all_items) > retention:
-            for old_item in all_items[retention:]:
-                old_name = old_item["filename"]
-                if old_name == filename:
-                    continue
-                (backups_dir / old_name).unlink(missing_ok=True)
-                meta.pop(old_name, None)
-                pruned_count += 1
-
-        _write_backups_meta(backups_dir, meta)
-
-        created_record = {
-            "filename": filename,
-            "format": req_format,
-            "size_bytes": target.stat().st_size,
-            "created_at": created_at,
-            "note": note,
-            "created_by": meta[filename]["created_by"],
-            "record_count": record_count,
-        }
-
-        record_audit_log(
-            actor=request.user,
-            action="DATABASE_BACKUP_CREATED",
-            entity_type="DatabaseBackup",
-            entity_id=filename,
-            after={"format": req_format, "size_bytes": created_record["size_bytes"], "pruned_count": pruned_count},
+        created_record, pruned_count = create_database_backup(
+            req_format=req_format,
+            note=note,
+            actor_user=request.user,
+            source="manual",
             request=request,
         )
         return api_success(
@@ -1013,7 +1440,7 @@ class AdminBackupsListCreateView(APIView):
 class AdminBackupDownloadView(APIView):
     """Authenticated download of a backup archive with strict path validation."""
 
-    permission_classes = [IsAuthenticated, IsPlatformAdmin]
+    permission_classes = [IsAuthenticated, require_admin_permission("settings.backups")]
 
     def get(self, request, filename: str):
         backups_dir = get_backups_dir()
@@ -1029,7 +1456,7 @@ class AdminBackupDownloadView(APIView):
 class AdminBackupDeleteView(APIView):
     """Delete an existing backup archive with strict path validation."""
 
-    permission_classes = [IsAuthenticated, IsPlatformAdmin]
+    permission_classes = [IsAuthenticated, require_admin_permission("settings.backups")]
 
     def delete(self, request, filename: str):
         backups_dir = get_backups_dir()

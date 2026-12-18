@@ -387,6 +387,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.dispatch.tasks.run_dispatch_watchdog_sweep",
         "schedule": int(os.getenv("DISPATCH_WATCHDOG_INTERVAL_SECONDS", "60")),
     },
+    "scheduled-database-backup-check-15m": {
+        "task": "apps.support.tasks.run_scheduled_database_backup",
+        "schedule": int(os.getenv("AUTO_BACKUP_CHECK_INTERVAL_SECONDS", "900")),
+    },
 }
 
 LOGGING = {

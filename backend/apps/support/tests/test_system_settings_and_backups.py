@@ -183,3 +183,80 @@ def test_backups_create_download_delete_retention_and_invoice_logo(settings, tmp
     up_res = a_client.post("/api/v1/support/system/invoice-logo/", {"file": good_logo}, format="multipart")
     assert up_res.status_code == 200
     assert "branding/invoice-logo-" in up_res.json()["data"]["logo_url"]
+
+
+@pytest.mark.django_db
+def test_aws_server_status_and_scheduled_backups_daily_weekly_monthly(settings, tmp_path):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from apps.support.system_settings_views import execute_scheduled_backup_if_due
+
+    settings.BACKUPS_DIR = str(tmp_path / "auto_backups")
+    settings.APP_ENV = "production"
+    settings.ALLOWED_HOSTS = [
+        "testserver",
+        "jeebli.duckdns.org",
+        "api.jeebli.duckdns.org",
+        "admin.jeebli.duckdns.org",
+        "portal.jeebli.duckdns.org",
+    ]
+    settings.CORS_ALLOWED_ORIGINS = [
+        "https://jeebli.duckdns.org",
+        "https://admin.jeebli.duckdns.org",
+        "https://portal.jeebli.duckdns.org",
+    ]
+
+    admin = User.objects.create_user(phone="+9647704110099", full_name="مدير AWS", is_superuser=True)
+    admin.user_roles.create(role=ensure_role(RoleCode.ADMIN_SUPER))
+    a_client = _client(admin)
+
+    # 1. Server status exposes real AWS cloud metadata, Redis/Cache, and Celery scheduler
+    srv_res = a_client.get("/api/v1/support/system/server-status/")
+    assert srv_res.status_code == 200
+    srv = srv_res.json()["data"]
+    assert srv["cloud"]["provider"] == "AWS EC2"
+    assert srv["cloud"]["active_urls"]["api"] == "https://api.jeebli.duckdns.org"
+    assert srv["cloud"]["active_urls"]["public_site"] == "https://jeebli.duckdns.org"
+    assert srv["cache"]["status"] == "ok"
+    assert "scheduler" in srv
+
+    # 2. Connection test includes redis_cache and celery_scheduler
+    conn_res = a_client.post("/api/v1/support/system/connection-test/", {}, format="json")
+    assert conn_res.status_code == 200
+    check_keys = {c["key"] for c in conn_res.json()["data"]["checks"]}
+    assert {"database", "redis_cache", "celery_scheduler", "media_storage", "backup_storage"}.issubset(check_keys)
+
+    # 3. Save DAILY, WEEKLY, and MONTHLY automatic backup policies cleanly
+    for payload in (
+        {"auto_backup_enabled": True, "frequency": "DAILY", "backup_time": "03:00", "retention_count": 7},
+        {"auto_backup_enabled": True, "frequency": "WEEKLY", "day_of_week": 4, "backup_time": "04:30", "retention_count": 8},
+        {"auto_backup_enabled": True, "frequency": "MONTHLY", "day_of_month": 15, "backup_time": "02:00", "retention_count": 12},
+    ):
+        res = a_client.put("/api/v1/support/system/config/", {"backup": payload}, format="json")
+        assert res.status_code == 200
+        bkp_cfg = res.json()["data"]["backup"]
+        assert bkp_cfg["frequency"] == payload["frequency"]
+        assert bkp_cfg["next_scheduled_run_at"] is not None
+
+    # 4. Verify MONTHLY scheduled execution runs on day 15 at 02:10 Asia/Baghdad, and is idempotent on second check
+    tz = ZoneInfo("Asia/Baghdad")
+    not_due_dt = datetime(2026, 6, 14, 2, 10, tzinfo=tz)
+    r0 = execute_scheduled_backup_if_due(now_dt=not_due_dt)
+    assert r0["ran"] is False
+    assert r0["reason"] == "not_due_yet"
+
+    due_dt = datetime(2026, 6, 15, 2, 10, tzinfo=tz)
+    r1 = execute_scheduled_backup_if_due(now_dt=due_dt)
+    assert r1["ran"] is True
+    assert r1["status"] == "ok"
+    assert r1["filename"].startswith("jeebli-auto-")
+
+    # Second run in the same window must skip (idempotent)
+    r2 = execute_scheduled_backup_if_due(now_dt=datetime(2026, 6, 15, 2, 25, tzinfo=tz))
+    assert r2["ran"] is False
+    assert r2["reason"] == "already_completed_for_slot"
+
+    # Backup list marks the scheduled backup with source == "scheduled"
+    lst = a_client.get("/api/v1/support/system/backups/").json()["data"]["backups"]
+    assert any(item["filename"] == r1["filename"] and item["source"] == "scheduled" for item in lst)

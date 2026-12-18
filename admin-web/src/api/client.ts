@@ -94,6 +94,7 @@ import type {
   WalletLedgerRecord,
   WalletRecord,
 } from "../types/api";
+import { emitActionFeedback, inferMutationFeedback } from "../utils/feedbackBus";
 import type {
   AdminLandingBundle,
   AdminMaintenanceBundle,
@@ -266,6 +267,12 @@ async function requestEnvelope<T>(
       res.status,
       errObj?.details && typeof errObj.details === "object" ? errObj.details : undefined
     );
+  }
+
+  // Trigger luxury global feedback popup on successful mutations across the entire Admin Dashboard
+  const inferred = inferMutationFeedback(init.method || "GET", path);
+  if (inferred) {
+    emitActionFeedback({ ...inferred, priority: "auto" });
   }
 
   return json as ApiEnvelope<T>;

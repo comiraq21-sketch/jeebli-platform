@@ -2117,10 +2117,17 @@ export interface PlatformOperationsConfig {
 
 export interface PlatformBackupPolicyConfig {
   auto_backup_enabled: boolean;
-  frequency: "DAILY" | "WEEKLY";
+  frequency: "DAILY" | "WEEKLY" | "MONTHLY";
   backup_time: string;
+  day_of_week?: number;
+  day_of_month?: number;
   retention_count: number;
   default_format: "json" | "sqlite";
+  last_auto_backup_at?: string | null;
+  last_auto_backup_status?: "ok" | "error" | null;
+  last_auto_backup_file?: string;
+  last_auto_backup_error?: string;
+  next_scheduled_run_at?: string | null;
 }
 
 export interface PlatformLiveChatConfig {
@@ -2182,6 +2189,46 @@ export interface ServerStatusRecord {
     currency: string;
     server_time_iso: string;
   };
+  cloud?: {
+    provider: string;
+    instance_name: string;
+    region: string;
+    instance_type: string;
+    public_ip: string;
+    https_enforced: boolean;
+    hsts_seconds: number;
+    mfa_required: boolean;
+    allowed_hosts: string[];
+    cors_allowed_origins: string[];
+    active_urls: {
+      public_site: string;
+      api: string;
+      websocket: string;
+      admin: string;
+      portal: string;
+    };
+  };
+  memory?: {
+    mem_total_mb: number;
+    mem_used_mb: number;
+    mem_available_mb: number;
+    mem_used_percent: number;
+    swap_total_mb: number;
+    swap_used_mb: number;
+  } | null;
+  cache?: {
+    backend: string;
+    status: "ok" | "warn" | "error";
+    latency_ms: number;
+    detail_ar: string;
+  };
+  scheduler?: {
+    status: "ok" | "warn" | "unknown";
+    dispatch_last_heartbeat_at: string | null;
+    backup_last_checked_at: string | null;
+    heartbeat_age_seconds: number | null;
+    detail_ar: string;
+  };
   database: {
     engine: string;
     vendor: string;
@@ -2199,6 +2246,7 @@ export interface ServerStatusRecord {
     backups_count: number;
     backups_size_bytes: number;
     last_backup_at: string | null;
+    backups_dir?: string;
   };
   counts: {
     users: number;
@@ -2217,6 +2265,7 @@ export interface ServerStatusRecord {
     sms_provider: string;
     maps_provider: string;
     has_google_maps_key: boolean;
+    admin_mfa_required?: boolean;
   };
 }
 
@@ -2241,6 +2290,7 @@ export interface DatabaseBackupRecord {
   created_at: string;
   note: string;
   created_by: string;
+  source?: "manual" | "scheduled" | string;
   record_count: number | null;
 }
 

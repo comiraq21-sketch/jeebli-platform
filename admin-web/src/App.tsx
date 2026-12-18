@@ -37,6 +37,7 @@ import { LandingSitePage } from "./pages/LandingSitePage";
 import { LandingManagerPage } from "./pages/LandingManagerPage";
 import { SeoManagerPage } from "./pages/SeoManagerPage";
 import { SplashScreen } from "./components/SplashScreen";
+import { ActionFeedbackPopup } from "./components/ActionFeedbackPopup";
 
 const THEME_STORAGE_KEY = "jeebli_admin_theme";
 const LANG_STORAGE_KEY = "jeebli_admin_lang";
@@ -594,6 +595,7 @@ export function App() {
   return (
     <>
       {renderContent()}
+      <ActionFeedbackPopup />
       {splashVisible && (
         <SplashScreen
           ready={!booting && !postLoginLoading}

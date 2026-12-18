@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 
 import { api } from "../api/client";
+import { emitActionFeedback, type FeedbackKind } from "../utils/feedbackBus";
 import { RegionsManagementPanel } from "../components/AdminApiHubPanels";
 import { openStandaloneLiveChatTab } from "../components/LiveChatQuickPopup";
 import type {
@@ -110,16 +111,16 @@ const DEFAULT_CONFIG: PlatformSystemConfigRecord = {
     default_language: "ar",
     country_code: "+964",
     default_city: "بغداد",
-    support_phone: "+9647700000000",
-    support_whatsapp: "+9647700000000",
+    support_phone: "+9647844112111",
+    support_whatsapp: "+9647844112111",
     support_email: "support@jeebli.iq",
     hq_address_ar: "بغداد، العراق",
     working_hours_ar: "يومياً من 08:00 صباحاً حتى 02:00 بعد منتصف الليل",
   },
   server: {
-    public_api_url: "https://api.jeebli.iq",
-    websocket_url: "wss://api.jeebli.iq/ws",
-    admin_panel_url: "https://admin.jeebli.iq",
+    public_api_url: "https://api.jeebli.duckdns.org",
+    websocket_url: "wss://api.jeebli.duckdns.org/ws",
+    admin_panel_url: "https://admin.jeebli.duckdns.org",
     sms_provider: "console",
     sms_sender_id: "JEEBLI",
     maps_provider: "leaflet_satellite",
@@ -128,7 +129,7 @@ const DEFAULT_CONFIG: PlatformSystemConfigRecord = {
     smtp_port: 587,
     smtp_from_email: "no-reply@jeebli.iq",
     webhook_orders_url: "",
-    cors_origins_text: "http://localhost:5173, http://127.0.0.1:5173",
+    cors_origins_text: "https://jeebli.duckdns.org, https://admin.jeebli.duckdns.org, https://portal.jeebli.duckdns.org",
     request_timeout_sec: 30,
   },
   mobile_app: {
@@ -193,8 +194,15 @@ const DEFAULT_CONFIG: PlatformSystemConfigRecord = {
     auto_backup_enabled: true,
     frequency: "DAILY",
     backup_time: "03:00",
-    retention_count: 10,
+    day_of_week: 4,
+    day_of_month: 1,
+    retention_count: 14,
     default_format: "json",
+    last_auto_backup_at: null,
+    last_auto_backup_status: null,
+    last_auto_backup_file: "",
+    last_auto_backup_error: "",
+    next_scheduled_run_at: null,
   },
   live_chat: DEFAULT_LIVE_CHAT_CONFIG,
 };
@@ -248,6 +256,7 @@ export function SettingsPage({
   const [loading, setLoading] = useState(true);
   const [loadedFromServer, setLoadedFromServer] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [partialWarnings, setPartialWarnings] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [testingConn, setTestingConn] = useState(false);
@@ -260,13 +269,20 @@ export function SettingsPage({
 
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
-  function notify(type: "ok" | "err", text: string) {
+  function notify(type: "ok" | "err", text: string, kind?: FeedbackKind, title?: string) {
     setFeedback({ type, text });
+    emitActionFeedback({
+      kind: kind ?? (type === "ok" ? "save" : "error"),
+      title: title ?? (type === "ok" ? "تم تنفيذ الإجراء بنجاح" : "تعذر إتمام الإجراء"),
+      message: text,
+      priority: "explicit",
+    });
   }
 
   async function loadAll() {
     setLoading(true);
     setLoadError(null);
+    setPartialWarnings([]);
     try {
       const cfgRes = await api.getPlatformSystemConfig();
       const [srvRes, bkpRes, sessRes, mfaRes, flagsRes, sysRes] = await Promise.allSettled([
@@ -306,15 +322,13 @@ export function SettingsPage({
       else secErrs.push("أعلام الميزات");
       if (sysRes.status === "fulfilled") setSysSettings(sysRes.value);
       else secErrs.push("الإعدادات المتقدمة");
-      if (secErrs.length > 0) {
-        setLoadError(`تعذر تحميل بعض الأقسام الثانوية: ${secErrs.join("، ")} (يرجى إعادة المحاولة).`);
-      }
+      setPartialWarnings(secErrs);
       setDirty(false);
     } catch (e) {
       setLoadedFromServer(false);
       const msg = e instanceof Error ? e.message : "تعذر تحميل إعدادات المنصة من الخادم.";
       setLoadError(msg);
-      notify("err", msg);
+      setFeedback({ type: "err", text: msg });
     } finally {
       setLoading(false);
     }
@@ -363,15 +377,37 @@ export function SettingsPage({
         updated_at: saved.updated_at,
       });
       setDirty(false);
-      notify("ok", successMsg);
-      const [srvRes, sysRes] = await Promise.all([api.getServerStatus(), api.getSystemSettings()]);
-      setServerStatus(srvRes);
-      setSysSettings(sysRes);
+      notify("ok", successMsg, "save", "تم حفظ التغييرات بنجاح");
+      const [srvRes, sysRes] = await Promise.allSettled([api.getServerStatus(), api.getSystemSettings()]);
+      if (srvRes.status === "fulfilled") setServerStatus(srvRes.value);
+      if (sysRes.status === "fulfilled") setSysSettings(sysRes.value);
     } catch (e) {
       notify("err", e instanceof Error ? e.message : "تعذر حفظ الإعدادات.");
     } finally {
       setSaving(false);
     }
+  }
+
+  function handleSyncAwsDefaults() {
+    const cloud = serverStatus?.cloud;
+    if (!cloud) {
+      notify("err", "بيانات خادم AWS غير محملة حالياً، اضغط تحديث أولاً.");
+      return;
+    }
+    updateSection("server", {
+      public_api_url: cloud.active_urls.api,
+      websocket_url: cloud.active_urls.websocket,
+      admin_panel_url: cloud.active_urls.admin,
+      cors_origins_text: cloud.cors_allowed_origins.length > 0
+        ? cloud.cors_allowed_origins.join(", ")
+        : `${cloud.active_urls.public_site}, ${cloud.active_urls.admin}, ${cloud.active_urls.portal}`,
+    });
+    notify(
+      "ok",
+      "تمت مزامنة روابط ونطاقات خادم AWS الحقيقية في الحقول. اضغط «حفظ إعدادات السيرفر» لاعتمادها.",
+      "info",
+      "تمت مزامنة بيانات AWS"
+    );
   }
 
   async function handleRunConnectionTest() {
@@ -402,12 +438,14 @@ export function SettingsPage({
         note: backupNote.trim() || undefined,
       });
       setBackupNote("");
-      const [bkpList, srvRes] = await Promise.all([api.getSystemBackups(), api.getServerStatus()]);
-      setBackups(bkpList.backups);
-      setServerStatus(srvRes);
+      const [bkpList, srvRes] = await Promise.allSettled([api.getSystemBackups(), api.getServerStatus()]);
+      if (bkpList.status === "fulfilled") setBackups(bkpList.value.backups);
+      if (srvRes.status === "fulfilled") setServerStatus(srvRes.value);
       notify(
         "ok",
-        `تم إنشاء النسخة الاحتياطية (${res.backup.filename}) بنجاح.${res.pruned_count > 0 ? ` وتم تنظيف ${res.pruned_count} نسخة قديمة حسب سياسة الاحتفاظ.` : ""}`
+        `تم إنشاء النسخة الاحتياطية (${res.backup.filename}) بنجاح.${res.pruned_count > 0 ? ` وتم تنظيف ${res.pruned_count} نسخة قديمة حسب سياسة الاحتفاظ.` : ""}`,
+        "save",
+        "تم إنشاء النسخة الاحتياطية"
       );
     } catch (e) {
       notify("err", e instanceof Error ? e.message : "تعذر إنشاء النسخة الاحتياطية.");
@@ -429,10 +467,10 @@ export function SettingsPage({
     if (!window.confirm(`هل أنت متأكد من حذف النسخة الاحتياطية (${filename})؟`)) return;
     try {
       await api.deleteSystemBackup(filename);
-      const [bkpList, srvRes] = await Promise.all([api.getSystemBackups(), api.getServerStatus()]);
-      setBackups(bkpList.backups);
-      setServerStatus(srvRes);
-      notify("ok", `تم حذف النسخة ${filename}.`);
+      const [bkpList, srvRes] = await Promise.allSettled([api.getSystemBackups(), api.getServerStatus()]);
+      if (bkpList.status === "fulfilled") setBackups(bkpList.value.backups);
+      if (srvRes.status === "fulfilled") setServerStatus(srvRes.value);
+      notify("ok", `تم حذف النسخة ${filename}.`, "delete", "تم حذف النسخة الاحتياطية");
     } catch (e) {
       notify("err", e instanceof Error ? e.message : "تعذر حذف النسخة الاحتياطية.");
     }
@@ -675,6 +713,22 @@ export function SettingsPage({
             >
               ×
             </button>
+          </div>
+        )}
+
+        {partialWarnings.length > 0 && (
+          <div
+            style={{
+              padding: "9px 14px",
+              borderRadius: "10px",
+              fontSize: "12.5px",
+              background: "rgba(245, 158, 11, 0.12)",
+              border: "1px solid rgba(245, 158, 11, 0.35)",
+              color: "#F59E0B",
+              marginTop: "6px",
+            }}
+          >
+            ملاحظة: بعض الأقسام الثانوية غير متاحة لصلاحيات حسابك أو تعذر تحميلها مؤقتاً ({partialWarnings.join("، ")})، ويمكنك متابعة الحفظ في باقي التبويبات بشكل طبيعي.
           </div>
         )}
       </section>
@@ -999,6 +1053,98 @@ export function SettingsPage({
 
             {serverStatus && (
               <>
+                {/* AWS Production Infrastructure Banner */}
+                {serverStatus.cloud && (
+                  <div
+                    style={{
+                      background: "linear-gradient(135deg, rgba(13, 27, 62, 0.96) 0%, rgba(20, 44, 98, 0.92) 100%)",
+                      border: "1px solid rgba(255, 199, 0, 0.35)",
+                      borderRadius: "16px",
+                      padding: "16px 18px",
+                      color: "#FFFFFF",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "12px",
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                      <div>
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                          <span
+                            style={{
+                              padding: "3px 10px",
+                              borderRadius: "999px",
+                              background: "#FFC700",
+                              color: "#0D1B3E",
+                              fontSize: "11.5px",
+                              fontWeight: 900,
+                            }}
+                          >
+                            {serverStatus.cloud.provider}
+                          </span>
+                          <strong style={{ fontSize: "15.5px" }}>{serverStatus.cloud.instance_name}</strong>
+                          <span style={{ fontSize: "12.5px", color: "#CBD5E1" }}>
+                            ({serverStatus.cloud.instance_type} • {serverStatus.cloud.region})
+                          </span>
+                        </div>
+                        <div style={{ fontSize: "12.5px", color: "#CBD5E1", marginTop: "4px" }}>
+                          Elastic IP: <strong style={{ color: "#FFC700", direction: "ltr", display: "inline-block" }}>{serverStatus.cloud.public_ip}</strong>
+                          {" • "}التوقيت: <strong>{serverStatus.runtime.timezone}</strong>
+                          {" • "}الوضع: <strong>{serverStatus.runtime.debug ? "DEBUG" : "PRODUCTION (آمن)"}</strong>
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                        <span className={`status-badge ${serverStatus.cloud.https_enforced ? "badge-green" : "badge-amber"}`}>
+                          {serverStatus.cloud.https_enforced ? "HTTPS / HSTS مفعّل" : "HTTP محلي"}
+                        </span>
+                        <span className={`status-badge ${serverStatus.cloud.mfa_required ? "badge-green" : "badge-amber"}`}>
+                          {serverStatus.cloud.mfa_required ? "Admin MFA إلزامي" : "MFA اختياري"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                        gap: "8px",
+                        fontSize: "12px",
+                      }}
+                    >
+                      {[
+                        ["الصفحة الرئيسية", serverStatus.cloud.active_urls.public_site],
+                        ["واجهة API", serverStatus.cloud.active_urls.api],
+                        ["لوحة الإدارة", serverStatus.cloud.active_urls.admin],
+                        ["بوابة المطاعم", serverStatus.cloud.active_urls.portal],
+                      ].map(([lbl, url]) => (
+                        <div
+                          key={lbl}
+                          style={{
+                            background: "rgba(255, 255, 255, 0.07)",
+                            border: "1px solid rgba(255, 255, 255, 0.1)",
+                            borderRadius: "10px",
+                            padding: "8px 11px",
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            gap: "8px",
+                          }}
+                        >
+                          <span style={{ color: "#94A3B8" }}>{lbl}:</span>
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ color: "#FFC700", fontWeight: 700, direction: "ltr", textDecoration: "none" }}
+                          >
+                            {url.replace(/^https?:\/\//, "")}
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="settings-form-grid">
                   <div style={{ background: "var(--bg-card-elevated)", padding: "13px", borderRadius: "12px" }}>
                     <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>بيئة التشغيل والنظام</div>
@@ -1018,6 +1164,55 @@ export function SettingsPage({
                       حجم القاعدة: {formatBytes(serverStatus.database.size_bytes)} • الجلسات النشطة: {serverStatus.counts.active_sessions}
                     </div>
                   </div>
+                  {serverStatus.cache && (
+                    <div style={{ background: "var(--bg-card-elevated)", padding: "13px", borderRadius: "12px" }}>
+                      <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>خدمة التخزين المؤقت (Cache / Redis)</div>
+                      <strong
+                        style={{
+                          fontSize: "15px",
+                          color: serverStatus.cache.status === "ok" ? "#10B981" : "#F59E0B",
+                        }}
+                      >
+                        {serverStatus.cache.backend.toUpperCase()} • {serverStatus.cache.latency_ms} ms
+                      </strong>
+                      <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
+                        {serverStatus.cache.detail_ar}
+                      </div>
+                    </div>
+                  )}
+                  {serverStatus.scheduler && (
+                    <div style={{ background: "var(--bg-card-elevated)", padding: "13px", borderRadius: "12px" }}>
+                      <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>مجدول المهام والنسخ التلقائي (Celery Beat)</div>
+                      <strong
+                        style={{
+                          fontSize: "15px",
+                          color: serverStatus.scheduler.status === "ok" ? "#10B981" : "#F59E0B",
+                        }}
+                      >
+                        {serverStatus.scheduler.status === "ok" ? "نشط ويعمل" : "بانتظار النبضة"}
+                      </strong>
+                      <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
+                        {serverStatus.scheduler.detail_ar}
+                      </div>
+                    </div>
+                  )}
+                  {serverStatus.memory && (
+                    <div style={{ background: "var(--bg-card-elevated)", padding: "13px", borderRadius: "12px" }}>
+                      <div style={{ fontSize: "12px", color: "var(--text-secondary)", display: "flex", justifyContent: "space-between" }}>
+                        <span>ذاكرة الخادم (RAM / Swap)</span>
+                        <strong>{serverStatus.memory.mem_used_percent}%</strong>
+                      </div>
+                      <div className="server-meter-bar" style={{ margin: "8px 0" }}>
+                        <div
+                          className="server-meter-fill"
+                          style={{ width: `${Math.min(100, serverStatus.memory.mem_used_percent)}%` }}
+                        />
+                      </div>
+                      <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
+                        مستخدم {serverStatus.memory.mem_used_mb} MB من {serverStatus.memory.mem_total_mb} MB • Swap: {serverStatus.memory.swap_used_mb}/{serverStatus.memory.swap_total_mb} MB
+                      </div>
+                    </div>
+                  )}
                   <div style={{ background: "var(--bg-card-elevated)", padding: "13px", borderRadius: "12px" }}>
                     <div style={{ fontSize: "12px", color: "var(--text-secondary)", display: "flex", justifyContent: "space-between" }}>
                       <span>مساحة القرص الصلب</span>
@@ -1081,19 +1276,31 @@ export function SettingsPage({
           </section>
 
           <section className="panel-card">
-            <div className="panel-header">
+            <div className="panel-header" style={{ flexWrap: "wrap", gap: "8px" }}>
               <h3 className="panel-title">
                 <Wifi size={18} color="#FFC700" />
                 <span>نقاط الاتصال، الخرائط، وبوابة الرسائل والـ Webhook</span>
               </h3>
-              <button
-                className="btn btn-yellow"
-                disabled={saving}
-                onClick={() => void saveSections({ server: config.server }, "تم حفظ إعدادات السيرفر والاتصال.")}
-              >
-                <Save size={15} />
-                حفظ إعدادات السيرفر
-              </button>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                {serverStatus?.cloud && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={handleSyncAwsDefaults}
+                  >
+                    <RefreshCw size={14} />
+                    مزامنة قيم AWS الحقيقية
+                  </button>
+                )}
+                <button
+                  className="btn btn-yellow"
+                  disabled={saving}
+                  onClick={() => void saveSections({ server: config.server }, "تم حفظ إعدادات السيرفر والاتصال.")}
+                >
+                  <Save size={15} />
+                  حفظ إعدادات السيرفر
+                </button>
+              </div>
             </div>
 
             <div className="settings-form-grid">
@@ -1697,7 +1904,7 @@ export function SettingsPage({
             </div>
             {backups.length === 0 ? (
               <div style={{ padding: "20px", textAlign: "center", color: "var(--text-secondary)" }}>
-                لا توجد نسخ احتياطية محفوظة حتى الآن. اضغط على «إنشاء نسخة احتياطية الآن» أعللاه لأخذ أول نسخة.
+                لا توجد نسخ احتياطية محفوظة حتى الآن. اضغط على «إنشاء نسخة احتياطية الآن» أعلاه لأخذ أول نسخة.
               </div>
             ) : (
               <div className="table-scroll">
@@ -1705,6 +1912,7 @@ export function SettingsPage({
                   <thead>
                     <tr>
                       <th>اسم الملف</th>
+                      <th>المصدر</th>
                       <th>الصيغة</th>
                       <th>الحجم</th>
                       <th>السجلات</th>
@@ -1718,6 +1926,11 @@ export function SettingsPage({
                       <tr key={b.filename}>
                         <td style={{ direction: "ltr", textAlign: "end" }}>
                           <strong>{b.filename}</strong>
+                        </td>
+                        <td>
+                          <span className={`status-badge ${b.source === "scheduled" ? "badge-green" : "badge-slate"}`}>
+                            {b.source === "scheduled" ? "تلقائي (سيرفر)" : "يدوي"}
+                          </span>
                         </td>
                         <td>
                           <span className={`status-badge ${b.format === "sqlite" ? "badge-amber" : "badge-blue"}`}>
@@ -1764,22 +1977,76 @@ export function SettingsPage({
           </section>
 
           <section className="panel-card">
-            <div className="panel-header">
-              <h3 className="panel-title">سياسة النسخ التلقائي والاحتفاظ</h3>
+            <div className="panel-header" style={{ flexWrap: "wrap", gap: "8px" }}>
+              <h3 className="panel-title">
+                <Database size={18} color="#FFC700" />
+                <span>جدولة النسخ الاحتياطي التلقائي على السيرفر (يومي / أسبوعي / شهري)</span>
+              </h3>
               <button
                 className="btn btn-yellow"
                 disabled={saving}
-                onClick={() => void saveSections({ backup: config.backup }, "تم حفظ سياسة النسخ الاحتياطي.")}
+                onClick={() =>
+                  void saveSections(
+                    { backup: config.backup },
+                    "تم حفظ وتفعيل جدول النسخ الاحتياطي التلقائي على السيرفر بنجاح."
+                  )
+                }
               >
                 <Save size={15} />
-                حفظ السياسة
+                حفظ سياسة النسخ التلقائي
               </button>
             </div>
+
+            {/* Live Automatic Backup Schedule Status */}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: "10px",
+                background: "var(--bg-card-elevated)",
+                border: "1px solid var(--border-subtle)",
+                borderRadius: "14px",
+                padding: "13px 15px",
+                fontSize: "12.5px",
+              }}
+            >
+              <div>
+                <div style={{ color: "var(--text-secondary)" }}>حالة المجدول التلقائي (Celery Beat)</div>
+                <strong style={{ color: config.backup.auto_backup_enabled ? "#10B981" : "#F59E0B" }}>
+                  {config.backup.auto_backup_enabled
+                    ? `مفعّل — ${config.backup.frequency === "DAILY" ? "يومياً" : config.backup.frequency === "WEEKLY" ? "أسبوعياً" : "شهرياً"} الساعة ${config.backup.backup_time} (توقيت بغداد)`
+                    : "متوقف حالياً"}
+                </strong>
+              </div>
+              <div>
+                <div style={{ color: "var(--text-secondary)" }}>الموعد القادم للنسخ التلقائي</div>
+                <strong>
+                  {config.backup.auto_backup_enabled && config.backup.next_scheduled_run_at
+                    ? new Date(config.backup.next_scheduled_run_at).toLocaleString("ar-IQ")
+                    : "—"}
+                </strong>
+              </div>
+              <div>
+                <div style={{ color: "var(--text-secondary)" }}>آخر نسخة تلقائية على السيرفر</div>
+                <strong>
+                  {config.backup.last_auto_backup_at
+                    ? `${new Date(config.backup.last_auto_backup_at).toLocaleString("ar-IQ")} (${config.backup.last_auto_backup_status === "ok" ? "ناجحة" : "فشلت"})`
+                    : "بانتظار أول تنفيذ مجدول"}
+                </strong>
+              </div>
+              {serverStatus?.storage.backups_dir && (
+                <div>
+                  <div style={{ color: "var(--text-secondary)" }}>مسار التخزين الدائم على السيرفر</div>
+                  <code style={{ fontSize: "11.5px", color: "#FFC700" }}>{serverStatus.storage.backups_dir}</code>
+                </div>
+              )}
+            </div>
+
             <div className="settings-form-grid">
               <div className="settings-field">
-                <label>حالة الجدولة التلقائية</label>
+                <label>تفعيل النسخ التلقائي على السيرفر</label>
                 <label className={`settings-toggle-card ${config.backup.auto_backup_enabled ? "is-on" : ""}`}>
-                  <span>{config.backup.auto_backup_enabled ? "مفعّلة" : "متوقفة"}</span>
+                  <span>{config.backup.auto_backup_enabled ? "مفعّل تلقائياً" : "متوقف"}</span>
                   <input
                     type="checkbox"
                     className="settings-switch"
@@ -1789,7 +2056,7 @@ export function SettingsPage({
                 </label>
               </div>
               <div className="settings-field">
-                <label>التكرار</label>
+                <label>دورية النسخ التلقائي</label>
                 <select
                   className="form-control"
                   value={config.backup.frequency}
@@ -1797,12 +2064,48 @@ export function SettingsPage({
                     updateSection("backup", { frequency: e.target.value as PlatformBackupPolicyConfig["frequency"] })
                   }
                 >
-                  <option value="DAILY">يومياً</option>
-                  <option value="WEEKLY">أسبوعياً</option>
+                  <option value="DAILY">يومي (كل يوم)</option>
+                  <option value="WEEKLY">أسبوعي (يوم محدد من الأسبوع)</option>
+                  <option value="MONTHLY">شهري (يوم محدد من الشهر)</option>
                 </select>
               </div>
+              {config.backup.frequency === "WEEKLY" && (
+                <div className="settings-field">
+                  <label>يوم التنفيذ الأسبوعي</label>
+                  <select
+                    className="form-control"
+                    value={config.backup.day_of_week ?? 4}
+                    onChange={(e) => updateSection("backup", { day_of_week: Number(e.target.value) })}
+                  >
+                    <option value={5}>السبت</option>
+                    <option value={6}>الأحد</option>
+                    <option value={0}>الإثنين</option>
+                    <option value={1}>الثلاثاء</option>
+                    <option value={2}>الأربعاء</option>
+                    <option value={3}>الخميس</option>
+                    <option value={4}>الجمعة</option>
+                  </select>
+                </div>
+              )}
+              {config.backup.frequency === "MONTHLY" && (
+                <div className="settings-field">
+                  <label>يوم التنفيذ الشهري (1 – 28)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={28}
+                    className="form-control"
+                    value={config.backup.day_of_month ?? 1}
+                    onChange={(e) =>
+                      updateSection("backup", {
+                        day_of_month: Math.max(1, Math.min(28, Number(e.target.value || 1))),
+                      })
+                    }
+                  />
+                </div>
+              )}
               <div className="settings-field">
-                <label>وقت التنفيذ</label>
+                <label>وقت التنفيذ (توقيت بغداد Asia/Baghdad)</label>
                 <input
                   type="time"
                   className="form-control"
@@ -1819,7 +2122,7 @@ export function SettingsPage({
                   className="form-control"
                   value={config.backup.retention_count}
                   onChange={(e) =>
-                    updateSection("backup", { retention_count: Number(e.target.value || 10) })
+                    updateSection("backup", { retention_count: Number(e.target.value || 14) })
                   }
                 />
               </div>
@@ -1827,15 +2130,17 @@ export function SettingsPage({
                 <label>الصيغة الافتراضية</label>
                 <select
                   className="form-control"
-                  value={config.backup.default_format}
+                  value={sqliteSupported ? config.backup.default_format : "json"}
                   onChange={(e) =>
                     updateSection("backup", {
                       default_format: e.target.value as PlatformBackupPolicyConfig["default_format"],
                     })
                   }
                 >
-                  <option value="json">JSON مضغوط (.json.gz)</option>
-                  <option value="sqlite">SQLite ثنائي (.sqlite3.gz)</option>
+                  <option value="json">JSON مضغوط شامل (.json.gz) — موصى به لـ PostgreSQL</option>
+                  <option value="sqlite" disabled={!sqliteSupported}>
+                    SQLite ثنائي (.sqlite3.gz) {!sqliteSupported ? "(غير متاح على PostgreSQL)" : ""}
+                  </option>
                 </select>
               </div>
             </div>

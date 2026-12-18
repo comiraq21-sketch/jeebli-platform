@@ -23,6 +23,11 @@ services:
     logging: *default-logging
     environment:
       TZ: Asia/Baghdad
+      AWS_INSTANCE_NAME: ${AWS_INSTANCE_NAME:-jeebli-prod}
+      AWS_REGION: ${AWS_REGION:-eu-north-1}
+      AWS_INSTANCE_TYPE: ${AWS_INSTANCE_TYPE:-t3.small}
+      AWS_PUBLIC_IP: ${AWS_PUBLIC_IP:-13.63.29.131}
+      BACKUPS_DIR: /app/backups
       POSTGRES_DB: ${POSTGRES_DB:-jeebli_prod}
       POSTGRES_USER: ${POSTGRES_USER:-jeebli_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
@@ -63,6 +68,11 @@ services:
     logging: *default-logging
     environment:
       TZ: Asia/Baghdad
+      AWS_INSTANCE_NAME: ${AWS_INSTANCE_NAME:-jeebli-prod}
+      AWS_REGION: ${AWS_REGION:-eu-north-1}
+      AWS_INSTANCE_TYPE: ${AWS_INSTANCE_TYPE:-t3.small}
+      AWS_PUBLIC_IP: ${AWS_PUBLIC_IP:-13.63.29.131}
+      BACKUPS_DIR: /app/backups
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
     command:
       - /bin/sh
@@ -96,6 +106,11 @@ services:
       - .env.prod
     environment:
       TZ: Asia/Baghdad
+      AWS_INSTANCE_NAME: ${AWS_INSTANCE_NAME:-jeebli-prod}
+      AWS_REGION: ${AWS_REGION:-eu-north-1}
+      AWS_INSTANCE_TYPE: ${AWS_INSTANCE_TYPE:-t3.small}
+      AWS_PUBLIC_IP: ${AWS_PUBLIC_IP:-13.63.29.131}
+      BACKUPS_DIR: /app/backups
     command:
       - gunicorn
       - config.wsgi:application
@@ -124,6 +139,7 @@ services:
     volumes:
       - jeebli_prod_static:/app/staticfiles
       - jeebli_prod_media:/app/media
+      - jeebli_prod_backups:/app/backups
     networks:
       - jeebli_internal
     depends_on:
@@ -150,6 +166,11 @@ services:
       - .env.prod
     environment:
       TZ: Asia/Baghdad
+      AWS_INSTANCE_NAME: ${AWS_INSTANCE_NAME:-jeebli-prod}
+      AWS_REGION: ${AWS_REGION:-eu-north-1}
+      AWS_INSTANCE_TYPE: ${AWS_INSTANCE_TYPE:-t3.small}
+      AWS_PUBLIC_IP: ${AWS_PUBLIC_IP:-13.63.29.131}
+      BACKUPS_DIR: /app/backups
     command:
       - celery
       - -A
@@ -163,6 +184,7 @@ services:
       - --without-mingle
     volumes:
       - jeebli_prod_media:/app/media
+      - jeebli_prod_backups:/app/backups
     networks:
       - jeebli_internal
     depends_on:
@@ -191,6 +213,11 @@ services:
       - .env.prod
     environment:
       TZ: Asia/Baghdad
+      AWS_INSTANCE_NAME: ${AWS_INSTANCE_NAME:-jeebli-prod}
+      AWS_REGION: ${AWS_REGION:-eu-north-1}
+      AWS_INSTANCE_TYPE: ${AWS_INSTANCE_TYPE:-t3.small}
+      AWS_PUBLIC_IP: ${AWS_PUBLIC_IP:-13.63.29.131}
+      BACKUPS_DIR: /app/backups
     command:
       - celery
       - -A
@@ -253,6 +280,11 @@ services:
     logging: *default-logging
     environment:
       TZ: Asia/Baghdad
+      AWS_INSTANCE_NAME: ${AWS_INSTANCE_NAME:-jeebli-prod}
+      AWS_REGION: ${AWS_REGION:-eu-north-1}
+      AWS_INSTANCE_TYPE: ${AWS_INSTANCE_TYPE:-t3.small}
+      AWS_PUBLIC_IP: ${AWS_PUBLIC_IP:-13.63.29.131}
+      BACKUPS_DIR: /app/backups
       ACME_EMAIL: ${ACME_EMAIL:-ops@jeebli.iq}
     ports:
       - "0.0.0.0:80:80"
@@ -289,5 +321,6 @@ volumes:
   jeebli_prod_redisdata:
   jeebli_prod_static:
   jeebli_prod_media:
+  jeebli_prod_backups:
   jeebli_prod_caddy_data:
   jeebli_prod_caddy_config:
