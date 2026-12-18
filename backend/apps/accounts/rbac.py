@@ -68,6 +68,8 @@ DEFAULT_PERMISSIONS: list[tuple[str, str, str, str]] = [
     ("zones.manage", "zones", "إنشاء وتعديل وحذف الزونات وأجور التوصيل والمدن", "Create/edit/delete delivery zones & pricing"),
     # 4. Customers
     ("customers.view", "customers", "عرض العملاء وملفاتهم وسجل طلباتهم", "View customers list & details"),
+    ("customers.view_phone", "customers", "عرض أرقام الهواتف الكاملة للعملاء والمندوبين", "View full unmasked phone numbers"),
+    ("customers.reset_password", "customers", "إعادة تعيين كلمة مرور العميل (بإعادة مصادقة)", "Reset customer password with re-auth"),
     ("customers.manage", "customers", "إضافة وتعديل وإيقاف العملاء وإدارة نقاط الولاء", "Create/edit/suspend customers & loyalty"),
     # 5. Riders
     ("riders.view", "riders", "عرض المندوبين وحالاتهم وأرشيف المستمسكات", "View riders & documents archive"),
@@ -302,6 +304,22 @@ def user_has_permission(user: User, code: str) -> bool:
     if user.is_superuser or user.has_role(RoleCode.ADMIN_SUPER):
         return True
     return code in set(get_user_effective_permissions(user))
+
+
+def mask_phone_for_viewer(phone: str | None, viewer: User | None) -> str:
+    """Return full phone only if viewer has explicit `customers.view_phone` permission, else mask middle digits."""
+    raw = str(phone or "").strip()
+    if not raw:
+        return ""
+    if viewer and (
+        getattr(viewer, "is_platform_owner", False)
+        or getattr(viewer, "is_superuser", False)
+        or user_has_permission(viewer, "customers.view_phone")
+    ):
+        return raw
+    if len(raw) <= 6:
+        return "••••"
+    return f"{raw[:5]}•••••{raw[-3:]}"
 
 
 def get_grouped_permission_catalog() -> list[dict]:

@@ -33,7 +33,7 @@ from apps.accounts.models import (
     UserRole,
     UserSession,
 )
-from apps.accounts.permissions import IsPlatformAdmin, IsRider
+from apps.accounts.permissions import IsPlatformAdmin, IsRider, require_admin_permission
 from apps.accounts.serializers import (
     AdminAuditLogSerializer,
     AdminCustomerBulkStatusSerializer,
@@ -1703,6 +1703,69 @@ class AdminCustomerNotifyView(APIView):
                 "created_at": notif.created_at,
             },
             status_code=status.HTTP_201_CREATED,
+        )
+
+
+class AdminCustomerResetPasswordView(APIView):
+    """Securely reset a customer's password with dedicated RBAC permission, admin re-auth, session revocation & audit."""
+
+    permission_classes = [IsAuthenticated, require_admin_permission("customers.reset_password")]
+
+    def post(self, request, pk):
+        import secrets
+        import string
+
+        customer = get_object_or_404(_build_customer_queryset(), id=pk)
+        if getattr(customer, "is_platform_owner", False) or customer.is_superuser:
+            raise PermissionDenied("لا يمكن تنفيذ هذا الإجراء على حساب إدارة.")
+
+        admin_password = str(request.data.get("admin_password") or "")
+        admin_totp = str(request.data.get("admin_totp_code") or "").strip().replace(" ", "")
+
+        # Require employee re-authentication via current password OR valid MFA TOTP
+        reauth_ok = False
+        if admin_password and request.user.check_password(admin_password):
+            reauth_ok = True
+        elif admin_totp and request.user.mfa_enabled and request.user.mfa_secret:
+            if pyotp.TOTP(request.user.mfa_secret).verify(admin_totp, valid_window=1):
+                reauth_ok = True
+
+        if not reauth_ok:
+            raise ValidationError(
+                {"admin_password": "يرجى تأكيد هويتك بإدخال كلمة مرور حسابك الإداري أو رمز MFA الحالي."}
+            )
+
+        custom_pwd = str(request.data.get("new_password") or "").strip()
+        if custom_pwd:
+            if len(custom_pwd) < 8:
+                raise ValidationError({"new_password": "كلمة المرور يجب أن تكون 8 أحرف على الأقل."})
+            temp_password = custom_pwd
+        else:
+            alphabet = string.ascii_letters + string.digits + "!@#$"
+            temp_password = "Jb!" + "".join(secrets.choice(alphabet) for _ in range(9))
+
+        customer.set_password(temp_password)
+        customer.save(update_fields=["password", "updated_at"])
+
+        revoked_count = UserSession.objects.filter(user=customer, revoked_at__isnull=True).update(
+            revoked_at=timezone.now()
+        )
+        record_audit_log(
+            actor=request.user,
+            action="CUSTOMER_PASSWORD_RESET",
+            entity_type="User",
+            entity_id=str(customer.id),
+            after={"revoked_sessions": revoked_count, "must_change_on_next_login": True},
+            request=request,
+        )
+        return api_success(
+            {
+                "reset": True,
+                "customer_id": str(customer.id),
+                "temporary_password": temp_password,
+                "revoked_sessions": revoked_count,
+                "must_change_on_next_login": True,
+            }
         )
 
 

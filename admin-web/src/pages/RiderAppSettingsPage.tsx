@@ -128,6 +128,7 @@ export function RiderAppSettingsPage({
   onOpenZones?: () => void;
 }) {
   const [activeSection, setActiveSection] = useState<SectionKey>("offers_timeouts");
+  const [sectionSearch, setSectionSearch] = useState("");
   const [cfg, setCfg] = useState<RiderAppConfig | null>(null);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -181,6 +182,11 @@ export function RiderAppSettingsPage({
     }
   }
 
+  const filteredSections = SECTIONS.filter((s) => {
+    const q = sectionSearch.trim().toLowerCase();
+    if (!q) return true;
+    return s.title.toLowerCase().includes(q) || s.desc.toLowerCase().includes(q);
+  });
   const activeMeta = SECTIONS.find((s) => s.key === activeSection) ?? SECTIONS[0];
   const ActiveIcon = activeMeta.icon;
 
@@ -206,19 +212,32 @@ export function RiderAppSettingsPage({
         <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
           <button
             type="button"
-            className="btn btn-ghost"
+            className="header-contrast-btn"
             onClick={onBack}
             aria-label="العودة إلى لوحة الإدارة"
-            style={{ color: "#FFFFFF", borderColor: "rgba(255,255,255,0.2)" }}
+            style={{
+              minHeight: "44px",
+              padding: "0 14px",
+              borderRadius: "12px",
+              background: "#FFFFFF",
+              color: "#0D1B3E",
+              border: "1.5px solid #E2E8F0",
+              fontWeight: 800,
+              fontSize: "13px",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              cursor: "pointer",
+            }}
           >
-            <ArrowRight size={16} />
+            <ArrowRight size={16} color="#0D1B3E" />
             <span>عودة</span>
           </button>
           <div style={{ minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "center", gap: "7px", flexWrap: "wrap" }}>
               <Bike size={18} color="#FFC700" />
-              <strong style={{ fontSize: "15.5px" }}>إعدادات تطبيق المندوب (جيبلي مندوب)</strong>
-              <span style={{ padding: "2px 8px", borderRadius: "999px", background: "rgba(255,199,0,0.18)", color: "#FFC700", fontSize: "11px", fontWeight: 800 }}>
+              <strong style={{ fontSize: "15.5px", color: "#FFFFFF" }}>إعدادات تطبيق المندوب (جيبلي مندوب)</strong>
+              <span style={{ padding: "2px 9px", borderRadius: "999px", background: "rgba(16, 185, 129, 0.22)", border: "1px solid rgba(16, 185, 129, 0.5)", color: "#6EE7B7", fontSize: "11px", fontWeight: 800 }}>
                 مرتبط حياً بالتطبيق
               </span>
             </div>
@@ -231,11 +250,37 @@ export function RiderAppSettingsPage({
         </div>
 
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-          <button type="button" className="btn btn-ghost" style={{ color: "#FFFFFF", borderColor: "rgba(255,255,255,0.2)" }} onClick={() => void loadConfig()} disabled={loading}>
-            <RefreshCw size={14} />
-            تحديث
+          <button
+            type="button"
+            className="header-contrast-btn"
+            aria-label="تحديث إعدادات تطبيق المندوب"
+            style={{
+              minHeight: "44px",
+              padding: "0 14px",
+              borderRadius: "12px",
+              background: "rgba(255, 255, 255, 0.14)",
+              color: "#FFFFFF",
+              border: "1.5px solid rgba(255, 255, 255, 0.42)",
+              fontWeight: 800,
+              fontSize: "13px",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              cursor: "pointer",
+            }}
+            onClick={() => void loadConfig()}
+            disabled={loading}
+          >
+            <RefreshCw size={15} color="#FFFFFF" />
+            <span>تحديث</span>
           </button>
-          <button type="button" className="btn btn-yellow" disabled={saving || !cfg} onClick={() => void handleSave()}>
+          <button
+            type="button"
+            className="btn btn-yellow"
+            style={{ minHeight: "44px", padding: "0 16px", fontWeight: 900 }}
+            disabled={saving || !cfg}
+            onClick={() => void handleSave()}
+          >
             <Save size={15} />
             {saving ? "جارٍ الحفظ..." : "حفظ ونشر للتطبيق"}
           </button>
@@ -267,10 +312,22 @@ export function RiderAppSettingsPage({
             border: "1px solid var(--border-subtle)",
             borderRadius: "16px",
             padding: "12px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "10px",
           }}
         >
+          <input
+            type="search"
+            className="form-control"
+            placeholder="ابحث في أقسام إعدادات المندوب..."
+            aria-label="ابحث في أقسام إعدادات المندوب"
+            value={sectionSearch}
+            onChange={(e) => setSectionSearch(e.target.value)}
+            style={{ fontSize: "12.5px", padding: "8px 11px" }}
+          />
           <div className="capp-sections-list" style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            {SECTIONS.map((sec) => {
+            {filteredSections.map((sec) => {
               const Icon = sec.icon;
               const selected = sec.key === activeSection;
               return (
@@ -327,9 +384,9 @@ export function RiderAppSettingsPage({
                 <p style={{ margin: "3px 0 0", fontSize: "12.5px", color: "#CBD5E1" }}>{activeMeta.desc}</p>
               </div>
             </div>
-            <code dir="ltr" style={{ fontSize: "11.5px", color: "#FFC700", background: "rgba(255,255,255,0.08)", padding: "5px 10px", borderRadius: "8px" }}>
-              GET /api/v1/support/public/rider-app-config/
-            </code>
+            <span style={{ fontSize: "12px", color: "#FFC700", background: "rgba(255, 199, 0, 0.14)", border: "1px solid rgba(255, 199, 0, 0.35)", padding: "5px 12px", borderRadius: "999px", fontWeight: 800 }}>
+              مزامنة فورية مع تطبيق جيبلي مندوب
+            </span>
           </div>
 
           {loading ? (
@@ -579,6 +636,7 @@ export function RiderAppSettingsPage({
                       <label>دورة التسوية المالية</label>
                       <select
                         className="form-control"
+                        style={{ height: "42px", padding: "6px 12px" }}
                         value={cfg.cash_settlement.settlement_cycle}
                         onChange={(e) => updateSec("cash_settlement", { settlement_cycle: e.target.value as "DAILY" | "WEEKLY" | "MONTHLY" })}
                       >

@@ -169,3 +169,75 @@ def test_rider_app_settings_live_sync_and_test_data_seed_chat_and_purge():
     assert User.objects.filter(id=owner.id, is_platform_owner=True).exists()
     assert LiveChatThread.objects.filter(subject__startswith="[TEST]").count() == 0
     assert User.objects.filter(email__iendswith="@example.invalid").count() == 0
+
+
+@pytest.mark.django_db
+def test_customer_password_reset_rbac_reauth_pagination_all_and_phone_masking():
+    from apps.accounts.rbac import mask_phone_for_viewer
+    from apps.accounts.services import ensure_role_profile
+
+    owner = User.objects.create_superuser(
+        phone="+9647844112888",
+        password="OwnerPassword!123",
+        full_name="Owner",
+        is_platform_owner=True,
+    )
+    owner.user_roles.get_or_create(role=ensure_role(RoleCode.ADMIN_SUPER))
+
+    support_emp = User.objects.create_user(
+        phone="+9647000088001",
+        password="SupportPassword!123",
+        full_name="موظف دعم",
+        is_staff=True,
+    )
+    support_emp.user_roles.get_or_create(role=ensure_role(RoleCode.ADMIN_SUPPORT))
+
+    test_cust = User.objects.create_user(
+        phone="+9647000088002",
+        password="OldCustomerPass!123",
+        full_name="TEST - عميل لإعادة التعيين",
+        email="test.reset@example.invalid",
+    )
+    ensure_role_profile(test_cust, RoleCode.CUSTOMER)
+
+    owner_client = _auth_client(owner)
+    support_client = _auth_client(support_emp)
+
+    # 1. Phone masking: Owner sees full phone, Support without customers.view_phone gets masked phone
+    assert mask_phone_for_viewer("+9647844112111", owner) == "+9647844112111"
+    assert "•••••" in mask_phone_for_viewer("+9647844112111", support_emp)
+
+    # 2. Unauthorized staff gets 403 on customer password reset
+    assert support_client.post(
+        f"/api/v1/accounts/admin/customers/{test_cust.id}/reset-password/",
+        {"admin_password": "SupportPassword!123"},
+        format="json",
+    ).status_code == 403
+
+    # 3. Wrong admin password rejected with 400
+    assert owner_client.post(
+        f"/api/v1/accounts/admin/customers/{test_cust.id}/reset-password/",
+        {"admin_password": "WrongPassword!"},
+        format="json",
+    ).status_code == 400
+
+    # 4. Valid re-auth resets customer password, revokes sessions, logs audit, returns one-time temp password
+    ok_res = owner_client.post(
+        f"/api/v1/accounts/admin/customers/{test_cust.id}/reset-password/",
+        {"admin_password": "OwnerPassword!123"},
+        format="json",
+    )
+    assert ok_res.status_code == 200
+    rdata = ok_res.json()["data"]
+    assert rdata["reset"] is True
+    assert len(rdata["temporary_password"]) >= 10
+    test_cust.refresh_from_db()
+    assert test_cust.check_password(rdata["temporary_password"])
+    assert AdminAuditLog.objects.filter(action="CUSTOMER_PASSWORD_RESET", entity_id=str(test_cust.id)).exists()
+
+    # 5. Pagination 'all' mode works cleanly with safe 500 cap
+    all_res = owner_client.get("/api/v1/accounts/admin/customers/?page_size=all")
+    assert all_res.status_code == 200
+    pag = all_res.json()["meta"]["pagination"]
+    assert pag["is_all_mode"] is True
+    assert pag["page_size"] == 500

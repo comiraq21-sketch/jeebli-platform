@@ -10,14 +10,22 @@ from rest_framework.response import Response
 
 
 class JeebliPagination(PageNumberPagination):
-    """Page-number pagination returning JEEBLI standard envelope with count/next/previous."""
+    """Page-number pagination returning JEEBLI standard envelope with count/next/previous & safe 'all' mode."""
 
     page_size = 20
     page_size_query_param = "page_size"
-    max_page_size = 100
+    max_page_size = 500
+
+    def get_page_size(self, request):
+        raw = str(request.query_params.get(self.page_size_query_param, "") or "").strip().lower()
+        if raw in {"all", "0", "-1"}:
+            return self.max_page_size
+        return super().get_page_size(request)
 
     def get_paginated_response(self, data):
         total = self.page.paginator.count
+        raw = str(self.request.query_params.get(self.page_size_query_param, "") or "").strip().lower()
+        is_all_mode = raw in {"all", "0", "-1"}
         return Response(
             {
                 "success": True,
@@ -33,6 +41,8 @@ class JeebliPagination(PageNumberPagination):
                         "page_size": self.get_page_size(self.request),
                         "total_items": total,
                         "total_pages": self.page.paginator.num_pages,
+                        "is_all_mode": is_all_mode,
+                        "all_cap": self.max_page_size,
                     },
                 },
             }
@@ -45,7 +55,7 @@ def paginate_queryset_response(
     serialize_fn: Callable[[list], list],
     *,
     default_page_size: int = 20,
-    max_page_size: int = 100,
+    max_page_size: int = 500,
 ) -> Response:
     """Paginate any Django queryset in an APIView using JeebliPagination."""
     paginator = JeebliPagination()

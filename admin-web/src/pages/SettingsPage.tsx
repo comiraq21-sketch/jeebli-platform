@@ -264,6 +264,14 @@ export function SettingsPage({
   const [mfaRotateError, setMfaRotateError] = useState<string | null>(null);
   const [mfaRotateBusy, setMfaRotateBusy] = useState(false);
 
+  // TEST Data Registry Status & Safe Purge (Step 7)
+  const [testDataStatus, setTestDataStatus] = useState<{
+    active: boolean;
+    seeded_at?: string;
+    counts: Record<string, number>;
+  } | null>(null);
+  const [testDataBusy, setTestDataBusy] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [loadedFromServer, setLoadedFromServer] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -296,13 +304,14 @@ export function SettingsPage({
     setPartialWarnings([]);
     try {
       const cfgRes = await api.getPlatformSystemConfig();
-      const [srvRes, bkpRes, sessRes, mfaRes, flagsRes, sysRes] = await Promise.allSettled([
+      const [srvRes, bkpRes, sessRes, mfaRes, flagsRes, sysRes, testRes] = await Promise.allSettled([
         api.getServerStatus(),
         api.getSystemBackups(),
         api.getSessions(),
         api.getMfaSettings(),
         api.getFeatureFlags(),
         api.getSystemSettings(),
+        api.getTestDataStatus(),
       ]);
       setConfig({
         general: { ...DEFAULT_CONFIG.general, ...cfgRes.general },
@@ -333,6 +342,7 @@ export function SettingsPage({
       else secErrs.push("أعلام الميزات");
       if (sysRes.status === "fulfilled") setSysSettings(sysRes.value);
       else secErrs.push("الإعدادات المتقدمة");
+      if (testRes.status === "fulfilled") setTestDataStatus(testRes.value);
       setPartialWarnings(secErrs);
       setDirty(false);
     } catch (e) {
@@ -1138,6 +1148,92 @@ export function SettingsPage({
                 </button>
               </div>
             </div>
+          </section>
+
+          {/* TEST Data Status & Safe One-Click Purge Card (Step 7) */}
+          <section
+            className="panel-card"
+            style={{
+              border: testDataStatus?.active
+                ? "1.5px solid rgba(245, 158, 11, 0.55)"
+                : "1px solid var(--border-subtle)",
+            }}
+          >
+            <div className="panel-header" style={{ flexWrap: "wrap", gap: "10px" }}>
+              <div>
+                <h3 className="panel-title">
+                  <Database size={18} color="#FFC700" />
+                  <span>البيانات الافتراضية التجريبية (TEST / تجريبي)</span>
+                </h3>
+                <div style={{ fontSize: "12.5px", color: "var(--text-secondary)", marginTop: "3px" }}>
+                  {testDataStatus?.active
+                    ? "توجد بيانات تجريبية موسومة بـ TEST لفحص الجداول والصلاحيات ومركز الدردشة دون لمس أي بيانات حقيقية."
+                    : "لا توجد بيانات تجريبية نشطة حالياً. يمكنك زرع بيانات TEST للفحص ثم حذفها بأمان دفعة واحدة قبل الإطلاق."}
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={testDataBusy}
+                  onClick={async () => {
+                    setTestDataBusy(true);
+                    try {
+                      const res = await api.seedTestData();
+                      setTestDataStatus(res);
+                      notify("ok", "تم إنشاء بيانات TEST التجريبية (عملاء، مندوبون، مطاعم، طلبات، ومحادثات الدردشة) بنجاح.", "create", "تم زرع بيانات TEST");
+                    } catch (e) {
+                      notify("err", e instanceof Error ? e.message : "تعذر إنشاء البيانات التجريبية.");
+                    } finally {
+                      setTestDataBusy(false);
+                    }
+                  }}
+                >
+                  <Plus size={14} />
+                  {testDataBusy ? "جارٍ التنفيذ..." : "زرع بيانات TEST للفحص"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  disabled={testDataBusy || !testDataStatus?.active}
+                  onClick={async () => {
+                    if (!window.confirm("تأكيد صريح: هل تريد حذف جميع البيانات التجريبية (TEST) فقط دفعة واحدة؟ لن يتم المساس بأي بيانات حقيقية أو بحساب المالك.")) {
+                      return;
+                    }
+                    setTestDataBusy(true);
+                    try {
+                      await api.purgeTestData();
+                      const fresh = await api.getTestDataStatus();
+                      setTestDataStatus(fresh);
+                      notify("ok", "تم حذف جميع البيانات التجريبية (TEST) بأمان تام دون المساس بالبيانات الحقيقية.", "delete", "تم تنظيف بيانات TEST");
+                    } catch (e) {
+                      notify("err", e instanceof Error ? e.message : "تعذر حذف البيانات التجريبية.");
+                    } finally {
+                      setTestDataBusy(false);
+                    }
+                  }}
+                >
+                  <Trash2 size={14} />
+                  حذف كل البيانات التجريبية (TEST)
+                </button>
+              </div>
+            </div>
+            {testDataStatus?.active && testDataStatus.counts && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                {[
+                  ["عملاء TEST", testDataStatus.counts.customers],
+                  ["مندوبون TEST", testDataStatus.counts.riders],
+                  ["مطاعم TEST", testDataStatus.counts.merchants],
+                  ["طلبات TEST", testDataStatus.counts.orders],
+                  ["موظفون TEST", testDataStatus.counts.staff],
+                  ["محادثات دردشة TEST", testDataStatus.counts.chat_threads],
+                ].map(([lbl, val]) => (
+                  <span key={String(lbl)} className="status-badge badge-amber">
+                    {lbl}: <strong dir="ltr" style={{ marginInlineStart: "4px" }}>{Number(val || 0)}</strong>
+                  </span>
+                ))}
+              </div>
+            )}
           </section>
         </div>
       )}

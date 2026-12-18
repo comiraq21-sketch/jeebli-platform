@@ -45,22 +45,23 @@ export function PaginationBar({
         {onPageSizeChange && (
           <select
             className="form-control"
-            style={{ width: "auto", minWidth: "78px", padding: "5px 6px", fontSize: "12px" }}
-            value={pagination.page_size || 20}
+            style={{ width: "auto", minWidth: "110px", minHeight: "38px", padding: "5px 8px", fontSize: "12px" }}
+            value={pagination.page_size >= 500 ? 500 : (pagination.page_size || 20)}
             disabled={loading}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
-            aria-label="عدد العناصر في الصفحة"
+            aria-label="عدد السجلات في الصفحة"
           >
             <option value={20}>20 / صفحة</option>
             <option value={50}>50 / صفحة</option>
             <option value={100}>100 / صفحة</option>
+            <option value={500}>عرض الكل (حتى 500)</option>
           </select>
         )}
 
         <button
           type="button"
           className="btn btn-ghost"
-          style={{ padding: "5px 9px", fontSize: "12px", whiteSpace: "nowrap" }}
+          style={{ minHeight: "38px", padding: "5px 10px", fontSize: "12px", whiteSpace: "nowrap" }}
           disabled={loading || page <= 1}
           onClick={() => onPageChange(page - 1)}
           aria-label="الصفحة السابقة"
@@ -71,7 +72,7 @@ export function PaginationBar({
         <button
           type="button"
           className="btn btn-ghost"
-          style={{ padding: "5px 9px", fontSize: "12px", whiteSpace: "nowrap" }}
+          style={{ minHeight: "38px", padding: "5px 10px", fontSize: "12px", whiteSpace: "nowrap" }}
           disabled={loading || page >= totalPages}
           onClick={() => onPageChange(page + 1)}
           aria-label="الصفحة التالية"

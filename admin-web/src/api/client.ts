@@ -1669,6 +1669,20 @@ export const api = {
         body: JSON.stringify({}),
       }
     ),
+  resetCustomerPassword: (
+    id: string,
+    payload: { admin_password?: string; admin_totp_code?: string; new_password?: string }
+  ) =>
+    request<{
+      reset: boolean;
+      customer_id: string;
+      temporary_password: string;
+      revoked_sessions: number;
+      must_change_on_next_login: boolean;
+    }>(`/api/v1/accounts/admin/customers/${id}/reset-password/`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   async downloadCustomersCsv(params = "") {
     const auth = getStoredAuth();
     const res = await fetch(
