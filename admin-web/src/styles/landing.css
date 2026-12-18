@@ -10,8 +10,11 @@ body,
 #root {
   margin: 0;
   padding: 0;
+  width: 100%;
+  max-width: 100%;
   height: auto;
   min-height: 100%;
+  overflow-x: hidden;
   overflow-x: clip;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
@@ -1444,14 +1447,21 @@ body,
   .jb-floating-wa.pos-right {
     right: 14px;
     bottom: 16px;
-    padding: 10px 14px;
-    font-size: 13px;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    justify-content: center;
   }
   .jb-floating-wa.pos-left {
     left: 68px;
     bottom: 16px;
-    padding: 10px 14px;
-    font-size: 13px;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    justify-content: center;
+  }
+  .jb-floating-wa span {
+    display: none;
   }
 }
 
@@ -1653,6 +1663,9 @@ body,
   border: 1px solid #e7eef8;
   border-radius: 22px;
   padding: 26px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
   box-shadow: 0 10px 30px rgba(10, 35, 81, 0.05);
 }
 
@@ -1768,7 +1781,7 @@ body,
   .jb-footer-grid,
   .jb-modal-grid,
   .jb-contact-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

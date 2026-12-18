@@ -1638,7 +1638,7 @@ export function LandingSitePage({
                     </div>
                   )}
 
-                  <form onSubmit={handleContactSubmit}>
+                  <form onSubmit={handleContactSubmit} style={{ position: "relative", overflow: "hidden" }}>
                     <input
                       type="text"
                       name="website"
@@ -1646,7 +1646,18 @@ export function LandingSitePage({
                       onChange={(e) => setHoneypot(e.target.value)}
                       tabIndex={-1}
                       autoComplete="off"
-                      style={{ position: "absolute", left: "-9999px", width: "1px", height: "1px" }}
+                      style={{
+                        position: "absolute",
+                        width: "1px",
+                        height: "1px",
+                        padding: 0,
+                        margin: "-1px",
+                        overflow: "hidden",
+                        clip: "rect(0, 0, 0, 0)",
+                        whiteSpace: "nowrap",
+                        border: 0,
+                        insetInlineStart: 0,
+                      }}
                       aria-hidden="true"
                     />
 
