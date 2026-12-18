@@ -109,6 +109,9 @@ export function AuditLogsPage() {
 
   const [selectedRoleCode, setSelectedRoleCode] = useState("ADMIN_OPS");
   const [draftRolePerms, setDraftRolePerms] = useState<Set<string>>(new Set());
+  const [permSearch, setPermSearch] = useState("");
+  const [permFilter, setPermFilter] = useState<"all" | "enabled" | "disabled" | "custom">("all");
+  const [permModuleFilter, setPermModuleFilter] = useState("");
 
   // Floating Row Actions Dropdown
   const [actionMenu, setActionMenu] = useState<{
@@ -905,68 +908,435 @@ export function AuditLogsPage() {
             )}
 
             {/* ==================== TAB 2: USER PERMISSIONS (صلاحيات المستخدم) ==================== */}
-            {tab === "permissions" && (
+            {tab === "permissions" && (() => {
+              const selectedStaff = staff.find((u) => u.id === selectedUserId) || null;
+              const totalUserCatalogPerms = (userPermsData?.catalog ?? []).reduce(
+                (acc, m) => acc + m.permissions.length,
+                0
+              );
+              const enabledUserCount = userPermsData?.is_superuser
+                ? totalUserCatalogPerms
+                : draftUserPerms.size;
+              const userPercent = totalUserCatalogPerms > 0
+                ? Math.round((enabledUserCount / totalUserCatalogPerms) * 100)
+                : 0;
+              const baselineSet = new Set(userPermsData?.role_baseline_permissions ?? []);
+              const customDiffCount = userPermsData && !userPermsData.is_superuser
+                ? (userPermsData.catalog ?? [])
+                    .flatMap((m) => m.permissions)
+                    .filter((p) => draftUserPerms.has(p.code) !== baselineSet.has(p.code)).length
+                : 0;
+
+              const q = permSearch.trim().toLowerCase();
+              const filteredUserCatalog = (userPermsData?.catalog ?? [])
+                .filter((mod) => !permModuleFilter || mod.module === permModuleFilter)
+                .map((mod) => ({
+                  ...mod,
+                  permissions: mod.permissions.filter((p) => {
+                    const checked = Boolean(userPermsData?.is_superuser) || draftUserPerms.has(p.code);
+                    const isCustom = !userPermsData?.is_superuser && checked !== baselineSet.has(p.code);
+                    if (permFilter === "enabled" && !checked) return false;
+                    if (permFilter === "disabled" && checked) return false;
+                    if (permFilter === "custom" && !isCustom) return false;
+                    if (!q) return true;
+                    return (
+                      p.description_ar.toLowerCase().includes(q) ||
+                      p.description_en.toLowerCase().includes(q) ||
+                      p.code.toLowerCase().includes(q) ||
+                      mod.label_ar.toLowerCase().includes(q)
+                    );
+                  }),
+                }))
+                .filter((mod) => mod.permissions.length > 0);
+
+              const totalRoleCatalogPerms = allRolePermCodes.length;
+              const rolePercent = totalRoleCatalogPerms > 0
+                ? Math.round((draftRolePerms.size / totalRoleCatalogPerms) * 100)
+                : 0;
+              const filteredRoleCatalog = (roleMatrix?.catalog ?? [])
+                .filter((mod) => !permModuleFilter || mod.module === permModuleFilter)
+                .map((mod) => ({
+                  ...mod,
+                  permissions: mod.permissions.filter((p) => {
+                    const checked = draftRolePerms.has(p.code);
+                    if (permFilter === "enabled" && !checked) return false;
+                    if (permFilter === "disabled" && checked) return false;
+                    if (!q) return true;
+                    return (
+                      p.description_ar.toLowerCase().includes(q) ||
+                      p.description_en.toLowerCase().includes(q) ||
+                      p.code.toLowerCase().includes(q) ||
+                      mod.label_ar.toLowerCase().includes(q)
+                    );
+                  }),
+                }))
+                .filter((mod) => mod.permissions.length > 0);
+
+              return (
               <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                {/* Mode Toggle: Specific User vs Role Templates */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    <button
-                      className={`reports-preset-chip ${permMode === "user" ? "active" : ""}`}
-                      onClick={() => setPermMode("user")}
-                    >
-                      <UserCheck size={13} style={{ marginInlineEnd: "4px", verticalAlign: "middle" }} />
-                      صلاحيات مستخدم محدد
-                    </button>
-                    <button
-                      className={`reports-preset-chip ${permMode === "roles" ? "active" : ""}`}
-                      onClick={() => setPermMode("roles")}
-                    >
-                      <ShieldCheck size={13} style={{ marginInlineEnd: "4px", verticalAlign: "middle" }} />
-                      قوالب صلاحيات الأدوار (RBAC)
-                    </button>
-                  </div>
-
-                  {permMode === "user" && userPermsData && (
-                    <div style={{ fontSize: "12.5px", color: "var(--text-secondary)" }}>
-                      المفعّل حالياً: <strong>{draftUserPerms.size}</strong> صلاحية
-                      {userPermsData.is_superuser && " (حساب Superuser كامل الصلاحيات)"}
+                {/* Executive RBAC Hero Control Bar */}
+                <div
+                  style={{
+                    background: "linear-gradient(135deg, #0D1B3E 0%, #13285C 60%, #0B1633 100%)",
+                    border: "1px solid rgba(255, 199, 0, 0.35)",
+                    borderRadius: "18px",
+                    padding: "18px 20px",
+                    color: "#FFFFFF",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "14px",
+                    boxShadow: "0 14px 32px rgba(7, 15, 36, 0.22)",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+                    <div>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                        <ShieldCheck size={20} color="#FFC700" />
+                        <strong style={{ fontSize: "16.5px" }}>مركز التحكم المتقدم بصلاحيات النظام (RBAC)</strong>
+                        <span
+                          style={{
+                            padding: "2px 10px",
+                            borderRadius: "999px",
+                            background: "rgba(255, 199, 0, 0.16)",
+                            border: "1px solid rgba(255, 199, 0, 0.4)",
+                            color: "#FFC700",
+                            fontSize: "11.5px",
+                            fontWeight: 800,
+                          }}
+                        >
+                          {totalUserCatalogPerms || totalRoleCatalogPerms} صلاحية • {(userPermsData?.catalog ?? roleMatrix?.catalog ?? []).length} قسماً
+                        </span>
+                      </div>
+                      <div style={{ fontSize: "12.5px", color: "#CBD5E1", marginTop: "4px" }}>
+                        تحكم دقيق بصلاحيات كل موظف أو قالب دور عبر جميع أقسام منصة جيبلي مع تسجيل تلقائي في سجل التدقيق.
+                      </div>
                     </div>
-                  )}
-                </div>
 
-                {permMode === "user" ? (
-                  <>
-                    {/* User Selector + Bulk Actions */}
+                    {/* Segmented Mode Switcher */}
                     <div
                       style={{
-                        padding: "12px 14px",
-                        borderRadius: "14px",
-                        background: "var(--bg-card-elevated)",
-                        border: "1px solid var(--border-subtle)",
+                        display: "inline-flex",
+                        padding: "4px",
+                        borderRadius: "12px",
+                        background: "rgba(255, 255, 255, 0.08)",
+                        border: "1px solid rgba(255, 255, 255, 0.12)",
+                        gap: "4px",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPermMode("user");
+                          setPermFilter("all");
+                        }}
+                        style={{
+                          padding: "8px 14px",
+                          borderRadius: "9px",
+                          border: "none",
+                          cursor: "pointer",
+                          fontSize: "12.5px",
+                          fontWeight: 800,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "6px",
+                          background: permMode === "user" ? "#FFC700" : "transparent",
+                          color: permMode === "user" ? "#0D1B3E" : "#E2E8F0",
+                        }}
+                      >
+                        <UserCheck size={14} />
+                        صلاحيات مستخدم محدد
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPermMode("roles");
+                          setPermFilter("all");
+                        }}
+                        style={{
+                          padding: "8px 14px",
+                          borderRadius: "9px",
+                          border: "none",
+                          cursor: "pointer",
+                          fontSize: "12.5px",
+                          fontWeight: 800,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "6px",
+                          background: permMode === "roles" ? "#FFC700" : "transparent",
+                          color: permMode === "roles" ? "#0D1B3E" : "#E2E8F0",
+                        }}
+                      >
+                        <ShieldCheck size={14} />
+                        قوالب الأدوار (RBAC)
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Live Target Summary Strip */}
+                  {permMode === "user" && selectedStaff && (
+                    <div
+                      style={{
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "space-between",
                         flexWrap: "wrap",
-                        gap: "10px",
+                        gap: "12px",
+                        padding: "12px 14px",
+                        borderRadius: "14px",
+                        background: "rgba(255, 255, 255, 0.06)",
+                        border: "1px solid rgba(255, 255, 255, 0.1)",
                       }}
                     >
+                      <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+                        <div
+                          style={{
+                            width: "42px",
+                            height: "42px",
+                            borderRadius: "12px",
+                            background: "linear-gradient(135deg, #FFC700 0%, #F59E0B 100%)",
+                            color: "#0D1B3E",
+                            fontWeight: 900,
+                            fontSize: "16px",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
+                          {(selectedStaff.full_name || "م").trim().charAt(0)}
+                        </div>
+                        <div>
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                            <strong style={{ fontSize: "14.5px" }}>{selectedStaff.full_name || "مستخدم إدارة"}</strong>
+                            <span dir="ltr" style={{ fontSize: "12px", color: "#94A3B8" }}>{selectedStaff.phone}</span>
+                            {selectedStaff.roles_ar.map((rl, i) => (
+                              <span
+                                key={i}
+                                style={{
+                                  padding: "2px 8px",
+                                  borderRadius: "999px",
+                                  background: "rgba(56, 189, 248, 0.16)",
+                                  color: "#7DD3FC",
+                                  fontSize: "11px",
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {rl}
+                              </span>
+                            ))}
+                            {userPermsData?.is_superuser && (
+                              <span
+                                style={{
+                                  padding: "2px 8px",
+                                  borderRadius: "999px",
+                                  background: "rgba(255, 199, 0, 0.2)",
+                                  color: "#FFC700",
+                                  fontSize: "11px",
+                                  fontWeight: 800,
+                                }}
+                              >
+                                <Lock size={10} style={{ marginInlineEnd: "3px", verticalAlign: "middle" }} />
+                                Superuser (كل الصلاحيات مفعّلة)
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "6px", flexWrap: "wrap" }}>
+                            <div style={{ width: "160px", height: "6px", borderRadius: "999px", background: "rgba(255,255,255,0.14)", overflow: "hidden" }}>
+                              <div
+                                style={{
+                                  width: `${userPercent}%`,
+                                  height: "100%",
+                                  background: "linear-gradient(90deg, #FFC700, #10B981)",
+                                  transition: "width 0.25s ease",
+                                }}
+                              />
+                            </div>
+                            <span style={{ fontSize: "12px", color: "#E2E8F0", fontWeight: 700 }}>
+                              {enabledUserCount} / {totalUserCatalogPerms} ({userPercent}%)
+                            </span>
+                            {customDiffCount > 0 && (
+                              <span
+                                style={{
+                                  padding: "2px 8px",
+                                  borderRadius: "999px",
+                                  background: "rgba(16, 185, 129, 0.18)",
+                                  color: "#34D399",
+                                  fontSize: "11px",
+                                  fontWeight: 800,
+                                }}
+                              >
+                                {customDiffCount} تخصيص خارج الدور
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
                       <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                        <strong style={{ fontSize: "13px" }}>اختر المستخدم:</strong>
                         <select
                           className="search-input"
-                          style={{ minWidth: "260px" }}
+                          style={{
+                            minWidth: "240px",
+                            background: "rgba(11, 22, 51, 0.9)",
+                            color: "#FFFFFF",
+                            border: "1px solid rgba(255, 199, 0, 0.35)",
+                          }}
                           value={selectedUserId}
                           onChange={(e) => setSelectedUserId(e.target.value)}
                         >
                           {staff.map((u) => (
-                            <option key={u.id} value={u.id}>
+                            <option key={u.id} value={u.id} style={{ background: "#0D1B3E", color: "#FFFFFF" }}>
                               {u.full_name || u.phone} — ({u.roles_ar.join(" / ")})
                             </option>
                           ))}
                         </select>
+                        <button
+                          type="button"
+                          className="btn btn-yellow"
+                          style={{ padding: "8px 16px", fontSize: "13px", fontWeight: 800 }}
+                          onClick={() => void handleSaveUserPermissions()}
+                          disabled={savingPerms || Boolean(userPermsData?.is_superuser)}
+                        >
+                          <Check size={15} />
+                          {savingPerms ? "جارٍ الحفظ..." : "حفظ صلاحيات المستخدم"}
+                        </button>
                       </div>
+                    </div>
+                  )}
 
-                      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                  {permMode === "roles" && (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        flexWrap: "wrap",
+                        gap: "12px",
+                        padding: "12px 14px",
+                        borderRadius: "14px",
+                        background: "rgba(255, 255, 255, 0.06)",
+                        border: "1px solid rgba(255, 255, 255, 0.1)",
+                      }}
+                    >
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        {(roleMatrix?.roles ?? []).map((r) => {
+                          const isActive = selectedRoleCode === r.code;
+                          return (
+                            <button
+                              key={r.code}
+                              type="button"
+                              onClick={() => {
+                                setSelectedRoleCode(r.code);
+                                setDraftRolePerms(new Set(r.permission_codes));
+                              }}
+                              style={{
+                                padding: "8px 14px",
+                                borderRadius: "10px",
+                                border: isActive ? "1.5px solid #FFC700" : "1px solid rgba(255,255,255,0.16)",
+                                background: isActive ? "rgba(255, 199, 0, 0.18)" : "rgba(255,255,255,0.05)",
+                                color: isActive ? "#FFC700" : "#E2E8F0",
+                                fontSize: "12.5px",
+                                fontWeight: 800,
+                                cursor: "pointer",
+                              }}
+                            >
+                              {r.name_ar} ({r.users_count} موظف)
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                        <span style={{ fontSize: "12.5px", color: "#E2E8F0", fontWeight: 700 }}>
+                          {draftRolePerms.size} / {totalRoleCatalogPerms} ({rolePercent}%)
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-yellow"
+                          style={{ padding: "8px 16px", fontSize: "13px", fontWeight: 800 }}
+                          disabled={savingPerms}
+                          onClick={() => void handleSaveRolePermissions()}
+                        >
+                          <Check size={15} />
+                          {savingPerms ? "جارٍ الحفظ..." : "حفظ صلاحيات الدور"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Smart Search, Module Filter & Bulk Action Toolbar */}
+                <div
+                  style={{
+                    padding: "12px 14px",
+                    borderRadius: "14px",
+                    background: "var(--bg-card-elevated)",
+                    border: "1px solid var(--border-subtle)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: "10px",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", flex: 1, minWidth: "260px" }}>
+                    <div style={{ position: "relative", flex: 1, minWidth: "200px", maxWidth: "320px" }}>
+                      <Search
+                        size={15}
+                        style={{
+                          position: "absolute",
+                          top: "50%",
+                          insetInlineStart: "11px",
+                          transform: "translateY(-50%)",
+                          color: "var(--text-muted)",
+                        }}
+                      />
+                      <input
+                        className="search-input"
+                        style={{ width: "100%", paddingInlineStart: "32px" }}
+                        placeholder="ابحث عن صلاحية (الصيانة، السيو، الزونات، النسخ...)"
+                        value={permSearch}
+                        onChange={(e) => setPermSearch(e.target.value)}
+                      />
+                    </div>
+
+                    <select
+                      className="search-input"
+                      style={{ minWidth: "180px" }}
+                      value={permModuleFilter}
+                      onChange={(e) => setPermModuleFilter(e.target.value)}
+                    >
+                      <option value="">كل الأقسام ({(userPermsData?.catalog ?? roleMatrix?.catalog ?? []).length})</option>
+                      {(userPermsData?.catalog ?? roleMatrix?.catalog ?? []).map((m) => (
+                        <option key={m.module} value={m.module}>
+                          {m.label_ar} ({m.permissions.length})
+                        </option>
+                      ))}
+                    </select>
+
+                    <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
+                      {(
+                        [
+                          ["all", "الكل"],
+                          ["enabled", "المفعّلة"],
+                          ["disabled", "غير المفعّلة"],
+                          ...(permMode === "user" ? [["custom", "المخصصة"]] : []),
+                        ] as Array<[typeof permFilter, string]>
+                      ).map(([fk, lbl]) => (
+                        <button
+                          key={fk}
+                          type="button"
+                          className={`reports-preset-chip ${permFilter === fk ? "active" : ""}`}
+                          style={{ padding: "5px 10px", fontSize: "12px" }}
+                          onClick={() => setPermFilter(fk)}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                    {permMode === "user" ? (
+                      <>
                         <button
                           type="button"
                           className="btn btn-ghost"
@@ -994,159 +1364,322 @@ export function AuditLogsPage() {
                         >
                           <RotateCcw size={14} /> استعادة افتراضي الدور
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn-yellow"
-                          style={{ padding: "6px 14px", fontSize: "12.5px" }}
-                          onClick={() => void handleSaveUserPermissions()}
-                          disabled={savingPerms || Boolean(userPermsData?.is_superuser)}
-                        >
-                          {savingPerms ? "جارٍ الحفظ..." : "حفظ صلاحيات المستخدم"}
-                        </button>
-                      </div>
-                    </div>
-
-                    {loadingPerms || !userPermsData ? (
-                      <div style={{ padding: "24px", textAlign: "center", color: "var(--text-secondary)" }}>
-                        جارٍ تحميل مصفوفة الصلاحيات...
-                      </div>
+                      </>
                     ) : (
-                      <div className="perm-module-grid">
-                        {userPermsData.catalog.map((mod) => {
-                          const modCodes = mod.permissions.map((p) => p.code);
-                          const allChecked = modCodes.every((c) => draftUserPerms.has(c));
-                          const baselineSet = new Set(userPermsData.role_baseline_permissions);
-                          return (
-                            <div key={mod.module} className="perm-module-card">
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
-                                <strong style={{ fontSize: "14px", color: "#FFC700" }}>{mod.label_ar}</strong>
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost"
-                                  style={{ padding: "3px 8px", fontSize: "11px" }}
-                                  disabled={userPermsData.is_superuser}
-                                  onClick={() => toggleModuleUserPerms(modCodes)}
-                                >
-                                  {allChecked ? "إلغاء القسم" : "تحديد القسم"}
-                                </button>
-                              </div>
-                              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                                {mod.permissions.map((perm) => {
-                                  const checked = draftUserPerms.has(perm.code);
-                                  const isCustom = checked !== baselineSet.has(perm.code);
-                                  return (
-                                    <label key={perm.code} className="perm-check-row">
-                                      <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                        <input
-                                          type="checkbox"
-                                          checked={checked}
-                                          disabled={userPermsData.is_superuser}
-                                          onChange={() => toggleUserPermCode(perm.code)}
-                                        />
-                                        <span>{perm.description_ar}</span>
-                                      </span>
-                                      {isCustom && <span className="perm-override-tag">مخصص</span>}
-                                    </label>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    {/* Role Templates Editor */}
-                    <div
-                      style={{
-                        padding: "12px 14px",
-                        borderRadius: "14px",
-                        background: "var(--bg-card-elevated)",
-                        border: "1px solid var(--border-subtle)",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        flexWrap: "wrap",
-                        gap: "10px",
-                      }}
-                    >
-                      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                        {(roleMatrix?.roles ?? []).map((r) => (
-                          <button
-                            key={r.code}
-                            type="button"
-                            className={`reports-preset-chip ${selectedRoleCode === r.code ? "active" : ""}`}
-                            onClick={() => {
-                              setSelectedRoleCode(r.code);
-                              setDraftRolePerms(new Set(r.permission_codes));
-                            }}
-                          >
-                            {r.name_ar} ({r.users_count})
-                          </button>
-                        ))}
-                      </div>
-                      <div style={{ display: "flex", gap: "6px" }}>
+                      <>
                         <button
                           type="button"
                           className="btn btn-ghost"
                           style={{ padding: "6px 10px", fontSize: "12px" }}
                           onClick={() => setDraftRolePerms(new Set(allRolePermCodes))}
                         >
-                          تحديد الكل
+                          <CheckCheck size={14} /> تحديد الكل
                         </button>
                         <button
                           type="button"
-                          className="btn btn-yellow"
-                          style={{ padding: "6px 14px", fontSize: "12.5px" }}
-                          disabled={savingPerms}
-                          onClick={() => void handleSaveRolePermissions()}
+                          className="btn btn-ghost"
+                          style={{ padding: "6px 10px", fontSize: "12px" }}
+                          onClick={() =>
+                            setDraftRolePerms(
+                              selectedRoleCode === "ADMIN_SUPER"
+                                ? new Set(["staff.view", "staff.manage"])
+                                : new Set()
+                            )
+                          }
                         >
-                          {savingPerms ? "جارٍ الحفظ..." : "حفظ صلاحيات الدور"}
+                          إلغاء الكل
                         </button>
-                      </div>
-                    </div>
+                      </>
+                    )}
+                  </div>
+                </div>
 
-                    <div className="perm-module-grid">
-                      {(roleMatrix?.catalog ?? []).map((mod) => (
-                        <div key={mod.module} className="perm-module-card">
-                          <strong style={{ fontSize: "14px", color: "#38BDF8" }}>{mod.label_ar}</strong>
-                          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                {/* Permission Module Cards */}
+                {permMode === "user" ? (
+                  loadingPerms || !userPermsData ? (
+                    <div style={{ padding: "32px", textAlign: "center", color: "var(--text-secondary)" }}>
+                      جارٍ تحميل مصفوفة الصلاحيات...
+                    </div>
+                  ) : filteredUserCatalog.length === 0 ? (
+                    <div style={{ padding: "32px", textAlign: "center", color: "var(--text-secondary)" }}>
+                      لا توجد صلاحيات مطابقة للبحث أو الفلتر المحدد.
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))",
+                        gap: "14px",
+                      }}
+                    >
+                      {filteredUserCatalog.map((mod) => {
+                        const modCodes = mod.permissions.map((p) => p.code);
+                        const activeInMod = modCodes.filter(
+                          (c) => userPermsData.is_superuser || draftUserPerms.has(c)
+                        ).length;
+                        const allChecked = activeInMod === modCodes.length;
+                        const modPct = Math.round((activeInMod / modCodes.length) * 100);
+
+                        return (
+                          <div
+                            key={mod.module}
+                            style={{
+                              background: "var(--bg-card)",
+                              border: allChecked
+                                ? "1.5px solid rgba(255, 199, 0, 0.45)"
+                                : "1px solid var(--border-subtle)",
+                              borderRadius: "16px",
+                              padding: "14px 15px",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "10px",
+                              boxShadow: "0 6px 18px rgba(15, 23, 42, 0.06)",
+                            }}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
+                                <span
+                                  style={{
+                                    width: "10px",
+                                    height: "10px",
+                                    borderRadius: "50%",
+                                    background: activeInMod === modCodes.length ? "#10B981" : activeInMod > 0 ? "#FFC700" : "#64748B",
+                                    flexShrink: 0,
+                                  }}
+                                />
+                                <strong style={{ fontSize: "14px", color: "var(--text-primary)" }}>{mod.label_ar}</strong>
+                                <span
+                                  className={`status-badge ${activeInMod === modCodes.length ? "badge-green" : activeInMod > 0 ? "badge-amber" : "badge-slate"}`}
+                                  style={{ fontSize: "11px", padding: "2px 7px" }}
+                                >
+                                  {activeInMod}/{modCodes.length}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                className="btn btn-ghost"
+                                style={{ padding: "4px 9px", fontSize: "11.5px", flexShrink: 0 }}
+                                disabled={userPermsData.is_superuser}
+                                onClick={() => toggleModuleUserPerms(modCodes)}
+                              >
+                                {allChecked ? "إلغاء القسم" : "تحديد القسم"}
+                              </button>
+                            </div>
+
+                            <div style={{ height: "4px", borderRadius: "999px", background: "var(--bg-card-elevated)", overflow: "hidden" }}>
+                              <div
+                                style={{
+                                  width: `${modPct}%`,
+                                  height: "100%",
+                                  background: allChecked ? "#10B981" : "#FFC700",
+                                  transition: "width 0.25s ease",
+                                }}
+                              />
+                            </div>
+
+                            <div style={{ display: "flex", flexDirection: "column", gap: "7px" }}>
+                              {mod.permissions.map((perm) => {
+                                const checked = userPermsData.is_superuser || draftUserPerms.has(perm.code);
+                                const inBaseline = baselineSet.has(perm.code);
+                                const isCustom = !userPermsData.is_superuser && checked !== inBaseline;
+                                return (
+                                  <label
+                                    key={perm.code}
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      justifyContent: "space-between",
+                                      gap: "10px",
+                                      padding: "9px 11px",
+                                      borderRadius: "11px",
+                                      cursor: userPermsData.is_superuser ? "default" : "pointer",
+                                      background: checked
+                                        ? "rgba(16, 185, 129, 0.08)"
+                                        : "var(--bg-card-elevated)",
+                                      border: isCustom
+                                        ? checked
+                                          ? "1px solid rgba(16, 185, 129, 0.45)"
+                                          : "1px solid rgba(244, 63, 94, 0.45)"
+                                        : checked
+                                          ? "1px solid rgba(16, 185, 129, 0.22)"
+                                          : "1px solid transparent",
+                                      transition: "all 0.16s ease",
+                                    }}
+                                  >
+                                    <div style={{ display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 }}>
+                                      <span style={{ fontSize: "12.8px", fontWeight: 700, color: "var(--text-primary)", lineHeight: 1.45 }}>
+                                        {perm.description_ar}
+                                      </span>
+                                      <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                                        <code style={{ fontSize: "10.5px", color: "var(--text-muted)", direction: "ltr" }}>
+                                          {perm.code}
+                                        </code>
+                                        {isCustom && (
+                                          <span
+                                            style={{
+                                              fontSize: "10.5px",
+                                              fontWeight: 800,
+                                              padding: "1px 6px",
+                                              borderRadius: "999px",
+                                              background: checked ? "rgba(16, 185, 129, 0.18)" : "rgba(244, 63, 94, 0.18)",
+                                              color: checked ? "#10B981" : "#F43F5E",
+                                            }}
+                                          >
+                                            {checked ? "+ مضاف يدوياً" : "− مسحوب يدوياً"}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <input
+                                      type="checkbox"
+                                      className="settings-switch"
+                                      checked={checked}
+                                      disabled={userPermsData.is_superuser}
+                                      onChange={() => toggleUserPermCode(perm.code)}
+                                    />
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )
+                ) : filteredRoleCatalog.length === 0 ? (
+                  <div style={{ padding: "32px", textAlign: "center", color: "var(--text-secondary)" }}>
+                    لا توجد صلاحيات مطابقة للبحث أو الفلتر المحدد.
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))",
+                      gap: "14px",
+                    }}
+                  >
+                    {filteredRoleCatalog.map((mod) => {
+                      const modCodes = mod.permissions.map((p) => p.code);
+                      const activeInMod = modCodes.filter((c) => draftRolePerms.has(c)).length;
+                      const allChecked = activeInMod === modCodes.length;
+                      const modPct = Math.round((activeInMod / modCodes.length) * 100);
+
+                      return (
+                        <div
+                          key={mod.module}
+                          style={{
+                            background: "var(--bg-card)",
+                            border: allChecked
+                              ? "1.5px solid rgba(56, 189, 248, 0.45)"
+                              : "1px solid var(--border-subtle)",
+                            borderRadius: "16px",
+                            padding: "14px 15px",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "10px",
+                          }}
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                              <strong style={{ fontSize: "14px", color: "var(--text-primary)" }}>{mod.label_ar}</strong>
+                              <span className="status-badge badge-blue" style={{ fontSize: "11px", padding: "2px 7px" }}>
+                                {activeInMod}/{modCodes.length}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn btn-ghost"
+                              style={{ padding: "4px 9px", fontSize: "11.5px" }}
+                              onClick={() =>
+                                setDraftRolePerms((prev) => {
+                                  const next = new Set(prev);
+                                  if (allChecked) {
+                                    modCodes.forEach((c) => {
+                                      if (selectedRoleCode === "ADMIN_SUPER" && (c === "staff.view" || c === "staff.manage")) return;
+                                      next.delete(c);
+                                    });
+                                  } else {
+                                    modCodes.forEach((c) => next.add(c));
+                                  }
+                                  return next;
+                                })
+                              }
+                            >
+                              {allChecked ? "إلغاء القسم" : "تحديد القسم"}
+                            </button>
+                          </div>
+
+                          <div style={{ height: "4px", borderRadius: "999px", background: "var(--bg-card-elevated)", overflow: "hidden" }}>
+                            <div
+                              style={{
+                                width: `${modPct}%`,
+                                height: "100%",
+                                background: "#38BDF8",
+                                transition: "width 0.25s ease",
+                              }}
+                            />
+                          </div>
+
+                          <div style={{ display: "flex", flexDirection: "column", gap: "7px" }}>
                             {mod.permissions.map((perm) => {
+                              const checked = draftRolePerms.has(perm.code);
                               const lockedSuper =
                                 selectedRoleCode === "ADMIN_SUPER" &&
                                 (perm.code === "staff.view" || perm.code === "staff.manage");
                               return (
-                                <label key={perm.code} className="perm-check-row">
-                                  <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                    <input
-                                      type="checkbox"
-                                      checked={draftRolePerms.has(perm.code)}
-                                      disabled={lockedSuper}
-                                      onChange={() =>
-                                        setDraftRolePerms((prev) => {
-                                          const next = new Set(prev);
-                                          if (next.has(perm.code)) next.delete(perm.code);
-                                          else next.add(perm.code);
-                                          return next;
-                                        })
-                                      }
-                                    />
-                                    <span>{perm.description_ar}</span>
-                                  </span>
-                                  {lockedSuper && <span className="perm-override-tag">محمي</span>}
+                                <label
+                                  key={perm.code}
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    gap: "10px",
+                                    padding: "9px 11px",
+                                    borderRadius: "11px",
+                                    cursor: lockedSuper ? "default" : "pointer",
+                                    background: checked ? "rgba(56, 189, 248, 0.08)" : "var(--bg-card-elevated)",
+                                    border: checked ? "1px solid rgba(56, 189, 248, 0.25)" : "1px solid transparent",
+                                  }}
+                                >
+                                  <div style={{ display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 }}>
+                                    <span style={{ fontSize: "12.8px", fontWeight: 700, color: "var(--text-primary)", lineHeight: 1.45 }}>
+                                      {perm.description_ar}
+                                    </span>
+                                    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                                      <code style={{ fontSize: "10.5px", color: "var(--text-muted)", direction: "ltr" }}>
+                                        {perm.code}
+                                      </code>
+                                      {lockedSuper && (
+                                        <span className="perm-override-tag">محمي</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <input
+                                    type="checkbox"
+                                    className="settings-switch"
+                                    checked={checked}
+                                    disabled={lockedSuper}
+                                    onChange={() =>
+                                      setDraftRolePerms((prev) => {
+                                        const next = new Set(prev);
+                                        if (next.has(perm.code)) next.delete(perm.code);
+                                        else next.add(perm.code);
+                                        return next;
+                                      })
+                                    }
+                                  />
                                 </label>
                               );
                             })}
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  </>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {/* ==================== TAB 3: ACTIVE SESSIONS ==================== */}
             {tab === "sessions" && (

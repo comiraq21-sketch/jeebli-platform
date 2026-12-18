@@ -10,24 +10,34 @@ export type StandaloneView =
 export const NAV_PERMISSION_MAP: Record<NavSection, string | string[]> = {
   dashboard: "dashboard.view",
   customers: "customers.view",
-  riders: "riders.view",
-  merchants: "merchants.view",
-  orders: "orders.view",
-  wallets: "wallets.view",
+  riders: ["riders.view", "riders.documents"],
+  merchants: ["merchants.view", "merchants.catalog", "merchants.portal_access"],
+  orders: ["orders.view", "orders.dispatch"],
+  wallets: ["wallets.view", "wallets.topups", "wallets.settlements", "wallets.commissions"],
   notifications: "notifications.view",
-  landing: ["cms.view", "cms.manage", "pages.manage"],
-  seo: "seo.manage",
-  cms: "support.view",
-  reports: "reports.view",
+  landing: ["landing.view", "landing.manage", "landing.contact", "pages.manage"],
+  seo: ["seo.view", "seo.manage", "seo.redirects"],
+  cms: ["cms.view", "cms.banners", "cms.coupons", "cms.manage"],
+  reports: ["reports.view", "reports.expenses", "reports.export"],
   support: "support.view",
-  staff: "staff.view",
-  settings: "settings.view",
+  staff: ["staff.view", "staff.sessions", "staff.audit"],
+  settings: [
+    "settings.view",
+    "settings.manage",
+    "settings.server",
+    "settings.invoice",
+    "settings.backups",
+    "settings.operations",
+    "settings.security",
+    "settings.flags",
+    "maintenance.manage",
+  ],
 };
 
-export const STANDALONE_VIEW_PERMISSION_MAP: Record<StandaloneView, string> = {
+export const STANDALONE_VIEW_PERMISSION_MAP: Record<StandaloneView, string | string[]> = {
   "customer-app-settings": "customer_app.view",
   "live-map": "map.view",
-  "zones-pricing": "map.view",
+  "zones-pricing": ["zones.view", "zones.manage", "map.view"],
   "live-chat": "live_chat.view",
 };
 
@@ -79,7 +89,7 @@ export function canAccessStandaloneView(
   user: AdminUser | null | undefined,
   view: StandaloneView
 ): boolean {
-  return hasPermission(user, STANDALONE_VIEW_PERMISSION_MAP[view]);
+  return hasAnyPermission(user, STANDALONE_VIEW_PERMISSION_MAP[view]);
 }
 
 export function getFirstAllowedNav(user: AdminUser | null | undefined): NavSection | null {
