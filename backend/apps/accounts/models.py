@@ -77,6 +77,7 @@ class User(AbstractBaseUser, PermissionsMixin, UUIDTimeStampedModel):
     )
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
+    is_platform_owner = models.BooleanField(default=False, db_index=True)
     mfa_enabled = models.BooleanField(default=False)
     mfa_secret = models.CharField(max_length=64, blank=True)
 

@@ -68,6 +68,7 @@ interface AdminLayoutProps {
   lang: "ar" | "en";
   onToggleLang: () => void;
   onOpenCustomerAppSettings: () => void;
+  onOpenRiderAppSettings?: () => void;
   onOpenStandaloneMap: () => void;
   onOpenStandaloneZonesPricing: () => void;
   onUserUpdated: (updated: AdminUser) => void;
@@ -114,6 +115,7 @@ export function AdminLayout({
   lang,
   onToggleLang,
   onOpenCustomerAppSettings,
+  onOpenRiderAppSettings,
   onOpenStandaloneMap,
   onOpenStandaloneZonesPricing,
   onUserUpdated,
@@ -444,6 +446,7 @@ export function AdminLayout({
                     <button
                       type="button"
                       title={lang === "ar" ? "فتح في تبويب مستقل جديد" : "Open in new tab"}
+                      aria-label={lang === "ar" ? "فتح إعدادات تطبيق العميل في تبويب جديد" : "Open Customer App Settings in new tab"}
                       onClick={() => {
                         setShowAppsMenu(false);
                         const url = new URL(window.location.href);
@@ -467,6 +470,94 @@ export function AdminLayout({
                       <ExternalLink size={15} />
                     </button>
                   </div>
+
+                  {onOpenRiderAppSettings && (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        marginTop: "6px",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowAppsMenu(false);
+                          onOpenRiderAppSettings();
+                        }}
+                        style={{
+                          flex: 1,
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "11px",
+                          padding: "11px 12px",
+                          borderRadius: "12px",
+                          border: "1px solid var(--border-subtle)",
+                          background: "var(--bg-card-elevated)",
+                          color: "var(--text-primary)",
+                          cursor: "pointer",
+                          textAlign: lang === "ar" ? "right" : "left",
+                          transition: "all 0.16s ease",
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: "38px",
+                            height: "38px",
+                            borderRadius: "11px",
+                            background: "linear-gradient(135deg, #0D1B3E 0%, #1B336B 100%)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            flexShrink: 0,
+                            border: "1px solid rgba(255, 199, 0, 0.45)",
+                          }}
+                        >
+                          <Bike size={18} color="#FFC700" />
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: "13.5px", fontWeight: 800, display: "flex", alignItems: "center", gap: "6px" }}>
+                            <span>{lang === "ar" ? "إعدادات تطبيق المندوب" : "Rider App Settings"}</span>
+                            <span style={{ fontSize: "10px", fontWeight: 800, color: "#FFC700", background: "rgba(255, 199, 0, 0.16)", padding: "1px 6px", borderRadius: "999px" }}>
+                              {lang === "ar" ? "مباشر" : "Live"}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "2px" }}>
+                            {lang === "ar" ? "العروض، المهل، التتبع، إثبات التسليم، والذمة النقدية" : "Offers, timeouts, GPS, POD & cash limits"}
+                          </div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        title={lang === "ar" ? "فتح إعدادات تطبيق المندوب في تبويب جديد" : "Open Rider App Settings in new tab"}
+                        aria-label={lang === "ar" ? "فتح إعدادات تطبيق المندوب في تبويب جديد" : "Open Rider App Settings in new tab"}
+                        onClick={() => {
+                          setShowAppsMenu(false);
+                          const url = new URL(window.location.href);
+                          url.searchParams.set("view", "rider-app-settings");
+                          window.open(url.toString(), "_blank", "noopener,noreferrer");
+                        }}
+                        style={{
+                          width: "36px",
+                          height: "58px",
+                          borderRadius: "12px",
+                          border: "1px solid var(--border-subtle)",
+                          background: "var(--bg-card-elevated)",
+                          color: "var(--text-secondary)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          cursor: "pointer",
+                          flexShrink: 0,
+                        }}
+                      >
+                        <ExternalLink size={15} />
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

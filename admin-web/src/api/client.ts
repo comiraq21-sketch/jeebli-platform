@@ -1754,6 +1754,27 @@ export const api = {
       `/api/v1/support/system/backups/${encodeURIComponent(filename)}/`,
       { method: "DELETE" }
     ),
+  getRiderAppConfig: () =>
+    request<{ config: Record<string, unknown>; updated_at: string | null }>("/api/v1/support/rider-app/config/"),
+  saveRiderAppConfig: (config: Record<string, unknown>) =>
+    request<{ config: Record<string, unknown>; updated_at: string }>("/api/v1/support/rider-app/config/", {
+      method: "PUT",
+      body: JSON.stringify({ config }),
+    }),
+  getTestDataStatus: () =>
+    request<{ active: boolean; seeded_at?: string; purged_at?: string; counts: Record<string, number> }>(
+      "/api/v1/support/test-data/status/"
+    ),
+  seedTestData: () =>
+    request<{ active: boolean; seeded_at: string; counts: Record<string, number> }>(
+      "/api/v1/support/test-data/seed/",
+      { method: "POST", body: JSON.stringify({}) }
+    ),
+  purgeTestData: () =>
+    request<{ purged: boolean; deleted: Record<string, number> }>(
+      "/api/v1/support/test-data/purge/",
+      { method: "POST", body: JSON.stringify({}) }
+    ),
   getPublicMobileConfig: () => request<Record<string, unknown>>("/api/v1/support/public/mobile-config/"),
   getCustomerAppConfig: () =>
     request<{ id: string; key: string; config: Record<string, unknown>; updated_at: string | null }>(

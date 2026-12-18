@@ -39,6 +39,15 @@ from apps.support.maintenance import (
     PublicMaintenanceGateView,
     PublicMaintenanceStatusView,
 )
+from apps.support.rider_app_views import (
+    AdminRiderAppConfigView,
+    PublicRiderAppConfigView,
+)
+from apps.support.test_data_views import (
+    AdminTestDataPurgeView,
+    AdminTestDataSeedView,
+    AdminTestDataStatusView,
+)
 from apps.support.seo_views import (
     AdminPublicPageDetailView,
     AdminPublicPagePublishView,
@@ -140,6 +149,11 @@ urlpatterns = [
     path("customer-app-config/", AdminCustomerAppConfigView.as_view(), name="admin-customer-app-config"),
     path("customer-app-media/", AdminCustomerAppMediaUploadView.as_view(), name="admin-customer-app-media"),
     path("public/customer-app-config/", PublicCustomerAppBootstrapView.as_view(), name="public-customer-app-config"),
+    path("rider-app/config/", AdminRiderAppConfigView.as_view(), name="admin-rider-app-config"),
+    path("public/rider-app-config/", PublicRiderAppConfigView.as_view(), name="public-rider-app-config"),
+    path("test-data/status/", AdminTestDataStatusView.as_view(), name="admin-test-data-status"),
+    path("test-data/seed/", AdminTestDataSeedView.as_view(), name="admin-test-data-seed"),
+    path("test-data/purge/", AdminTestDataPurgeView.as_view(), name="admin-test-data-purge"),
     path("public/customer-register/", PublicCustomerRegisterView.as_view(), name="public-customer-register"),
     path("public/customer-login/", PublicCustomerLoginView.as_view(), name="public-customer-login"),
     path("public/ai-assistant/", PublicAiAssistantProxyView.as_view(), name="public-ai-assistant"),

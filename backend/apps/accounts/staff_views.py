@@ -81,8 +81,40 @@ def _assert_can_manage_staff(user: User) -> None:
     raise PermissionDenied("يتطلب هذا الإجراء صلاحية إدارة الموظفين وصلاحيات المستخدمين.")
 
 
-def _staff_queryset():
-    return (
+def _is_platform_owner(user: User | None) -> bool:
+    return bool(user and getattr(user, "is_platform_owner", False))
+
+
+def _guard_platform_owner_target(request, target: User, attempted_action: str = "ACCESS") -> None:
+    """Block any non-owner staff (even another ADMIN_SUPER) from reading or mutating the Platform Owner."""
+    if getattr(target, "is_platform_owner", False) and request.user.id != target.id:
+        record_audit_log(
+            actor=request.user,
+            action="OWNER_ACCESS_ATTEMPT_BLOCKED",
+            entity_type="User",
+            entity_id=str(target.id),
+            after={"attempted_action": attempted_action, "blocked": True},
+            request=request,
+        )
+        raise PermissionDenied("غير مصرح بالوصول إلى هذا الحساب أو تعديله.")
+
+
+def _visible_audit_logs_queryset(viewer: User | None):
+    """Non-owners never see Platform Owner activity or blocked owner-access security alerts."""
+    qs = AdminAuditLog.objects.select_related("actor").all()
+    if _is_platform_owner(viewer):
+        return qs
+    owner_ids = list(User.objects.filter(is_platform_owner=True).values_list("id", flat=True))
+    owner_id_strs = [str(oid) for oid in owner_ids]
+    qs = qs.exclude(action="OWNER_ACCESS_ATTEMPT_BLOCKED")
+    if owner_ids:
+        qs = qs.exclude(actor_id__in=owner_ids)
+        qs = qs.exclude(entity_type="User", entity_id__in=owner_id_strs)
+    return qs
+
+
+def _staff_queryset(viewer: User | None = None):
+    qs = (
         User.objects.filter(
             Q(is_superuser=True) | Q(user_roles__role__code__in=list(PLATFORM_ADMIN_ROLES))
         )
@@ -90,6 +122,9 @@ def _staff_queryset():
         .distinct()
         .order_by("-created_at")
     )
+    if viewer is not None and not _is_platform_owner(viewer):
+        qs = qs.exclude(is_platform_owner=True)
+    return qs
 
 
 def _serialize_staff_user(u: User) -> dict:
@@ -161,7 +196,7 @@ class AdminStaffStatsView(APIView):
 
     def get(self, request):
         ensure_default_rbac()
-        staff_qs = _staff_queryset()
+        staff_qs = _staff_queryset(request.user)
         total_staff = staff_qs.count()
         active_staff = staff_qs.filter(is_active=True).count()
         suspended_staff = staff_qs.filter(is_active=False).count()
@@ -173,8 +208,9 @@ class AdminStaffStatsView(APIView):
         active_sessions_count = UserSession.objects.filter(
             user_id__in=staff_ids, revoked_at__isnull=True, expires_at__gt=now
         ).count()
-        audit_logs_today = AdminAuditLog.objects.filter(created_at__gte=today_start).count()
-        audit_logs_total = AdminAuditLog.objects.count()
+        visible_logs = _visible_audit_logs_queryset(request.user)
+        audit_logs_today = visible_logs.filter(created_at__gte=today_start).count()
+        audit_logs_total = visible_logs.count()
 
         by_role = {}
         for rc in PLATFORM_ADMIN_ROLES:
@@ -210,7 +246,7 @@ class AdminStaffListCreateView(APIView):
 
     def get(self, request):
         ensure_default_rbac()
-        qs = _staff_queryset()
+        qs = _staff_queryset(request.user)
         role = (request.query_params.get("role") or "").strip()
         is_active = request.query_params.get("is_active")
         search = (request.query_params.get("search") or "").strip()
@@ -310,6 +346,7 @@ class AdminStaffDetailView(APIView):
 
     def get(self, request, pk):
         target = get_object_or_404(_staff_queryset(), id=pk)
+        _guard_platform_owner_target(request, target, "VIEW_DETAIL")
         sessions = UserSession.objects.filter(user=target).order_by("-created_at")[:15]
         logs = AdminAuditLog.objects.filter(actor=target).select_related("actor").order_by("-created_at")[:25]
         return api_success(
@@ -323,6 +360,7 @@ class AdminStaffDetailView(APIView):
     def patch(self, request, pk):
         _assert_can_manage_staff(request.user)
         target = get_object_or_404(_staff_queryset(), id=pk)
+        _guard_platform_owner_target(request, target, "UPDATE_STAFF")
         before = {
             "full_name": target.full_name,
             "is_active": target.is_active,
@@ -391,6 +429,7 @@ class AdminStaffDetailView(APIView):
     def delete(self, request, pk):
         _assert_can_manage_staff(request.user)
         target = get_object_or_404(_staff_queryset(), id=pk)
+        _guard_platform_owner_target(request, target, "DELETE_STAFF")
         if target.id == request.user.id:
             raise ValidationError({"user": "لا يمكنك حذف أو إزالة حسابك الشخصي."})
         if target.is_superuser or target.has_role(RoleCode.ADMIN_SUPER):
@@ -433,6 +472,7 @@ class AdminStaffResetPasswordView(APIView):
     def post(self, request, pk):
         _assert_can_manage_staff(request.user)
         target = get_object_or_404(_staff_queryset(), id=pk)
+        _guard_platform_owner_target(request, target, "RESET_PASSWORD")
         new_password = str(request.data.get("new_password") or "")
         _validate_staff_password(new_password, field_name="new_password", user=target)
 
@@ -464,6 +504,7 @@ class AdminStaffRevokeSessionsView(APIView):
     def post(self, request, pk):
         _assert_can_manage_staff(request.user)
         target = get_object_or_404(_staff_queryset(), id=pk)
+        _guard_platform_owner_target(request, target, "REVOKE_SESSIONS")
         revoked_count = UserSession.objects.filter(user=target, revoked_at__isnull=True).update(
             revoked_at=timezone.now()
         )
@@ -486,12 +527,14 @@ class AdminStaffPermissionsView(APIView):
     def get(self, request, pk):
         _assert_can_manage_staff(request.user)
         target = get_object_or_404(_staff_queryset(), id=pk)
+        _guard_platform_owner_target(request, target, "VIEW_PERMISSIONS")
         return api_success(_build_user_permissions_payload(target))
 
     def put(self, request, pk):
         _assert_can_manage_staff(request.user)
         ensure_default_rbac()
         target = get_object_or_404(_staff_queryset(), id=pk)
+        _guard_platform_owner_target(request, target, "UPDATE_PERMISSIONS")
 
         if target.is_superuser:
             raise ValidationError(
@@ -631,7 +674,7 @@ class AdminGlobalSessionsView(APIView):
     def get(self, request):
         _assert_can_manage_staff(request.user)
         now = timezone.now()
-        staff_ids = list(_staff_queryset().values_list("id", flat=True))
+        staff_ids = list(_staff_queryset(request.user).values_list("id", flat=True))
         sessions = (
             UserSession.objects.filter(
                 user_id__in=staff_ids, revoked_at__isnull=True, expires_at__gt=now
@@ -663,7 +706,8 @@ class AdminGlobalSessionRevokeView(APIView):
 
     def post(self, request, pk):
         _assert_can_manage_staff(request.user)
-        session = get_object_or_404(UserSession, id=pk)
+        session = get_object_or_404(UserSession.objects.select_related("user"), id=pk)
+        _guard_platform_owner_target(request, session.user, "REVOKE_GLOBAL_SESSION")
         if session.revoked_at is None:
             session.revoked_at = timezone.now()
             session.save(update_fields=["revoked_at", "updated_at"])
@@ -684,7 +728,7 @@ class AdminAuditLogExportView(APIView):
     permission_classes = [IsAuthenticated, IsPlatformAdmin]
 
     def get(self, request):
-        qs = AdminAuditLog.objects.select_related("actor").all()
+        qs = _visible_audit_logs_queryset(request.user)
         search = (request.query_params.get("search") or "").strip()
         entity_type = (request.query_params.get("entity_type") or "").strip()
         if entity_type:

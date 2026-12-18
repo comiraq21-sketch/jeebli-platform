@@ -876,7 +876,11 @@ export function SettingsPage({
             <ShieldCheck size={18} color={mfaEnabled ? "#10B981" : "#94A3B8"} />
           </div>
           <div className="kpi-value">
-            {loading && !loadedFromServer ? "..." : `${enabledFlagsCount} / ${flags.length}`}
+            {loading && !loadedFromServer
+              ? "..."
+              : flags.length === 0
+                ? (mfaEnabled ? "محمي" : "مراقب")
+                : `${enabledFlagsCount} / ${flags.length}`}
           </div>
           <div className="kpi-sub">
             {loading && !loadedFromServer

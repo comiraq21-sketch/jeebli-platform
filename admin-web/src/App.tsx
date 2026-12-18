@@ -32,6 +32,7 @@ import { StandaloneMapPage } from "./pages/StandaloneMapPage";
 import { StandaloneZonesPricingPage } from "./pages/StandaloneZonesPricingPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { CustomerAppSettingsPage } from "./pages/CustomerAppSettingsPage";
+import { RiderAppSettingsPage } from "./pages/RiderAppSettingsPage";
 import { RestaurantPortalPage } from "./pages/RestaurantPortalPage";
 import { LandingSitePage } from "./pages/LandingSitePage";
 import { LandingManagerPage } from "./pages/LandingManagerPage";
@@ -78,6 +79,9 @@ export function App() {
   const [isCustomerAppSettingsOpen, setIsCustomerAppSettingsOpen] = useState(
     () => searchParams.get("view") === "customer-app-settings"
   );
+  const [isRiderAppSettingsOpen, setIsRiderAppSettingsOpen] = useState(
+    () => searchParams.get("view") === "rider-app-settings"
+  );
   const [isStandaloneMapOpen, setIsStandaloneMapOpen] = useState(
     () => searchParams.get("view") === "live-map"
   );
@@ -89,6 +93,7 @@ export function App() {
     function handlePopState() {
       const params = new URLSearchParams(window.location.search);
       setIsCustomerAppSettingsOpen(params.get("view") === "customer-app-settings");
+      setIsRiderAppSettingsOpen(params.get("view") === "rider-app-settings");
       setIsStandaloneMapOpen(params.get("view") === "live-map");
       setIsStandaloneZonesPricingOpen(params.get("view") === "zones-pricing");
       setIsRestaurantPortal(
@@ -117,6 +122,23 @@ export function App() {
     url.searchParams.delete("view");
     window.history.pushState({}, "", url.toString());
     setIsCustomerAppSettingsOpen(false);
+  }
+
+  function openRiderAppSettings() {
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", "rider-app-settings");
+    window.history.pushState({}, "", url.toString());
+    setIsCustomerAppSettingsOpen(false);
+    setIsStandaloneMapOpen(false);
+    setIsStandaloneZonesPricingOpen(false);
+    setIsRiderAppSettingsOpen(true);
+  }
+
+  function closeRiderAppSettings() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("view");
+    window.history.pushState({}, "", url.toString());
+    setIsRiderAppSettingsOpen(false);
   }
 
   function openStandaloneMap() {
@@ -473,6 +495,18 @@ export function App() {
     );
   }
 
+  if (isRiderAppSettingsOpen) {
+    return (
+      <RiderAppSettingsPage
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+        lang={lang}
+        onBack={closeRiderAppSettings}
+        onOpenZones={openStandaloneZonesPricing}
+      />
+    );
+  }
+
   if (isStandaloneZonesPricingOpen) {
     if (!canAccessStandaloneView(user, "zones-pricing")) {
       return renderAccessDenied("الزونات وأجور التوصيل", closeStandaloneZonesPricing);
@@ -583,6 +617,7 @@ export function App() {
       lang={lang}
       onToggleLang={() => setLang((l) => (l === "ar" ? "en" : "ar"))}
       onOpenCustomerAppSettings={openCustomerAppSettings}
+      onOpenRiderAppSettings={openRiderAppSettings}
       onOpenStandaloneMap={openStandaloneMap}
       onOpenStandaloneZonesPricing={openStandaloneZonesPricing}
       onUserUpdated={setUser}

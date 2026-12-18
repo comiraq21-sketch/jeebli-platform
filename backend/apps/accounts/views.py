@@ -394,6 +394,11 @@ class AdminAuditLogListView(generics.ListAPIView):
     permission_classes = [IsAuthenticated, IsPlatformAdmin]
     serializer_class = AdminAuditLogSerializer
     queryset = AdminAuditLog.objects.select_related("actor").all()
+
+    def get_queryset(self):
+        from apps.accounts.staff_views import _visible_audit_logs_queryset
+
+        return _visible_audit_logs_queryset(self.request.user)
     filterset_fields = ["action", "entity_type", "entity_id"]
     search_fields = ["action", "entity_type", "entity_id", "actor__phone"]
 

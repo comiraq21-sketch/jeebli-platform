@@ -6509,3 +6509,39 @@ select.search-input {
     display: none !important;
   }
 }
+
+
+/* ============================================================================
+   Step 1 Root Fix: Mobile Yellow Welcome Card & Section Badge (Zero Clipping)
+   ============================================================================ */
+@media (max-width: 640px) {
+  .mobile-user-card {
+    flex-shrink: 0 !important;
+    height: auto !important;
+    min-height: 60px !important;
+    overflow: visible !important;
+    flex-wrap: wrap !important;
+    padding: 12px 14px !important;
+    gap: 8px 12px !important;
+    margin-top: 2px !important;
+  }
+
+  .mobile-user-card-main {
+    flex: 1 1 180px !important;
+    min-width: 0 !important;
+  }
+
+  .mobile-user-card-name {
+    white-space: normal !important;
+    line-height: 1.35 !important;
+  }
+
+  .mobile-user-card-page {
+    flex-shrink: 0 !important;
+    align-self: center !important;
+  }
+
+  .admin-main {
+    padding-top: 14px !important;
+  }
+}

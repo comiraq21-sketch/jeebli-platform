@@ -1,0 +1,171 @@
+"""Comprehensive verification for Platform Owner protection, Rider App Settings API, TEST Data Seed/Purge, and Live Chat two-way messaging."""
+
+from datetime import timedelta
+
+import pytest
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.accounts.models import AdminAuditLog, RoleCode, User, UserSession
+from apps.accounts.services import ensure_role, issue_session_tokens
+from apps.messaging.models import LiveChatMessage, LiveChatThread
+
+
+def _auth_client(user: User) -> APIClient:
+    tokens = issue_session_tokens(user)
+    c = APIClient()
+    c.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+    return c
+
+
+@pytest.mark.django_db
+def test_platform_owner_ironclad_invisibility_and_403_protection():
+    # Primary Platform Owner
+    owner = User.objects.create_superuser(
+        phone="+9647844112111",
+        password="OwnerPassword!123",
+        full_name="JEEBLI Platform Owner",
+        is_platform_owner=True,
+    )
+    owner.user_roles.get_or_create(role=ensure_role(RoleCode.ADMIN_SUPER))
+    owner_session = UserSession.objects.create(
+        user=owner,
+        jti="owner-jti-001",
+        device_id="owner-mac",
+        device_platform="web",
+        ip_address="198.51.100.1",
+        expires_at=timezone.now() + timedelta(days=7),
+    )
+
+    # Second ADMIN_SUPER employee (NOT platform owner!)
+    other_super = User.objects.create_user(
+        phone="+9647000099001",
+        password="OtherSuperPassword!123",
+        full_name="مدير عام موظف",
+        is_staff=True,
+        is_superuser=False,
+        is_platform_owner=False,
+    )
+    other_super.user_roles.create(role=ensure_role(RoleCode.ADMIN_SUPER))
+
+    owner_client = _auth_client(owner)
+    emp_client = _auth_client(other_super)
+
+    # 1. Owner sees their own account in staff list
+    owner_list = owner_client.get("/api/v1/accounts/admin/staff/")
+    assert owner_list.status_code == 200
+    owner_ids_visible = {u["id"] for u in owner_list.json()["data"]}
+    assert str(owner.id) in owner_ids_visible
+    assert str(other_super.id) in owner_ids_visible
+
+    # 2. Employee with full ADMIN_SUPER permissions CANNOT see Owner in staff list, search, or global sessions
+    emp_list = emp_client.get("/api/v1/accounts/admin/staff/")
+    assert emp_list.status_code == 200
+    emp_ids_visible = {u["id"] for u in emp_list.json()["data"]}
+    assert str(owner.id) not in emp_ids_visible
+    assert str(other_super.id) in emp_ids_visible
+
+    emp_search = emp_client.get("/api/v1/accounts/admin/staff/?search=7844112111")
+    assert emp_search.status_code == 200
+    assert len(emp_search.json()["data"]) == 0
+
+    emp_sessions = emp_client.get("/api/v1/accounts/admin/sessions/")
+    assert emp_sessions.status_code == 200
+    sess_user_ids = {s["user_id"] for s in emp_sessions.json()["data"]}
+    assert str(owner.id) not in sess_user_ids
+
+    # 3. Direct API attempts against Owner return 403 and log OWNER_ACCESS_ATTEMPT_BLOCKED invisibly
+    assert emp_client.get(f"/api/v1/accounts/admin/staff/{owner.id}/").status_code == 403
+    assert emp_client.patch(f"/api/v1/accounts/admin/staff/{owner.id}/", {"is_active": False}, format="json").status_code == 403
+    assert emp_client.delete(f"/api/v1/accounts/admin/staff/{owner.id}/").status_code == 403
+    assert emp_client.post(f"/api/v1/accounts/admin/staff/{owner.id}/reset-password/", {"new_password": "Hacked!12345"}, format="json").status_code == 403
+    assert emp_client.post(f"/api/v1/accounts/admin/staff/{owner.id}/revoke-sessions/", {}, format="json").status_code == 403
+    assert emp_client.get(f"/api/v1/accounts/admin/staff/{owner.id}/permissions/").status_code == 403
+    assert emp_client.put(f"/api/v1/accounts/admin/staff/{owner.id}/permissions/", {"permission_codes": []}, format="json").status_code == 403
+    assert emp_client.post(f"/api/v1/accounts/admin/sessions/{owner_session.id}/revoke/", {}, format="json").status_code == 403
+
+    # Owner sees the blocked-access security audit alerts, employee does NOT
+    assert AdminAuditLog.objects.filter(action="OWNER_ACCESS_ATTEMPT_BLOCKED").count() >= 5
+    emp_audit = emp_client.get("/api/v1/accounts/admin/audit-logs/")
+    assert emp_audit.status_code == 200
+    emp_audit_actions = {l["action"] for l in emp_audit.json()["data"]}
+    assert "OWNER_ACCESS_ATTEMPT_BLOCKED" not in emp_audit_actions
+
+
+@pytest.mark.django_db
+def test_rider_app_settings_live_sync_and_test_data_seed_chat_and_purge():
+    owner = User.objects.create_superuser(
+        phone="+9647844112999",
+        password="OwnerPassword!123",
+        full_name="Owner",
+        is_platform_owner=True,
+    )
+    owner.user_roles.get_or_create(role=ensure_role(RoleCode.ADMIN_SUPER))
+    client = _auth_client(owner)
+
+    # 1. Update Rider App settings and verify live public endpoint reflects changes immediately
+    upd = client.put(
+        "/api/v1/support/rider-app/config/",
+        {
+            "config": {
+                "offers_timeouts": {"offer_accept_timeout_sec": 60, "offer_radius_km": 12},
+                "cash_settlement": {"rider_cash_limit_iqd": 200000},
+                "version_maintenance": {"min_android_version": "1.2.0"},
+            }
+        },
+        format="json",
+    )
+    assert upd.status_code == 200
+
+    anon = APIClient()
+    pub = anon.get("/api/v1/support/public/rider-app-config/")
+    assert pub.status_code == 200
+    pdata = pub.json()["data"]
+    assert pdata["offers_timeouts"]["offer_accept_timeout_sec"] == 60
+    assert pdata["cash_settlement"]["rider_cash_limit_iqd"] == 200000
+    assert pdata["version_maintenance"]["min_android_version"] == "1.2.0"
+
+    # 2. Seed TEST platform data including Live Chat threads
+    seed_res = client.post("/api/v1/support/test-data/seed/", {}, format="json")
+    assert seed_res.status_code == 201
+    counts = seed_res.json()["data"]["counts"]
+    assert counts["customers"] == 10
+    assert counts["riders"] == 8
+    assert counts["merchants"] == 8
+    assert counts["orders"] == 8
+    assert counts["staff"] == 6
+    assert counts["chat_threads"] == 3
+
+    # 3. Verify two-way Live Chat messaging on a TEST thread
+    thread = LiveChatThread.objects.filter(subject__startswith="[TEST]").first()
+    assert thread is not None
+    assert thread.messages.count() >= 3
+
+    send_res = client.post(
+        f"/api/v1/messaging/live-chat/threads/{thread.id}/messages/",
+        {"body": "رد تجريبي من لوحة الإدارة لتأكيد عمل مركز الدردشة"},
+        format="json",
+    )
+    assert send_res.status_code in {200, 201}
+    assert LiveChatMessage.objects.filter(
+        thread=thread, body__contains="رد تجريبي من لوحة الإدارة"
+    ).exists()
+
+    # Verify two-way reply from the TEST participant back to Admin!
+    participant_client = _auth_client(thread.user)
+    reply_res = participant_client.post(
+        f"/api/v1/messaging/live-chat/threads/{thread.id}/messages/",
+        {"body": "رد متبادل من الحساب التجريبي لتأكيد الاستلام"},
+        format="json",
+    )
+    assert reply_res.status_code in {200, 201}
+    assert LiveChatMessage.objects.filter(
+        thread=thread, body__contains="رد متبادل من الحساب التجريبي"
+    ).exists()
+
+    # 4. Safe purge removes ALL TEST data without touching Owner
+    purge_res = client.post("/api/v1/support/test-data/purge/", {}, format="json")
+    assert purge_res.status_code == 200
+    assert User.objects.filter(id=owner.id, is_platform_owner=True).exists()
+    assert LiveChatThread.objects.filter(subject__startswith="[TEST]").count() == 0
+    assert User.objects.filter(email__iendswith="@example.invalid").count() == 0
