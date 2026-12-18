@@ -248,15 +248,15 @@ export function LandingSitePage({
   const [contactError, setContactError] = useState<string | null>(null);
   const [contactSuccess, setContactSuccess] = useState<string | null>(null);
 
-  // Branded 7.5-second splash preloader on Home page entry (with instant 0ms inline JEEBLI logo)
+  // Branded 3.2-second snappy splash preloader on Home page entry (with instant 0ms inline JEEBLI logo)
   useEffect(() => {
     if (preloaderState !== "visible") return;
     const hideTimer = window.setTimeout(() => {
       setPreloaderState("hiding");
-    }, 7500);
+    }, 3200);
     const removeTimer = window.setTimeout(() => {
       setPreloaderState("gone");
-    }, 7950);
+    }, 3620);
     return () => {
       window.clearTimeout(hideTimer);
       window.clearTimeout(removeTimer);

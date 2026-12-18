@@ -1248,7 +1248,7 @@ body,
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, #ffc700, #fef08a, #ffc700);
-  animation: jbPreloaderFill 7.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: jbPreloaderFill 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes jbLogoFloat {
