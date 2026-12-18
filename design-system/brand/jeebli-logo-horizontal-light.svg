@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 120" width="420" height="120" role="img" aria-label="جيبلي JEEBLI">
+  <title>جيبلي | JEEBLI</title>
+  <g transform="translate(16, 16)">
+    <rect x="0" y="0" width="88" height="88" rx="22" fill="#0D1B3E"/>
+    <g transform="translate(10, 14)" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Speed lines -->
+      <line x1="2" y1="22" x2="12" y2="22" stroke="#FFC700" stroke-width="3.5"/>
+      <line x1="5" y1="30" x2="14" y2="30" stroke="#FFC700" stroke-width="3"/>
+      <!-- Delivery box -->
+      <rect x="14" y="14" width="17" height="14" rx="3" fill="#FFC700"/>
+      <!-- Wheels -->
+      <circle cx="19" cy="45" r="9.5" fill="none" stroke="#FFC700" stroke-width="4"/>
+      <circle cx="51" cy="45" r="9.5" fill="none" stroke="#FFC700" stroke-width="4"/>
+      <!-- Frame & handlebar -->
+      <path d="M19 45 L32 45 L42 25 L51 45 M27 31 L42 25 M40 18 L47 18 L42 25" fill="none" stroke="#FFC700" stroke-width="4"/>
+    </g>
+  </g>
+  <g transform="translate(122, 0)">
+    <text x="0" y="58" font-family="Cairo, Tajawal, Segoe UI, Arial, sans-serif" font-size="38" font-weight="700" fill="#0D1B3E">جيبلي</text>
+    <text x="2" y="92" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="800" letter-spacing="4" fill="#0D1B3E">JEEBLI</text>
+    <rect x="128" y="82" width="32" height="5" rx="2.5" fill="#FFC700"/>
+  </g>
+</svg>

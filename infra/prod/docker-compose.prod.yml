@@ -1,0 +1,93 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infra/prod/Dockerfile.backend
+    restart: unless-stopped
+    env_file:
+      - .env.prod
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - media_data:/app/backend/media
+      - static_data:/app/backend/staticfiles
+    expose:
+      - "8000"
+
+  scheduler:
+    build:
+      context: ../..
+      dockerfile: infra/prod/Dockerfile.backend
+    restart: unless-stopped
+    env_file:
+      - .env.prod
+    command: ["python", "manage.py", "run_dispatch_watchdog", "--interval", "60"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: infra/prod/Dockerfile.backend
+    restart: unless-stopped
+    env_file:
+      - .env.prod
+    command: ["sh", "-c", "python manage.py check --deploy && while true; do python manage.py run_dispatch_watchdog --once; sleep 300; done"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/api.jeebli.iq.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - static_data:/srv/jeebli/staticfiles:ro
+      - media_data:/srv/jeebli/media:ro
+    depends_on:
+      - api
+
+volumes:
+  pg_data:
+  redis_data:
+  media_data:
+  static_data:

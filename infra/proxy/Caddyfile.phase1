@@ -1,0 +1,81 @@
+# JEEBLI | جيبلي — Reverse Proxy Configuration (PHASE 1: Pre-Domain / Locked-Down Elastic IP)
+# Public port 80 exposes ONLY the minimal /health/live/ probe.
+# Admin Dashboard, Restaurant Portal, API, Swagger, and Django Admin are NOT exposed publicly.
+# Internal verification & SSM Port Forwarding use loopback-only 127.0.0.1:8080.
+
+{
+	auto_https off
+	admin off
+	log {
+		output stdout
+		format json
+		level INFO
+	}
+}
+
+# Public HTTP entrypoint (13.63.29.131:80) — strictly limited to liveness probe only
+:80 {
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
+	}
+
+	@health_live path /health/live /health/live/
+	handle @health_live {
+		reverse_proxy backend:8000 {
+			header_up Host localhost
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	# Block all other public traffic until jeebli.iq domain & HTTPS are active
+	handle {
+		respond "Not Found" 404
+	}
+}
+
+# Loopback-only internal entrypoint (bound strictly to 127.0.0.1:8080 in docker-compose.prod.yml)
+# Reachable ONLY from inside jeebli-prod via AWS Systems Manager or SSM Port Forwarding.
+:8080 {
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=()"
+	}
+
+	# Defense-in-depth: block Django Admin & public API docs even on internal proxy
+	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
+	handle @blocked {
+		respond "Not Found" 404
+	}
+
+	handle /static/* {
+		uri strip_prefix /static
+		root * /srv/static
+		file_server
+	}
+
+	handle /media/* {
+		uri strip_prefix /media
+		root * /srv/media
+		file_server
+	}
+
+	@backend_paths path /api/* /health/*
+	handle @backend_paths {
+		reverse_proxy backend:8000 {
+			header_up Host {http.request.host}
+			header_up X-Forwarded-Proto http
+		}
+	}
+
+	# Admin Dashboard (/) and Restaurant Partner Portal (/restaurant-portal)
+	handle {
+		reverse_proxy admin_web:8080
+	}
+}

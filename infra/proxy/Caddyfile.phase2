@@ -1,0 +1,130 @@
+# JEEBLI | جيبلي — Reverse Proxy Configuration (PHASE 2: Official Domains + Automatic HTTPS)
+# Domains: api.jeebli.iq, admin.jeebli.iq, portal.jeebli.iq -> 13.63.29.131
+# Caddy automatically provisions and renews Let's Encrypt TLS certificates over ports 80/443.
+
+{
+	email {$ACME_EMAIL}
+	admin off
+	log {
+		output stdout
+		format json
+		level INFO
+	}
+}
+
+(security_headers_api) {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+	}
+}
+
+(security_headers_web) {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self' https://api.jeebli.iq; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	}
+}
+
+api.jeebli.iq {
+	import security_headers_api
+
+	# Defense-in-depth: block Django Admin, Swagger UI, and OpenAPI schema from the public internet
+	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
+	handle @blocked {
+		respond "Not Found" 404
+	}
+
+	handle /static/* {
+		uri strip_prefix /static
+		root * /srv/static
+		file_server
+	}
+
+	handle /media/* {
+		uri strip_prefix /media
+		root * /srv/media
+		file_server
+	}
+
+	handle {
+		reverse_proxy backend:8000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+}
+
+admin.jeebli.iq {
+	import security_headers_web
+
+	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
+	handle @blocked {
+		respond "Not Found" 404
+	}
+
+	handle /media/* {
+		uri strip_prefix /media
+		root * /srv/media
+		file_server
+	}
+
+	@api path /api/* /health/*
+	handle @api {
+		reverse_proxy backend:8000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		reverse_proxy admin_web:8080
+	}
+}
+
+portal.jeebli.iq {
+	import security_headers_web
+
+	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
+	handle @blocked {
+		respond "Not Found" 404
+	}
+
+	handle /media/* {
+		uri strip_prefix /media
+		root * /srv/media
+		file_server
+	}
+
+	@api path /api/* /health/*
+	handle @api {
+		reverse_proxy backend:8000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		reverse_proxy admin_web:8080
+	}
+}
+
+# Loopback-only internal diagnostic entrypoint (127.0.0.1:8080)
+:8080 {
+	handle /health/* {
+		reverse_proxy backend:8000 {
+			header_up Host localhost
+			header_up X-Forwarded-Proto https
+		}
+	}
+	handle {
+		respond "Not Found" 404
+	}
+}

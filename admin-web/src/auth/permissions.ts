@@ -1,0 +1,79 @@
+import type { NavSection } from "../components/AdminLayout";
+import type { AdminUser } from "../types/api";
+
+export type StandaloneView =
+  | "customer-app-settings"
+  | "live-map"
+  | "zones-pricing"
+  | "live-chat";
+
+export const NAV_PERMISSION_MAP: Record<NavSection, string> = {
+  dashboard: "dashboard.view",
+  customers: "customers.view",
+  riders: "riders.view",
+  merchants: "merchants.view",
+  orders: "orders.view",
+  wallets: "wallets.view",
+  notifications: "notifications.view",
+  cms: "support.view",
+  reports: "reports.view",
+  support: "support.view",
+  staff: "staff.view",
+  settings: "settings.view",
+};
+
+export const STANDALONE_VIEW_PERMISSION_MAP: Record<StandaloneView, string> = {
+  "customer-app-settings": "customer_app.view",
+  "live-map": "map.view",
+  "zones-pricing": "map.view",
+  "live-chat": "live_chat.view",
+};
+
+export const NAV_SECTION_ORDER: NavSection[] = [
+  "dashboard",
+  "customers",
+  "riders",
+  "merchants",
+  "orders",
+  "wallets",
+  "notifications",
+  "cms",
+  "reports",
+  "support",
+  "staff",
+  "settings",
+];
+
+/**
+ * Only explicit superuser / ADMIN_SUPER role grants unrestricted access.
+ * Missing or non-array `permissions` is strictly fail-closed (no permissions).
+ */
+export function isSuperAdmin(user: AdminUser | null | undefined): boolean {
+  if (!user) return false;
+  return Boolean(user.is_superuser) || (Array.isArray(user.roles) && user.roles.includes("ADMIN_SUPER"));
+}
+
+export function hasPermission(user: AdminUser | null | undefined, permissionCode: string): boolean {
+  if (!user) return false;
+  if (isSuperAdmin(user)) return true;
+  if (!Array.isArray(user.permissions)) return false;
+  return user.permissions.includes(permissionCode);
+}
+
+export function canAccessNav(user: AdminUser | null | undefined, nav: NavSection): boolean {
+  return hasPermission(user, NAV_PERMISSION_MAP[nav]);
+}
+
+export function canAccessStandaloneView(
+  user: AdminUser | null | undefined,
+  view: StandaloneView
+): boolean {
+  return hasPermission(user, STANDALONE_VIEW_PERMISSION_MAP[view]);
+}
+
+export function getFirstAllowedNav(user: AdminUser | null | undefined): NavSection | null {
+  for (const nav of NAV_SECTION_ORDER) {
+    if (canAccessNav(user, nav)) return nav;
+  }
+  return null;
+}
