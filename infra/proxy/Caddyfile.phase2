@@ -32,7 +32,37 @@
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
-		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self' https://api.jeebli.iq; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.jeebli.iq; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	}
+}
+
+www.jeebli.iq {
+	redir https://jeebli.iq{uri} permanent
+}
+
+jeebli.iq {
+	import security_headers_web
+
+	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
+	handle @blocked {
+		respond "Not Found" 404
+	}
+
+	handle /media/* {
+		uri strip_prefix /media
+		root * /srv/media
+		file_server
+	}
+
+	@public_landing_api path /api/v1/support/public/landing /api/v1/support/public/landing/*
+	handle @public_landing_api {
+		reverse_proxy backend:8000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		reverse_proxy admin_web:8080
 	}
 }
 

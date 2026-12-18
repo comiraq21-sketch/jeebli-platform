@@ -33,12 +33,25 @@ import { StandaloneZonesPricingPage } from "./pages/StandaloneZonesPricingPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { CustomerAppSettingsPage } from "./pages/CustomerAppSettingsPage";
 import { RestaurantPortalPage } from "./pages/RestaurantPortalPage";
+import { LandingSitePage } from "./pages/LandingSitePage";
+import { LandingManagerPage } from "./pages/LandingManagerPage";
 import { SplashScreen } from "./components/SplashScreen";
 
 const THEME_STORAGE_KEY = "jeebli_admin_theme";
 const LANG_STORAGE_KEY = "jeebli_admin_lang";
 
 export function App() {
+  const hostLower = window.location.hostname.toLowerCase();
+  const isPublicLandingHost =
+    hostLower === "jeebli.duckdns.org" ||
+    hostLower === "www.jeebli.duckdns.org" ||
+    hostLower === "jeebli.iq" ||
+    hostLower === "www.jeebli.iq";
+
+  if (isPublicLandingHost) {
+    return <LandingSitePage />;
+  }
+
   const [user, setUser] = useState<AdminUser | null>(null);
   const [booting, setBooting] = useState(true);
   const [splashVisible, setSplashVisible] = useState(true);
@@ -525,6 +538,8 @@ export function App() {
             onInboxChanged={() => void loadInboxPreview()}
           />
         );
+      case "landing":
+        return <LandingManagerPage />;
       case "cms":
         return <CmsPage />;
       case "reports":

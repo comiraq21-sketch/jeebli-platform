@@ -298,3 +298,58 @@ class SystemSetting(UUIDTimeStampedModel):
     class Meta:
         db_table = "support_system_settings"
         ordering = ["key"]
+
+
+class LandingPageVersion(UUIDTimeStampedModel):
+    """Versioned snapshots for the public JEEBLI landing website (draft, published, rollback)."""
+
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "مسودة"
+        PUBLISHED = "PUBLISHED", "منشور"
+        ARCHIVED = "ARCHIVED", "مؤرشف"
+
+    version_number = models.PositiveIntegerField(default=1)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PUBLISHED, db_index=True)
+    config_json = models.JSONField(default=dict)
+    note = models.CharField(max_length=255, blank=True, default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="landing_versions",
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "support_landing_versions"
+        ordering = ["-version_number", "-created_at"]
+
+
+class LandingContactMessage(UUIDTimeStampedModel):
+    """Contact messages submitted from the public /contact page."""
+
+    class Status(models.TextChoices):
+        NEW = "NEW", "جديدة"
+        READ = "READ", "مقروءة"
+        REPLIED = "REPLIED", "تم الرد"
+
+    full_name = models.CharField(max_length=140)
+    contact_value = models.CharField(max_length=160)
+    subject = models.CharField(max_length=180)
+    message = models.TextField(max_length=3000)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.NEW, db_index=True)
+    admin_note = models.TextField(blank=True, default="")
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    handled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="handled_landing_messages",
+    )
+    handled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "support_landing_contact_messages"
+        ordering = ["-created_at"]

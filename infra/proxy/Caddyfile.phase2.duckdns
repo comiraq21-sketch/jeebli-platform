@@ -1,0 +1,162 @@
+# JEEBLI | جيبلي — Reverse Proxy Configuration (DuckDNS Pilot HTTPS: Root Landing + API + Admin + Portal)
+# Root:   https://jeebli.duckdns.org (Landing Page + /contact + Download Modal ONLY)
+# API:    https://api.jeebli.duckdns.org
+# Admin:  https://admin.jeebli.duckdns.org
+# Portal: https://portal.jeebli.duckdns.org
+# Switching later to jeebli.iq requires ONLY changing CADDYFILE_PATH=./infra/proxy/Caddyfile.phase2 and DNS/env hosts.
+
+{
+	email {$ACME_EMAIL}
+	admin off
+	log {
+		output stdout
+		format json
+		level INFO
+	}
+}
+
+(security_headers_api) {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+	}
+}
+
+(security_headers_web) {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.jeebli.duckdns.org https://api.jeebli.iq; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	}
+}
+
+# 1. Public Root Landing Website (https://jeebli.duckdns.org & /contact)
+jeebli.duckdns.org {
+	import security_headers_web
+
+	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
+	handle @blocked {
+		respond "Not Found" 404
+	}
+
+	handle /media/* {
+		uri strip_prefix /media
+		root * /srv/media
+		file_server
+	}
+
+	@public_landing_api path /api/v1/support/public/landing /api/v1/support/public/landing/*
+	handle @public_landing_api {
+		reverse_proxy backend:8000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		reverse_proxy admin_web:8080
+	}
+}
+
+# 2. Backend API (https://api.jeebli.duckdns.org)
+api.jeebli.duckdns.org {
+	import security_headers_api
+
+	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
+	handle @blocked {
+		respond "Not Found" 404
+	}
+
+	handle /static/* {
+		uri strip_prefix /static
+		root * /srv/static
+		file_server
+	}
+
+	handle /media/* {
+		uri strip_prefix /media
+		root * /srv/media
+		file_server
+	}
+
+	handle {
+		reverse_proxy backend:8000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+}
+
+# 3. Admin Dashboard (https://admin.jeebli.duckdns.org)
+admin.jeebli.duckdns.org {
+	import security_headers_web
+
+	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
+	handle @blocked {
+		respond "Not Found" 404
+	}
+
+	handle /media/* {
+		uri strip_prefix /media
+		root * /srv/media
+		file_server
+	}
+
+	@api path /api/* /health/*
+	handle @api {
+		reverse_proxy backend:8000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		reverse_proxy admin_web:8080
+	}
+}
+
+# 4. Restaurant Partner Portal (https://portal.jeebli.duckdns.org)
+portal.jeebli.duckdns.org {
+	import security_headers_web
+
+	@blocked path /admin /admin/* /api/docs /api/docs/* /api/schema /api/schema/*
+	handle @blocked {
+		respond "Not Found" 404
+	}
+
+	handle /media/* {
+		uri strip_prefix /media
+		root * /srv/media
+		file_server
+	}
+
+	@api path /api/* /health/*
+	handle @api {
+		reverse_proxy backend:8000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		reverse_proxy admin_web:8080
+	}
+}
+
+# Loopback-only internal diagnostic entrypoint (127.0.0.1:8080)
+:8080 {
+	handle /health/* {
+		reverse_proxy backend:8000 {
+			header_up Host localhost
+			header_up X-Forwarded-Proto https
+		}
+	}
+	handle {
+		respond "Not Found" 404
+	}
+}

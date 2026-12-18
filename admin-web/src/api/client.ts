@@ -94,6 +94,11 @@ import type {
   WalletLedgerRecord,
   WalletRecord,
 } from "../types/api";
+import type {
+  AdminLandingBundle,
+  LandingConfig,
+  LandingContactMessageRecord,
+} from "../types/landing";
 
 const STORAGE_KEY = "jeebli_admin_auth";
 
@@ -2183,4 +2188,52 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  // Public Landing Website CMS & Contact Messages
+  getAdminLandingConfig: () => request<AdminLandingBundle>("/api/v1/support/landing/admin/config/"),
+  saveAdminLandingDraft: (config: LandingConfig) =>
+    request<{ saved: boolean; draft: LandingConfig }>("/api/v1/support/landing/admin/config/", {
+      method: "PUT",
+      body: JSON.stringify({ config }),
+    }),
+  publishAdminLanding: (config: LandingConfig, note = "") =>
+    request<{ published: boolean; version_number: number; version_id: string; config: LandingConfig }>(
+      "/api/v1/support/landing/admin/publish/",
+      {
+        method: "POST",
+        body: JSON.stringify({ config, note }),
+      }
+    ),
+  rollbackAdminLanding: (version_id?: string) =>
+    request<{ rolled_back: boolean; restored_from_version: number; version_number: number; config: LandingConfig }>(
+      "/api/v1/support/landing/admin/rollback/",
+      {
+        method: "POST",
+        body: JSON.stringify(version_id ? { version_id } : {}),
+      }
+    ),
+  uploadAdminLandingMedia: (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request<{ url: string; filename: string; size_bytes: number }>(
+      "/api/v1/support/landing/admin/upload/",
+      { method: "POST", body: fd }
+    );
+  },
+  getAdminLandingMessages: (status?: string) =>
+    request<{
+      items: LandingContactMessageRecord[];
+      counts: { total: number; new: number; read: number; replied: number };
+    }>(`/api/v1/support/landing/admin/messages/${status ? `?status=${encodeURIComponent(status)}` : ""}`),
+  updateAdminLandingMessage: (
+    id: string,
+    payload: { status: "NEW" | "READ" | "REPLIED"; admin_note?: string }
+  ) =>
+    request<{ id: string; status: string; admin_note: string }>(
+      `/api/v1/support/landing/admin/messages/${id}/`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }
+    ),
 };

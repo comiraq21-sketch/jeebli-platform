@@ -24,6 +24,16 @@ from apps.support.customer_app_views import (
     PublicCustomerLoginView,
     PublicCustomerRegisterView,
 )
+from apps.support.landing_views import (
+    AdminLandingConfigView,
+    AdminLandingContactMessageDetailView,
+    AdminLandingContactMessagesView,
+    AdminLandingMediaUploadView,
+    AdminLandingPublishView,
+    AdminLandingRollbackView,
+    PublicLandingConfigView,
+    PublicLandingContactSubmitView,
+)
 from apps.support.system_settings_views import (
     AdminBackupDeleteView,
     AdminBackupDownloadView,
@@ -69,6 +79,14 @@ urlpatterns = [
     path("cms/config/", AdminCmsConfigView.as_view(), name="admin-cms-config"),
     path("cms/migrate-from-customer-app/", AdminCmsMigrateFromCustomerAppView.as_view(), name="admin-cms-migrate"),
     path("public/content-bundle/", PublicContentBundleView.as_view(), name="public-content-bundle"),
+    path("public/landing/", PublicLandingConfigView.as_view(), name="public-landing-config"),
+    path("public/landing/contact/", PublicLandingContactSubmitView.as_view(), name="public-landing-contact"),
+    path("landing/admin/config/", AdminLandingConfigView.as_view(), name="admin-landing-config"),
+    path("landing/admin/publish/", AdminLandingPublishView.as_view(), name="admin-landing-publish"),
+    path("landing/admin/rollback/", AdminLandingRollbackView.as_view(), name="admin-landing-rollback"),
+    path("landing/admin/upload/", AdminLandingMediaUploadView.as_view(), name="admin-landing-upload"),
+    path("landing/admin/messages/", AdminLandingContactMessagesView.as_view(), name="admin-landing-messages"),
+    path("landing/admin/messages/<uuid:pk>/", AdminLandingContactMessageDetailView.as_view(), name="admin-landing-message-detail"),
     path("system/config/", AdminSystemConfigView.as_view(), name="admin-system-config"),
     path("system/invoice-logo/", AdminInvoiceLogoUploadView.as_view(), name="admin-invoice-logo"),
     path("system/server-status/", AdminServerStatusView.as_view(), name="admin-server-status"),

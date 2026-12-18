@@ -257,6 +257,7 @@ REST_FRAMEWORK = {
         "export": "15/min",
         "webhook": "60/min",
         "rider_location": "120/min",
+        "landing_contact": "5/min",
     },
 }
 

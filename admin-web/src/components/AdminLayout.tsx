@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ClipboardList,
   ExternalLink,
+  Globe,
   Headphones,
   KeyRound,
   LayoutDashboard,
@@ -41,6 +42,7 @@ export type NavSection =
   | "orders"
   | "wallets"
   | "notifications"
+  | "landing"
   | "cms"
   | "reports"
   | "support"
@@ -84,6 +86,7 @@ const NAV_ITEMS: Array<{
   { id: "orders", labelAr: "الطلبات", labelEn: "Orders", icon: ClipboardList, permissionCode: "orders.view" },
   { id: "wallets", labelAr: "المحافظ والمالية", labelEn: "Wallets & Finance", icon: Wallet, permissionCode: "wallets.view" },
   { id: "notifications", labelAr: "الإشعارات", labelEn: "Notifications", icon: Bell, permissionCode: "notifications.view" },
+  { id: "landing", labelAr: "إدارة الصفحة", labelEn: "Landing Page", icon: Globe, permissionCode: "cms.view" },
   { id: "cms", labelAr: "المحتوى والعروض (CMS)", labelEn: "Content & CMS", icon: ClipboardList, permissionCode: "support.view" },
   { id: "reports", labelAr: "التقارير", labelEn: "Reports", icon: BarChart3, permissionCode: "reports.view" },
   { id: "support", labelAr: "الدعم والمساعدة", labelEn: "Support", icon: Headphones, permissionCode: "support.view" },
