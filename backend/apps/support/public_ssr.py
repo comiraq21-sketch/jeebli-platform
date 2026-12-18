@@ -16,6 +16,7 @@ from django.http import HttpResponse, HttpResponsePermanentRedirect, HttpRespons
 from django.utils import timezone
 from django.views import View
 
+from apps.support.brand_inline import INLINE_JEEBLI_LOGO_DATA_URI
 from apps.support.maintenance import get_effective_maintenance_state, render_maintenance_html
 from apps.support.models import PublicSitePage, SeoNotFoundLog, SeoRedirect
 from apps.support.seo_service import (
@@ -263,11 +264,13 @@ def _render_ssr_semantic_body(
         for l in nav_links
     )
 
+    logo_raw = str(brand.get("logo_url") or "/jeebli-logo.png").strip()
+    logo_src = INLINE_JEEBLI_LOGO_DATA_URI if logo_raw in ("", "/jeebli-logo.png", "/jeebli-logo.webp") else logo_raw
     header_html = (
         '<header style="background:#fff;border-bottom:1px solid #eef2f7;padding:14px 20px">'
         '<div style="max-width:1200px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">'
-        f'<a href="/"><img src="{html_lib.escape(str(brand.get("logo_url") or "/jeebli-logo.png"), quote=True)}" '
-        f'alt="{html_lib.escape(str(brand.get("logo_alt") or "شعار منصة جيبلي للتوصيل في العراق"), quote=True)}" style="height:46px;width:auto" /></a>'
+        f'<a href="/"><img src="{html_lib.escape(logo_src, quote=True)}" width="73" height="46" decoding="sync" '
+        f'alt="{html_lib.escape(str(brand.get("logo_alt") or "شعار منصة جيبلي للتوصيل في العراق"), quote=True)}" style="height:46px;width:auto;display:block" /></a>'
         f'<nav aria-label="التنقل الرئيسي" style="display:flex;gap:18px;flex-wrap:wrap">{nav_html}</nav>'
         "</div></header>"
     )
@@ -310,11 +313,13 @@ def _render_ssr_semantic_body(
             for it in (faqs.get("items") or [])
             if isinstance(it, dict)
         )
+        rider_raw = str(brand.get("rider_image_url") or "/jeebli-bike.png").strip()
+        rider_src = "/jeebli-bike.webp" if rider_raw in ("", "/jeebli-bike.png", "/jeebli-bike.webp") else rider_raw
         main_html = (
             '<main style="max-width:1200px;margin:0 auto;padding:32px 20px">'
             f'<section id="hero"><h1>{html_lib.escape(str(hero.get("title") or "جيبلي... طلبك يوصل بسرعة وأمان"))}</h1>'
             f'<p>{html_lib.escape(str(hero.get("subtitle") or ""))}</p>'
-            f'<img src="{html_lib.escape(str(brand.get("rider_image_url") or "/jeebli-bike.png"), quote=True)}" '
+            f'<img src="{html_lib.escape(rider_src, quote=True)}" width="520" height="388" fetchpriority="high" decoding="sync" '
             f'alt="{html_lib.escape(str(brand.get("rider_alt") or "سائق توصيل منصة جيبلي"), quote=True)}" loading="eager" style="max-width:340px;height:auto" />'
             "</section>"
             f'<section id="features"><h2>{html_lib.escape(str(features.get("title") or "مزايا تصنع الفرق"))}</h2><div>{feat_html}</div></section>'
@@ -642,6 +647,7 @@ class PublicSiteSSRView(View):
   <meta name="robots" content="{robots_directive}" />
   <link rel="canonical" href="{html_lib.escape(canonical, quote=True)}" />
   <link rel="icon" type="image/png" href="/jeebli-logo.png" />
+  {'<link rel="preload" as="image" type="image/webp" href="/jeebli-bike.webp" fetchpriority="high" />' if route_path == "/" else ""}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />

@@ -31,8 +31,26 @@ import {
 } from "lucide-react";
 
 import "../styles/landing.css";
+import { DEFAULT_BIKE_WEBP_URL, INLINE_JEEBLI_LOGO_DATA_URI } from "../assets/brandInline";
+import { DEFAULT_INSTANT_LANDING_CONFIG } from "../assets/defaultLandingConfig";
 import { DownloadAppsModal } from "../components/DownloadAppsModal";
 import { MaintenanceScreen } from "../components/MaintenanceScreen";
+
+function resolveBrandLogo(url?: string): string {
+  const s = (url || "").trim();
+  if (!s || s === "/jeebli-logo.png" || s === "/jeebli-logo.webp") {
+    return INLINE_JEEBLI_LOGO_DATA_URI;
+  }
+  return s;
+}
+
+function resolveRiderImage(url?: string): string {
+  const s = (url || "").trim();
+  if (!s || s === "/jeebli-bike.png" || s === "/jeebli-bike.webp") {
+    return DEFAULT_BIKE_WEBP_URL;
+  }
+  return s;
+}
 import type {
   LandingConfig,
   PublicMaintenancePayload,
@@ -185,21 +203,17 @@ export function LandingSitePage({
   onExitPreview,
 }: LandingSitePageProps) {
   const ssrData = !previewConfig ? readSsrBootstrap() : null;
-  const [config, setConfig] = useState<LandingConfig | null>(previewConfig ?? ssrData?.landingConfig ?? null);
+  const [config, setConfig] = useState<LandingConfig>(
+    previewConfig ?? ssrData?.landingConfig ?? DEFAULT_INSTANT_LANDING_CONFIG
+  );
   const [seoMeta, setSeoMeta] = useState<PublicSeoMetaPayload | null>(ssrData?.seoMeta ?? null);
   const [publicPages, setPublicPages] = useState<PublicSitePageSummary[]>(ssrData?.publicPages ?? []);
   const [activePage, setActivePage] = useState<PublicSitePageRecord | null>(ssrData?.activePage ?? null);
   const [pageLoading, setPageLoading] = useState(false);
   const [isNotFound, setIsNotFound] = useState<boolean>(Boolean(ssrData?.isNotFound));
   const [maintenance, setMaintenance] = useState<PublicMaintenancePayload | null>(null);
-  const [loading, setLoading] = useState(!previewConfig && !ssrData);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const [preloaderState, setPreloaderState] = useState<"visible" | "hiding" | "gone">(
-    previewConfig || ssrData || normalizeClientPath(initialPath ?? window.location.pathname) === "/contact"
-      ? "gone"
-      : "visible"
-  );
   const [cookieConsent, setCookieConsent] = useState<"accepted" | "declined" | "pending">(() => {
     try {
       const saved = window.localStorage.getItem("jeebli_cookie_consent");
@@ -233,15 +247,11 @@ export function LandingSitePage({
   useEffect(() => {
     if (previewConfig) {
       setConfig(previewConfig);
-      setLoading(false);
-      setPreloaderState("gone");
       return;
     }
     let cancelled = false;
     setLoadError(null);
-    const isInitialContact = normalizeClientPath(initialPath ?? window.location.pathname) === "/contact";
-    const minTimer = ssrData || isInitialContact ? Promise.resolve() : new Promise<void>((res) => window.setTimeout(res, 550));
-    const req = fetch("/api/v1/support/public/landing/", { cache: "no-store" })
+    fetch("/api/v1/support/public/landing/", { cache: "no-store" })
       .then((r) => {
         if (!r.ok) throw new Error("HTTP_" + r.status);
         return r.json();
@@ -255,20 +265,9 @@ export function LandingSitePage({
       })
       .catch(() => {
         if (!cancelled && !ssrData) {
-          setLoadError("تعذر تحميل بيانات المنصة من الخادم حالياً. يرجى التحقق من اتصال الإنترنت والمحاولة مجدداً.");
+          setLoadError("تعذر تحديث البيانات من الخادم حالياً. يتم عرض الهوية الأساسية ويمكنك إعادة المحاولة.");
         }
       });
-
-    Promise.all([req, minTimer]).finally(() => {
-      if (cancelled) return;
-      setLoading(false);
-      if (!ssrData && !isInitialContact) {
-        setPreloaderState("hiding");
-        window.setTimeout(() => {
-          if (!cancelled) setPreloaderState("gone");
-        }, 420);
-      }
-    });
     return () => {
       cancelled = true;
     };
@@ -532,104 +531,8 @@ export function LandingSitePage({
     );
   }
 
-  if (!config && loadError) {
-    return (
-      <div className="jb-site" dir="rtl">
-        <header className="jb-nav">
-          <div className="jb-container jb-nav-inner">
-            <a href="/" className="jb-brand-link" aria-label="جيبلي | JEEBLI">
-              <img src="/jeebli-logo.png" alt="جيبلي | JEEBLI" className="jb-brand-logo-img" />
-            </a>
-          </div>
-        </header>
-        <main className="jb-section jb-section-tint">
-          <div className="jb-container">
-            <div className="jb-notfound-card">
-              <div className="jb-eyebrow-pill">تنبيه اتصال</div>
-              <h1 style={{ margin: "0 0 10px", fontSize: "26px", fontWeight: 900, color: "#0A2351" }}>
-                تعذر تحميل الصفحة مؤقتاً
-              </h1>
-              <p style={{ margin: "0 auto 22px", maxWidth: "460px", color: "#475569", lineHeight: 1.8 }}>
-                {loadError}
-              </p>
-              <button
-                type="button"
-                className="jb-nav-cta"
-                onClick={() => {
-                  setLoading(true);
-                  setLoadError(null);
-                  setReloadNonce((n) => n + 1);
-                }}
-              >
-                إعادة المحاولة
-              </button>
-            </div>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  if (loading || !config) {
-    if (route === "/contact") {
-      return (
-        <div className="jb-site" dir="rtl">
-          <header className="jb-nav">
-            <div className="jb-container jb-nav-inner">
-              <a href="/" className="jb-brand-link" aria-label="جيبلي | JEEBLI">
-                <img src="/jeebli-logo.png" alt="جيبلي | JEEBLI" className="jb-brand-logo-img" />
-              </a>
-              <div className="jb-nav-actions">
-                <span className="jb-nav-cta" style={{ pointerEvents: "none" }}>
-                  تحميل التطبيقات
-                </span>
-              </div>
-            </div>
-          </header>
-          <main className="jb-section jb-section-tint jb-contact-section">
-            <div className="jb-container">
-              <div className="jb-section-head">
-                <span className="jb-eyebrow-pill">نحن هنا لخدمتك</span>
-                <h1>تواصل معنا</h1>
-                <p>جارٍ تحميل صفحة التواصل...</p>
-              </div>
-              <div className="jb-contact-grid">
-                <div className="jb-contact-panel">
-                  <div className="jb-skeleton-block" style={{ height: "24px", width: "55%", marginBottom: "16px" }} />
-                  <div className="jb-skeleton-block" style={{ height: "54px", marginBottom: "12px" }} />
-                  <div className="jb-skeleton-block" style={{ height: "54px", marginBottom: "12px" }} />
-                  <div className="jb-skeleton-block" style={{ height: "42px", width: "70%" }} />
-                </div>
-                <div className="jb-contact-panel">
-                  <div className="jb-skeleton-block" style={{ height: "24px", width: "45%", marginBottom: "16px" }} />
-                  <div className="jb-skeleton-block" style={{ height: "48px", marginBottom: "12px" }} />
-                  <div className="jb-skeleton-block" style={{ height: "48px", marginBottom: "12px" }} />
-                  <div className="jb-skeleton-block" style={{ height: "110px", marginBottom: "14px" }} />
-                  <div className="jb-skeleton-block" style={{ height: "48px", borderRadius: "999px" }} />
-                </div>
-              </div>
-            </div>
-          </main>
-        </div>
-      );
-    }
-    return (
-      <div className="jb-preloader" dir="rtl" aria-label="جارٍ تحميل منصة جيبلي">
-        <div className="jb-preloader-ring">
-          <img src="/jeebli-logo.png" alt="جيبلي | JEEBLI" />
-        </div>
-        <div style={{ marginTop: "18px", color: "#FFC700", fontSize: "22px", fontWeight: 900 }}>
-          جيبلي | JEEBLI
-        </div>
-        <div style={{ marginTop: "4px", color: "rgba(255,255,255,0.82)", fontSize: "14px", fontWeight: 700 }}>
-          طلبك يوصل بسرعة وأمان...
-        </div>
-        <div className="jb-preloader-bar">
-          <span />
-        </div>
-      </div>
-    );
-  }
+  const brandLogoSrc = resolveBrandLogo(config.brand.logo_url);
+  const riderImgSrc = resolveRiderImage(config.brand.rider_image_url);
 
   const primary = config.brand.primary_color || "#0A2351";
   const secondary = config.brand.secondary_color || "#061635";
@@ -881,11 +784,16 @@ export function LandingSitePage({
                     </g>
                   </svg>
 
-                  {/* Delivery Rider Image (Full & Unclipped) */}
+                  {/* Delivery Rider Image (Full, Unclipped, Preloaded WebP, Fixed Dimensions for Zero CLS) */}
                   <div className="jb-hero-rider-wrap">
                     <img
-                      src={config.brand.rider_image_url || "/jeebli-bike.png"}
-                      alt={`سائق توصيل ${config.brand.name_ar}`}
+                      src={riderImgSrc}
+                      alt={config.brand.rider_alt || `سائق توصيل ${config.brand.name_ar}`}
+                      width={520}
+                      height={388}
+                      loading="eager"
+                      decoding="sync"
+                      fetchPriority="high"
                       className="jb-hero-rider-img"
                     />
                   </div>
@@ -1179,25 +1087,41 @@ export function LandingSitePage({
 
   return (
     <div className="jb-site">
-      {/* Branded Smooth Preloader Overlay */}
-      {preloaderState !== "gone" && (
+      {loadError && (
         <div
-          className={`jb-preloader ${preloaderState === "hiding" ? "hiding" : ""}`}
-          dir="rtl"
-          aria-hidden={preloaderState === "hiding"}
+          role="status"
+          style={{
+            background: "#FFF7D6",
+            color: "#0A2351",
+            borderBottom: "1px solid #fde047",
+            padding: "8px 16px",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "10px",
+            fontSize: "13px",
+            fontWeight: 800,
+          }}
         >
-          <div className="jb-preloader-ring">
-            <img src={config.brand.logo_url || "/jeebli-logo.png"} alt={config.brand.name_ar} />
-          </div>
-          <div style={{ marginTop: "18px", color: accent, fontSize: "22px", fontWeight: 900 }}>
-            {config.brand.name_ar} | {config.brand.name_en}
-          </div>
-          <div style={{ marginTop: "4px", color: "rgba(255,255,255,0.82)", fontSize: "14px", fontWeight: 700 }}>
-            {config.brand.tagline_ar}
-          </div>
-          <div className="jb-preloader-bar">
-            <span />
-          </div>
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => setReloadNonce((n) => n + 1)}
+            style={{
+              background: "#0A2351",
+              color: "#FFC700",
+              border: "none",
+              borderRadius: "999px",
+              padding: "4px 12px",
+              fontFamily: "inherit",
+              fontWeight: 800,
+              fontSize: "12px",
+              cursor: "pointer",
+            }}
+          >
+            إعادة المحاولة
+          </button>
         </div>
       )}
 
@@ -1270,8 +1194,12 @@ export function LandingSitePage({
             }}
           >
             <img
-              src={config.brand.logo_url || "/jeebli-logo.png"}
-              alt={`${config.brand.name_ar} | ${config.brand.name_en}`}
+              src={brandLogoSrc}
+              alt={config.brand.logo_alt || `${config.brand.name_ar} | ${config.brand.name_en}`}
+              width={82}
+              height={52}
+              loading="eager"
+              decoding="sync"
               className="jb-brand-logo-img"
             />
           </a>
@@ -1371,8 +1299,12 @@ export function LandingSitePage({
           <div className="jb-drawer-panel" onClick={(e) => e.stopPropagation()}>
             <div className="jb-drawer-top">
               <img
-                src={config.brand.logo_url || "/jeebli-logo.png"}
+                src={brandLogoSrc}
                 alt={config.brand.name_ar}
+                width={64}
+                height={40}
+                loading="eager"
+                decoding="sync"
                 style={{ height: "40px", width: "auto", objectFit: "contain" }}
               />
               <button
@@ -1853,19 +1785,19 @@ export function LandingSitePage({
                   )}
 
                   {activePage.cover_image_url && (
-                    <img
-                      src={activePage.cover_image_url}
-                      alt={activePage.cover_image_alt || activePage.h1_title}
-                      loading="lazy"
-                      style={{
-                        width: "100%",
-                        maxHeight: "400px",
-                        objectFit: "cover",
-                        borderRadius: "18px",
-                        marginBottom: "22px",
-                        display: "block",
-                      }}
-                    />
+                    <div className="jb-img-skeleton" style={{ borderRadius: "18px", marginBottom: "22px", overflow: "hidden" }}>
+                      <img
+                        src={activePage.cover_image_url}
+                        alt={activePage.cover_image_alt || activePage.h1_title}
+                        loading="lazy"
+                        style={{
+                          width: "100%",
+                          maxHeight: "400px",
+                          objectFit: "cover",
+                          display: "block",
+                        }}
+                      />
+                    </div>
                   )}
 
                   <div
@@ -1941,9 +1873,11 @@ export function LandingSitePage({
             <div className="jb-footer-brand-card">
               <div className="jb-footer-logo-badge">
                 <img
-                  src={config.brand.logo_url || "/jeebli-logo.png"}
+                  src={brandLogoSrc}
                   alt={config.brand.name_ar}
-                  loading="lazy"
+                  width={73}
+                  height={46}
+                  loading="eager"
                   style={{ height: "46px", width: "auto", objectFit: "contain", display: "block" }}
                 />
               </div>

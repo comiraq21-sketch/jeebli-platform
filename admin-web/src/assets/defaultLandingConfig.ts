@@ -1,0 +1,171 @@
+import type { LandingConfig } from "../types/landing";
+
+/**
+ * Instant static default JEEBLI identity & landing configuration.
+ * Guarantees 0ms Frame-1 rendering of logo, hero headline, rider bike, navbar, and features
+ * with zero blank spaces or API wait; live updates from Admin CMS merge silently without flicker.
+ */
+export const DEFAULT_INSTANT_LANDING_CONFIG: LandingConfig = {
+  brand: {
+    name_ar: "جيبلي",
+    name_en: "JEEBLI",
+    tagline_ar: "جيبلي... طلبك يوصل بسرعة وأمان",
+    logo_url: "/jeebli-logo.png",
+    logo_alt: "شعار منصة جيبلي للتوصيل في العراق",
+    rider_image_url: "/jeebli-bike.webp",
+    rider_alt: "سائق توصيل منصة جيبلي على دراجة التوصيل الصفراء",
+    og_image_url: "/jeebli-og-1200x630.png",
+    primary_color: "#0A2351",
+    secondary_color: "#061635",
+    accent_color: "#FFC700",
+  },
+  seo: {
+    title: "جيبلي | JEEBLI — طلبك يوصل بسرعة وأمان",
+    description:
+      "منصة توصيل عراقية تربط العميل والمطعم والمندوب في تجربة واحدة سريعة وآمنة، نوصل طلبك لبابك بكل سهولة وثقة مع الدفع عند الاستلام.",
+    canonical_url: "https://jeebli.duckdns.org",
+  },
+  navbar: {
+    download_button_label: "تحميل التطبيقات",
+    show_phone_desktop: true,
+    show_whatsapp_desktop: true,
+    phone_label: "خدمة العملاء",
+    whatsapp_label: "واتساب",
+    links: [
+      { label: "الرئيسية", href: "#hero", enabled: true, show_desktop: true, show_mobile: true },
+      { label: "خدماتنا", href: "#services", enabled: true, show_desktop: true, show_mobile: true },
+      { label: "كيف نعمل", href: "#how-it-works", enabled: true, show_desktop: true, show_mobile: true },
+      { label: "مزايانا", href: "#features", enabled: true, show_desktop: true, show_mobile: true },
+      { label: "تواصل معنا", href: "/contact", enabled: true, show_desktop: true, show_mobile: true },
+    ],
+  },
+  section_order: ["hero", "features", "how_it_works", "services", "about", "faqs", "final_cta"],
+  sections_visibility: {
+    hero: true,
+    features: true,
+    how_it_works: true,
+    services: true,
+    about: false,
+    stats: false,
+    faqs: true,
+    final_cta: true,
+  },
+  hero: {
+    badge: "منصة توصيل عراقية",
+    title: "جيبلي... طلبك يوصل بسرعة وأمان",
+    title_line1: "جيبلي...",
+    title_line2: "طلبك يوصل",
+    title_line3_accent: "بسرعة",
+    title_line3_navy: "وأمان",
+    subtitle:
+      "منصة توصيل عراقية تربط العميل والمطعم والمندوب في تجربة واحدة سريعة وآمنة، نوصل طلبك لبابك أينما كنت في العراق بكل سهولة وثقة.",
+    highlights: ["تغطية في العراق", "سرعة في التنفيذ", "توصيل موثوق"],
+    floating_cards: {
+      on_the_way_title: "طلبك في الطريق",
+      on_the_way_sub: "يتم التوصيل الآن",
+      pickup_title: "الاستلام",
+      pickup_sub: "تجهيز واستلام مباشر",
+      rider_near_title: "المندوب قريب منك",
+      rider_near_sub: "متابعة حية حتى بابك",
+    },
+  },
+  about: {
+    title: "عن منصة جيبلي",
+    subtitle: "رؤيتنا لتطوير تجربة التوصيل في العراق",
+    body: "أُسّست منصة جيبلي (JEEBLI) لتقديم بنية تشغيلية موثوقة للتوصيل والطلبات.",
+    points: [],
+  },
+  services: {
+    badge: "منظومة متكاملة",
+    title: "خدماتنا",
+    subtitle: "نربط العميل والمطعم الشريك والمندوب المعتمد في تجربة سلسة واحدة",
+    items: [
+      { icon: "utensils", title: "توصيل المطاعم الشريكة", description: "استقبال الطلبات مباشرة عبر بوابة المطعم وتجهيزها وتوزيعها بدقة وسرعة." },
+      { icon: "bike", title: "شبكة مناديب معتمدة", description: "مناديب موثقون ومعتمدون من إدارة المنصة مع متابعة حية لمسار التوصيل." },
+      { icon: "shield", title: "توثيق التسليم والشفافية", description: "مراحل واضحة من تأكيد الطلب حتى التسليم بإثبات والدفع عند الاستلام." },
+      { icon: "headphones", title: "متابعة تشغيلية مستمرة", description: "فريق عمليات ودعم يتابع الطلبات ويعالج أي ملاحظة بشكل فوري." },
+    ],
+  },
+  features: {
+    badge: "لماذا جيبلي؟",
+    title: "مزايا تصنع الفرق",
+    subtitle: "نلتزم بتقديم تجربة توصيل متكاملة تركز على السرعة والأمان والسهولة.",
+    items: [
+      { icon: "zap", title: "توصيل سريع", description: "نوصل طلبك بأسرع وقت ممكن" },
+      { icon: "map", title: "تتبع مباشر", description: "تابع طلبك لحظة بلحظة" },
+      { icon: "wallet", title: "دفع عند الاستلام", description: "ادفع نقداً عند وصول طلبك" },
+      { icon: "headphones", title: "دعم محلي", description: "فريق دعم عراقي يخدمك دائماً" },
+      { icon: "shield", title: "أمان الطلب", description: "نتأكد من سلامة طلبك حتى الوصول" },
+      { icon: "route", title: "تغطية متنامية", description: "نغطي مدناً أكثر لخدمتك أينما كنت" },
+    ],
+  },
+  how_it_works: {
+    badge: "خطوات بسيطة",
+    title: "كيف يعمل جيبلي؟",
+    subtitle: "ثلاث خطوات فقط تفصلك عن استلام طلبك",
+    steps: [
+      { step_number: "1", icon: "map-pin", title: "اطلب", description: "اختر طلبك وحدد عنوان التوصيل" },
+      { step_number: "2", icon: "route", title: "نتابع طلبك", description: "نتابع تجهيز طلبك ونتحرك به نحوك" },
+      { step_number: "3", icon: "home", title: "يصلك لبابك", description: "يستلم المندوب طلبك ويوصله إلى بابك بأمان" },
+    ],
+  },
+  stats: { title: "أرقام منصة جيبلي", subtitle: "", items: [] },
+  faqs: {
+    title: "الأسئلة الشائعة",
+    subtitle: "إجابات واضحة حول منصة جيبلي وتطبيقاتها",
+    items: [
+      { question: "كيف أحمّل تطبيق جيبلي للعملاء أو المندوبين؟", answer: "اضغط على زر «تحميل التطبيقات» في أعلى الصفحة لاختيار تطبيق العميل أو تطبيق المندوب والوصول إلى روابط التحميل الرسمية المتاحة." },
+      { question: "ما هي طريقة الدفع المتاحة حالياً؟", answer: "تتوفر حالياً خدمة الدفع نقداً عند الاستلام (COD) بالدينار العراقي لضمان أقصى درجات السهولة والموثوقية." },
+      { question: "كيف ينضم المطعم أو المندوب إلى منصة جيبلي؟", answer: "يمكنكم التواصل مباشرة مع فريق الإدارة عبر صفحة «تواصل معنا» وسيتم التواصل معكم لاستكمال إجراءات الاعتماد." },
+    ],
+  },
+  final_cta: {
+    title: "جاهز لتجربة التوصيل السريع مع جيبلي؟",
+    subtitle: "حمّل تطبيق العميل أو تطبيق المندوب الآن وابدأ تجربتك بكل سهولة.",
+    button_label: "تحميل التطبيقات",
+  },
+  download_modal: {
+    title: "تحميل تطبيقات جيبلي",
+    subtitle: "اختر التطبيق المناسب لك وحمّله مباشرة من الروابط الرسمية المتاحة",
+    customer_app: {
+      name: "تطبيق العميل",
+      description: "اطلب من المطاعم الشريكة وتابع طلبك خطوة بخطوة مع الدفع عند الاستلام.",
+      version: "1.0.1",
+      file_size: "65 MB",
+      image_url: "/jeebli-logo.png",
+      links: { google_play: { url: "", enabled: false }, apk: { url: "", enabled: false }, app_store: { url: "", enabled: false } },
+      qr_enabled: true,
+    },
+    rider_app: {
+      name: "تطبيق المندوب",
+      description: "للمناديب المعتمدين: استقبل عروض التوصيل وتابع مسارك وسلّم الطلبات باحترافية.",
+      version: "1.0.0",
+      file_size: "52 MB",
+      image_url: "/jeebli-bike.webp",
+      links: { google_play: { url: "", enabled: false }, apk: { url: "", enabled: false }, app_store: { url: "", enabled: false } },
+      qr_enabled: true,
+    },
+  },
+  contact: {
+    title: "تواصل معنا",
+    subtitle: "فريق جيبلي جاهز للإجابة عن استفساراتكم وطلبات الشراكة والانضمام.",
+    phone: "",
+    whatsapp: "07844112111",
+    email: "",
+    address: "",
+    working_hours: "",
+    map_url: "",
+    form_title: "أرسل لنا رسالة",
+    form_subtitle: "سجّل بياناتك ورسالتك وسيتواصل معك فريقنا في أقرب وقت.",
+  },
+  social_links: { whatsapp: "", instagram: "", facebook: "", telegram: "", tiktok: "", youtube: "" },
+  footer: {
+    description: "جيبلي... طلبك يوصل بسرعة وأمان",
+    copyright: "© منصة جيبلي | JEEBLI — جميع الحقوق محفوظة",
+    privacy_url: "/privacy-policy",
+    terms_url: "/terms",
+    privacy_label: "سياسة الخصوصية",
+    terms_label: "الشروط والأحكام",
+    custom_links: [],
+  },
+};

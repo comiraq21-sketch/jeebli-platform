@@ -519,6 +519,7 @@ body,
 
 .jb-hero-rider-img {
   width: min(390px, 78%);
+  aspect-ratio: 520 / 388;
   height: auto;
   object-fit: contain;
   filter: drop-shadow(0 20px 26px rgba(10, 35, 81, 0.24));
@@ -1675,6 +1676,13 @@ body,
 @keyframes jbSkelShimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
+}
+
+.jb-img-skeleton {
+  background: linear-gradient(90deg, #eef2f7 25%, #e2e8f0 50%, #eef2f7 75%);
+  background-size: 200% 100%;
+  animation: jbSkelShimmer 1.3s ease-in-out infinite;
+  min-height: 220px;
 }
 
 .jb-form-field {

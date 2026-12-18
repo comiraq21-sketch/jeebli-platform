@@ -86,7 +86,7 @@ jeebli.iq {
 		}
 	}
 
-	@static_assets path /assets/* /jeebli-logo.png /jeebli-bike.png /jeebli-og-1200x630.png /favicon.ico /sw.js
+	@static_assets path /assets/* /jeebli-logo.png /jeebli-logo.webp /jeebli-bike.png /jeebli-bike.webp /jeebli-og-1200x630.png /favicon.ico /sw.js
 	handle @static_assets {
 		reverse_proxy admin_web:8080
 	}

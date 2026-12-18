@@ -1,5 +1,6 @@
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
+import { INLINE_JEEBLI_LOGO_DATA_URI } from "./assets/brandInline";
 
 const hostLower = window.location.hostname.toLowerCase();
 const isPublicLandingHost =
@@ -20,6 +21,50 @@ const AdminApp = lazy(async () => {
 
 function PublicFastFallback() {
   const isContact = window.location.pathname.startsWith("/contact");
+  if (!isContact) {
+    return (
+      <div
+        dir="rtl"
+        style={{
+          minHeight: "100vh",
+          background: "linear-gradient(155deg, #041029 0%, #0A2351 58%, #10326E 100%)",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "24px",
+          fontFamily: "'Cairo', system-ui, -apple-system, sans-serif",
+          textAlign: "center",
+        }}
+      >
+        <img
+          src={INLINE_JEEBLI_LOGO_DATA_URI}
+          alt="جيبلي | JEEBLI"
+          width={160}
+          height={101}
+          style={{ width: "160px", height: "auto", objectFit: "contain", display: "block" }}
+        />
+        <div style={{ marginTop: "16px", color: "#FFC700", fontSize: "22px", fontWeight: 900 }}>
+          جيبلي | JEEBLI
+        </div>
+        <div style={{ marginTop: "4px", color: "rgba(255,255,255,0.86)", fontSize: "14px", fontWeight: 700 }}>
+          طلبك يوصل بسرعة وأمان...
+        </div>
+        <div
+          style={{
+            width: "180px",
+            height: "5px",
+            borderRadius: "999px",
+            background: "rgba(255,255,255,0.16)",
+            marginTop: "18px",
+            overflow: "hidden",
+          }}
+        >
+          <div style={{ width: "55%", height: "100%", borderRadius: "999px", background: "#FFC700" }} />
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       dir="rtl"
@@ -47,8 +92,10 @@ function PublicFastFallback() {
           }}
         >
           <img
-            src="/jeebli-logo.png"
+            src={INLINE_JEEBLI_LOGO_DATA_URI}
             alt="جيبلي | JEEBLI"
+            width={82}
+            height={52}
             style={{ height: "42px", width: "auto", objectFit: "contain", display: "block" }}
           />
           <span
@@ -79,13 +126,13 @@ function PublicFastFallback() {
             marginBottom: "10px",
           }}
         >
-          {isContact ? "نحن هنا لخدمتك" : "منصة توصيل عراقية"}
+          نحن هنا لخدمتك
         </div>
         <h1 style={{ margin: "0 0 10px", fontSize: "28px", fontWeight: 900, color: "#0A2351" }}>
-          {isContact ? "تواصل معنا" : "جيبلي... طلبك يوصل بسرعة وأمان"}
+          تواصل معنا
         </h1>
         <p style={{ margin: "0 0 24px", color: "#475569", fontWeight: 700, fontSize: "14.5px" }}>
-          {isContact ? "جارٍ تحميل صفحة التواصل..." : "جارٍ تجهيز منصة جيبلي..."}
+          جارٍ تحميل صفحة التواصل...
         </p>
         <div
           style={{
