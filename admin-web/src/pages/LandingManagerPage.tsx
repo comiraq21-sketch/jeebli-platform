@@ -354,20 +354,6 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
           </div>
 
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-            {canManageMaintenance && (
-              <button
-                type="button"
-                className={maintenanceState?.is_active ? "btn btn-danger" : "btn btn-ghost"}
-                onClick={() => setTab("maintenance")}
-              >
-                <Wrench size={15} />
-                <span>
-                  {maintenanceState?.is_active
-                    ? "وضع النظام قيد الصيانة (مفعّل)"
-                    : "وضع النظام قيد الصيانة"}
-                </span>
-              </button>
-            )}
             <a
               href={liveSiteUrl}
               target="_blank"

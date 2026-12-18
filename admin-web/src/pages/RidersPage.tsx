@@ -3284,7 +3284,7 @@ export function RidersPage({ onChanged }: { onChanged?: () => void }) {
                       />
                     </div>
                     <div className="form-field">
-                      <label className="form-label">العنوان السكن *</label>
+                      <label className="form-label">عنوان السكن *</label>
                       <input
                         className="form-control"
                         placeholder="مثلاً: بغداد - المنصور - شارع 14 رمضان"

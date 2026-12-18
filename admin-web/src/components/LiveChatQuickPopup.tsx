@@ -161,23 +161,20 @@ export function LiveChatQuickPopup({
         <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
           <button
             type="button"
-            className="btn btn-yellow"
-            style={{ padding: "5px 10px", fontSize: "12px" }}
-            onClick={() => openStandaloneLiveChatTab(selectedThread?.id)}
-            title="فتح صفحة الدردشة في تبويب متصفح مستقل"
-          >
-            <ExternalLink size={13} />
-            صفحة الدردشة
-          </button>
-          <button
-            type="button"
             className="icon-action-btn"
             title="تحديث"
+            aria-label="تحديث المحادثات"
             onClick={() => void onRefreshSummary()}
           >
             <RefreshCw size={14} />
           </button>
-          <button type="button" className="icon-action-btn" title="إغلاق" onClick={onClose}>
+          <button
+            type="button"
+            className="icon-action-btn"
+            title="إغلاق"
+            aria-label="إغلاق نافذة الدردشة السريعة"
+            onClick={onClose}
+          >
             <X size={14} />
           </button>
         </div>
@@ -201,6 +198,7 @@ export function LiveChatQuickPopup({
                 type="button"
                 className="icon-action-btn"
                 title="العودة للقائمة"
+                aria-label="العودة لقائمة المحادثات"
                 onClick={() => setSelectedThread(null)}
               >
                 <ArrowRight size={14} />

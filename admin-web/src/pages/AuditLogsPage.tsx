@@ -634,13 +634,13 @@ export function AuditLogsPage() {
           <div className="kpi-top">
             <div>
               <div className="kpi-label">المستخدمون والموظفون</div>
-              <div className="kpi-value">{stats?.total_staff ?? staff.length} مستخدم</div>
+              <div className="kpi-value">{loading && !stats ? "..." : `${stats?.total_staff ?? staff.length} مستخدم`}</div>
             </div>
             <Users size={22} />
           </div>
           <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "8px" }}>
-            <span className="kpi-pill">فعال: {stats?.active_staff ?? 0}</span>
-            <span className="kpi-pill">موقوف: {stats?.suspended_staff ?? 0}</span>
+            <span className="kpi-pill">فعال: {loading && !stats ? "—" : (stats?.active_staff ?? 0)}</span>
+            <span className="kpi-pill">موقوف: {loading && !stats ? "—" : (stats?.suspended_staff ?? 0)}</span>
           </div>
         </div>
 
@@ -648,12 +648,12 @@ export function AuditLogsPage() {
           <div className="kpi-top">
             <div>
               <div className="kpi-label">الجلسات النشطة والأمان</div>
-              <div className="kpi-value">{stats?.active_sessions_count ?? sessions.length} جلسة</div>
+              <div className="kpi-value">{loading && !stats ? "..." : `${stats?.active_sessions_count ?? sessions.length} جلسة`}</div>
             </div>
             <MonitorSmartphone size={22} />
           </div>
           <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "8px" }}>
-            <span className="kpi-pill">تفعيل MFA: {stats?.mfa_enabled_staff ?? 0}</span>
+            <span className="kpi-pill">تفعيل MFA: {loading && !stats ? "—" : (stats?.mfa_enabled_staff ?? 0)}</span>
           </div>
         </div>
 
@@ -661,15 +661,15 @@ export function AuditLogsPage() {
           <div className="kpi-top">
             <div>
               <div className="kpi-label">توزيع الأدوار الإدارية</div>
-              <div className="kpi-value">{roleMatrix?.roles.length ?? 4} أدوار</div>
+              <div className="kpi-value">{loading && !roleMatrix ? "..." : `${roleMatrix?.roles.length ?? 4} أدوار`}</div>
             </div>
             <ShieldCheck size={22} />
           </div>
           <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "8px" }}>
-            <span className="kpi-pill">مدير عام: {stats?.by_role?.ADMIN_SUPER?.count ?? 0}</span>
-            <span className="kpi-pill">عمليات: {stats?.by_role?.ADMIN_OPS?.count ?? 0}</span>
-            <span className="kpi-pill">مالية: {stats?.by_role?.ADMIN_FINANCE?.count ?? 0}</span>
-            <span className="kpi-pill">دعم: {stats?.by_role?.ADMIN_SUPPORT?.count ?? 0}</span>
+            <span className="kpi-pill">مدير عام: {loading && !stats ? "—" : (stats?.by_role?.ADMIN_SUPER?.count ?? 0)}</span>
+            <span className="kpi-pill">عمليات: {loading && !stats ? "—" : (stats?.by_role?.ADMIN_OPS?.count ?? 0)}</span>
+            <span className="kpi-pill">مالية: {loading && !stats ? "—" : (stats?.by_role?.ADMIN_FINANCE?.count ?? 0)}</span>
+            <span className="kpi-pill">دعم: {loading && !stats ? "—" : (stats?.by_role?.ADMIN_SUPPORT?.count ?? 0)}</span>
           </div>
         </div>
 
@@ -677,12 +677,12 @@ export function AuditLogsPage() {
           <div className="kpi-top">
             <div>
               <div className="kpi-label">سجل التدقيق والرقابة</div>
-              <div className="kpi-value">{stats?.audit_logs_total ?? logs.length} حركة</div>
+              <div className="kpi-value">{loading && !stats ? "..." : `${stats?.audit_logs_total ?? logs.length} حركة`}</div>
             </div>
             <Activity size={22} />
           </div>
           <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "8px" }}>
-            <span className="kpi-pill">اليوم: {stats?.audit_logs_today ?? 0}</span>
+            <span className="kpi-pill">اليوم: {loading && !stats ? "—" : (stats?.audit_logs_today ?? 0)}</span>
           </div>
         </div>
       </section>

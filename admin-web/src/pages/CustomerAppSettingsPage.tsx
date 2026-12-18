@@ -313,7 +313,7 @@ const DEFAULT_SETTINGS: CustomerAppSettingsConfig = {
     minIosVersion: "1.0.0",
     buildNumber: 100,
     releaseDate: "2026-04-01",
-    splashDurationSec: 10,
+    splashDurationSec: 3,
     splashForwardBikeAnim: true,
     splashProgressBar: true,
     defaultLanguage: "ar",
@@ -321,8 +321,8 @@ const DEFAULT_SETTINGS: CustomerAppSettingsConfig = {
     forceUpdateEnabled: false,
     forceUpdateMessageAr:
       "يتوفر إصدار جديد من تطبيق جيبلي بمميزات وتحسينات مهمة. يرجى التحديث الآن للاستمرار.",
-    playStoreUrl: "https://play.google.com/store/apps/details?id=iq.jeebli.customer",
-    appStoreUrl: "https://apps.apple.com/app/jeebli/id000000000",
+    playStoreUrl: "https://play.google.com/store/apps/details?id=com.jeebli.customer_app",
+    appStoreUrl: "",
     maintenanceMode: false,
     maintenanceMessageAr:
       "نجري حالياً صيانة سريعة لتحسين تجربتكم في جيبلي. سنعود للعمل خلال دقائق.",
@@ -1187,7 +1187,7 @@ export function CustomerAppSettingsPage({
                     max={20}
                     style={inputStyle}
                     value={config.branding.splashDurationSec}
-                    onChange={(e) => updateField("branding", "splashDurationSec", Number(e.target.value) || 10)}
+                    onChange={(e) => updateField("branding", "splashDurationSec", Number(e.target.value) || 3)}
                   />
                 </div>
                 <div>
@@ -2721,6 +2721,7 @@ export function CustomerAppSettingsPage({
 
       {/* Main Standalone Workspace */}
       <div
+        className="capp-workspace-grid"
         style={{
           flex: 1,
           width: "100%",
@@ -2735,6 +2736,7 @@ export function CustomerAppSettingsPage({
       >
         {/* Sections Rail */}
         <aside
+          className="capp-sections-rail"
           style={{
             position: "sticky",
             top: "86px",
@@ -2771,7 +2773,7 @@ export function CustomerAppSettingsPage({
             />
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "5px", maxHeight: "calc(100vh - 190px)", overflowY: "auto" }}>
+          <div className="capp-sections-list" style={{ display: "flex", flexDirection: "column", gap: "5px", maxHeight: "calc(100vh - 190px)", overflowY: "auto" }}>
             {filteredSections.map((sec) => {
               const Icon = sec.icon;
               const selected = sec.key === activeSection;

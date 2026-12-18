@@ -180,13 +180,56 @@ def test_admin_mfa_toggle_on_and_off():
     token = login1.json()["data"]["tokens"]["access"]
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
 
-    # Enable MFA from inside admin settings
-    enable_res = client.patch("/api/v1/accounts/me/mfa/", {"enabled": True}, format="json")
-    assert enable_res.status_code == 200
-    assert enable_res.json()["data"]["mfa_enabled"] is True
-    secret = enable_res.json()["data"]["mfa_secret"]
+    # 1. GET /accounts/me/mfa/ NEVER returns mfa_secret
+    get_res = client.get("/api/v1/accounts/me/mfa/")
+    assert get_res.status_code == 200
+    assert "mfa_secret" not in get_res.json()["data"]
+
+    # 2. Start rotation rejects wrong password
+    bad_start = client.post(
+        "/api/v1/accounts/me/mfa/",
+        {"action": "start_rotation", "current_password": "WrongPassword!"},
+        format="json",
+    )
+    assert bad_start.status_code == 400
+
+    # 3. Valid password starts rotation and returns one-time QR + secret without mutating DB yet
+    start_res = client.post(
+        "/api/v1/accounts/me/mfa/",
+        {"action": "start_rotation", "current_password": "StrongPassword!123"},
+        format="json",
+    )
+    assert start_res.status_code == 200
+    secret = start_res.json()["data"]["totp_secret"]
     assert len(secret) > 0
-    assert AdminAuditLog.objects.filter(action="ADMIN_MFA_TOGGLED", entity_id=str(admin_user.id)).exists()
+    assert start_res.json()["data"]["qr_svg_data_uri"].startswith("data:image/svg+xml")
+
+    # 4. Confirm rotation with valid new TOTP enables MFA and NEVER returns secret again
+    confirm_res = client.post(
+        "/api/v1/accounts/me/mfa/",
+        {"action": "confirm_rotation", "new_totp_code": pyotp.TOTP(secret).now()},
+        format="json",
+    )
+    assert confirm_res.status_code == 200
+    assert confirm_res.json()["data"]["mfa_enabled"] is True
+    assert "mfa_secret" not in confirm_res.json()["data"]
+    assert AdminAuditLog.objects.filter(action="ADMIN_MFA_ROTATED", entity_id=str(admin_user.id)).exists()
+
+    # Subsequent GET still NEVER leaks mfa_secret
+    get_after = client.get("/api/v1/accounts/me/mfa/")
+    assert get_after.status_code == 200
+    assert get_after.json()["data"]["mfa_enabled"] is True
+    assert "mfa_secret" not in get_after.json()["data"]
+
+    # Non-admin user gets 403
+    from apps.accounts.services import ensure_role_profile, issue_session_tokens
+
+    cust = User.objects.create_user(phone="+9647709990011", password="CustomerPass!123")
+    ensure_role_profile(cust, RoleCode.CUSTOMER)
+    cust_tokens = issue_session_tokens(cust)
+    cust_client = APIClient()
+    cust_client.credentials(HTTP_AUTHORIZATION=f"Bearer {cust_tokens['access']}")
+    assert cust_client.get("/api/v1/accounts/me/mfa/").status_code == 403
 
     # Now login without TOTP fails, login with TOTP succeeds
     client2 = APIClient()
@@ -207,10 +250,11 @@ def test_admin_mfa_toggle_on_and_off():
     )
     assert ok_totp.status_code == 200
 
-    # Disable MFA again and verify password-only login works
+    # Disable MFA again (when ADMIN_MFA_REQUIRED=False in test) and verify password-only login works
     disable_res = client.patch("/api/v1/accounts/me/mfa/", {"enabled": False}, format="json")
     assert disable_res.status_code == 200
     assert disable_res.json()["data"]["mfa_enabled"] is False
+    assert "mfa_secret" not in disable_res.json()["data"]
 
     login_after_off = client2.post(
         "/api/v1/auth/admin/login/",

@@ -361,12 +361,33 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   getMfaSettings: () =>
-    request<{ mfa_enabled: boolean; has_secret: boolean; mfa_secret: string }>("/api/v1/accounts/me/mfa/"),
+    request<{ mfa_enabled: boolean; has_secret: boolean; mfa_enforced_by_policy?: boolean }>(
+      "/api/v1/accounts/me/mfa/"
+    ),
   setMfaEnabled: (enabled: boolean) =>
-    request<{ mfa_enabled: boolean; has_secret: boolean; mfa_secret: string }>("/api/v1/accounts/me/mfa/", {
-      method: "PATCH",
-      body: JSON.stringify({ enabled }),
-    }),
+    request<{ mfa_enabled: boolean; has_secret: boolean; mfa_enforced_by_policy?: boolean }>(
+      "/api/v1/accounts/me/mfa/",
+      {
+        method: "PATCH",
+        body: JSON.stringify({ enabled }),
+      }
+    ),
+  startMfaRotation: (current_password: string, current_totp_code: string) =>
+    request<AdminMfaSetupPayload & { rotation_started: boolean; expires_in_seconds: number }>(
+      "/api/v1/accounts/me/mfa/",
+      {
+        method: "POST",
+        body: JSON.stringify({ action: "start_rotation", current_password, current_totp_code }),
+      }
+    ),
+  confirmMfaRotation: (new_totp_code: string) =>
+    request<{ rotated: boolean; mfa_enabled: boolean; has_secret: boolean; mfa_enforced_by_policy?: boolean }>(
+      "/api/v1/accounts/me/mfa/",
+      {
+        method: "POST",
+        body: JSON.stringify({ action: "confirm_rotation", new_totp_code }),
+      }
+    ),
   getDashboardAnalytics: () => request<DashboardAnalytics>("/api/v1/analytics/dashboard/"),
 
   getAdminUsers: (params = "") =>

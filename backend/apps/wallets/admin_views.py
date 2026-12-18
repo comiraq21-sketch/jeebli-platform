@@ -38,17 +38,17 @@ from apps.wallets.services import get_or_create_wallet, post_ledger_entry
 
 
 DEFAULT_FINANCE_SETTINGS = {
-    "zaincash_enabled": True,
-    "zaincash_wallet_number": "07800000000",
+    "zaincash_enabled": False,
+    "zaincash_wallet_number": "",
     "zaincash_account_name": "شركة جيبلي للتوصيل",
-    "mastercard_enabled": True,
-    "mastercard_card_number": "5392 0000 0000 0000",
+    "mastercard_enabled": False,
+    "mastercard_card_number": "",
     "mastercard_holder_name": "JEEBLI FINANCE",
-    "whatsapp_enabled": True,
-    "whatsapp_finance_phone": "+9647800000000",
-    "website_transfer_enabled": True,
+    "whatsapp_enabled": False,
+    "whatsapp_finance_phone": "",
+    "website_transfer_enabled": False,
     "cash_office_enabled": True,
-    "cash_office_address": "بغداد — المنصور — المكتب الرئيسي",
+    "cash_office_address": "بغداد — العراق",
     "min_topup_iqd": 5000,
     "max_topup_iqd": 5000000,
     "min_rider_balance_iqd": 0,
@@ -56,8 +56,8 @@ DEFAULT_FINANCE_SETTINGS = {
     "default_commission_percent": 10,
     "auto_notify_on_topup": True,
     "transfer_instructions_ar": (
-        "قم بتحويل المبلغ عبر زين كاش أو الماستر كارد، ثم تواصل عبر واتساب المالية "
-        "أو أرفق إشعار التحويل في التطبيق ليتم تفعيل الرصيد أو الاشتراك فوراً."
+        "خدمة التعبئة الإلكترونية غير متاحة حالياً في مرحلة التجربة المغلقة. "
+        "سيتم تفعيل قنوات الشحن فور إدخال البيانات الرسمية من الإدارة."
     ),
 }
 

@@ -6277,3 +6277,235 @@ textarea.form-control,
     justify-content: center;
   }
 }
+
+
+/* ============================================================================
+   JEEBLI Admin Dashboard — Global Responsive, RTL/LTR & Mobile Polish Engine
+   Covers 320px / 360px / 390px / 430px / 768px / 1024px / 1440px
+   ============================================================================ */
+
+/* Global overflow prevention & crisp disabled buttons */
+.admin-shell,
+.admin-content-wrap,
+.panel-card {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+button:disabled,
+.btn:disabled {
+  opacity: 0.48 !important;
+  cursor: not-allowed !important;
+  filter: grayscale(0.3);
+}
+
+/* Tabular LTR numerals for financial inputs, phones, dates, and URLs */
+input[type="number"],
+input[type="tel"],
+input[type="email"],
+input[type="url"],
+input[type="date"],
+input[type="time"] {
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="number"] {
+  min-width: 96px;
+  direction: ltr;
+  text-align: left;
+}
+
+/* Scrollable tables with clear edge indicator & sticky action column on small screens */
+.table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  position: relative;
+  border-radius: 12px;
+}
+
+/* Notifications & dropdown select height cap */
+select.form-control,
+select.search-input {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+/* Customer App Settings responsive conversion (sidebar -> top scrollable bar) */
+@media (max-width: 960px) {
+  .capp-workspace-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    padding: 14px 12px 36px !important;
+    gap: 14px !important;
+  }
+
+  .capp-sections-rail {
+    position: static !important;
+    top: auto !important;
+    padding: 12px !important;
+    border-radius: 14px !important;
+  }
+
+  .capp-sections-list {
+    flex-direction: row !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    max-height: none !important;
+    gap: 8px !important;
+    padding-bottom: 6px !important;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .capp-sections-list > button {
+    flex: 0 0 auto !important;
+    min-width: 185px !important;
+    max-width: 225px !important;
+    scroll-snap-align: start;
+  }
+}
+
+/* Mobile & small tablet layout hardening (<= 768px) */
+@media (max-width: 768px) {
+  .admin-sidebar.mobile-open {
+    width: min(84vw, 300px) !important;
+    max-width: 300px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100dvh !important;
+  }
+
+  .admin-sidebar.mobile-open .sidebar-nav {
+    flex: 1 1 auto !important;
+    overflow-y: auto !important;
+    padding-bottom: 18px !important;
+  }
+
+  .admin-sidebar.mobile-open .sidebar-logout {
+    flex-shrink: 0 !important;
+    margin-top: auto !important;
+  }
+
+  /* Prevent topbar user card clipping or overlapping */
+  .admin-topbar {
+    gap: 8px !important;
+    padding: 10px 12px !important;
+    flex-wrap: nowrap !important;
+  }
+
+  .topbar-user {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    gap: 8px !important;
+  }
+
+  .topbar-user-info {
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .topbar-user-name {
+    font-size: 13px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 100% !important;
+  }
+
+  .topbar-actions {
+    gap: 5px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .topbar-btn-label,
+  .topbar-btn-chevron {
+    display: none !important;
+  }
+
+  /* Scrollable horizontal tabs with clean touch snap */
+  .drawer-tabs,
+  .settings-tabs-bar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px !important;
+    padding-bottom: 6px !important;
+    scrollbar-width: thin;
+  }
+
+  .drawer-tabs > button,
+  .settings-tabs-bar > button {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+
+  /* Compact 2-col KPI cards on phones */
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .kpi-card {
+    padding: 12px !important;
+  }
+
+  .kpi-value {
+    font-size: 18px !important;
+  }
+
+  /* Prevent filter bars and inputs from overflowing mobile viewport */
+  .search-input,
+  .form-control {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .panel-card {
+    padding: 14px 12px !important;
+    border-radius: 14px !important;
+  }
+
+  .panel-header {
+    gap: 10px !important;
+  }
+
+  /* Sticky last action column inside scrollable data tables on mobile */
+  .data-table th:last-child,
+  .data-table td:last-child {
+    position: sticky;
+    inset-inline-end: 0;
+    background: var(--bg-card);
+    box-shadow: 4px 0 10px rgba(15, 23, 42, 0.08);
+    z-index: 2;
+  }
+
+  .data-table td[colspan] {
+    position: static !important;
+    box-shadow: none !important;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 9px 10px !important;
+    font-size: 12.5px !important;
+  }
+
+  /* Compact pagination bar */
+  .jeebli-pagination-bar {
+    justify-content: center !important;
+    gap: 8px !important;
+  }
+}
+
+/* Ultra-narrow phones (320px - 360px) */
+@media (max-width: 360px) {
+  .kpi-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .topbar-avatar {
+    display: none !important;
+  }
+}

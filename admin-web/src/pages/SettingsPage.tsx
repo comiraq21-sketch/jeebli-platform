@@ -250,8 +250,19 @@ export function SettingsPage({
   const [sysSettings, setSysSettings] = useState<SystemSettingRecord[]>([]);
   const [sysSearch, setSysSearch] = useState("");
   const [mfaEnabled, setMfaEnabled] = useState(false);
-  const [mfaSecret, setMfaSecret] = useState("");
+  const [mfaEnforcedByPolicy, setMfaEnforcedByPolicy] = useState(false);
   const [mfaLoading, setMfaLoading] = useState(false);
+  const [mfaRotateOpen, setMfaRotateOpen] = useState(false);
+  const [mfaRotatePassword, setMfaRotatePassword] = useState("");
+  const [mfaRotateCurrentCode, setMfaRotateCurrentCode] = useState("");
+  const [mfaRotateNewCode, setMfaRotateNewCode] = useState("");
+  const [mfaRotatePayload, setMfaRotatePayload] = useState<{
+    qr_svg_data_uri: string;
+    totp_secret: string;
+    expires_in_seconds: number;
+  } | null>(null);
+  const [mfaRotateError, setMfaRotateError] = useState<string | null>(null);
+  const [mfaRotateBusy, setMfaRotateBusy] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [loadedFromServer, setLoadedFromServer] = useState(false);
@@ -316,7 +327,7 @@ export function SettingsPage({
       else secErrs.push("الجلسات");
       if (mfaRes.status === "fulfilled") {
         setMfaEnabled(mfaRes.value.mfa_enabled);
-        setMfaSecret(mfaRes.value.mfa_secret || "");
+        setMfaEnforcedByPolicy(Boolean(mfaRes.value.mfa_enforced_by_policy));
       } else secErrs.push("التحقق الثنائي MFA");
       if (flagsRes.status === "fulfilled") setFlags(flagsRes.value);
       else secErrs.push("أعلام الميزات");
@@ -510,16 +521,90 @@ export function SettingsPage({
   }
 
   async function handleToggleMfa() {
+    if (mfaEnabled && mfaEnforcedByPolicy) {
+      notify("err", "المصادقة الثنائية إلزامية على خادم الإنتاج ولا يمكن تعطيلها. يمكنك تدويرها بأمان.");
+      return;
+    }
     setMfaLoading(true);
     try {
       const updated = await api.setMfaEnabled(!mfaEnabled);
       setMfaEnabled(updated.mfa_enabled);
-      setMfaSecret(updated.mfa_secret || "");
+      setMfaEnforcedByPolicy(Boolean(updated.mfa_enforced_by_policy));
       notify("ok", updated.mfa_enabled ? "تم تفعيل المصادقة الثنائية." : "تم إيقاف المصادقة الثنائية.");
     } catch (e) {
       notify("err", e instanceof Error ? e.message : "تعذر تحديث حالة المصادقة الثنائية.");
     } finally {
       setMfaLoading(false);
+    }
+  }
+
+  function openMfaRotateModal() {
+    setMfaRotatePassword("");
+    setMfaRotateCurrentCode("");
+    setMfaRotateNewCode("");
+    setMfaRotatePayload(null);
+    setMfaRotateError(null);
+    setMfaRotateOpen(true);
+  }
+
+  function closeMfaRotateModal() {
+    setMfaRotateOpen(false);
+    setMfaRotatePassword("");
+    setMfaRotateCurrentCode("");
+    setMfaRotateNewCode("");
+    setMfaRotatePayload(null);
+    setMfaRotateError(null);
+  }
+
+  async function handleStartMfaRotation() {
+    setMfaRotateError(null);
+    if (!mfaRotatePassword.trim()) {
+      setMfaRotateError("يرجى إدخال كلمة المرور الحالية أولاً.");
+      return;
+    }
+    if (mfaEnabled && mfaRotateCurrentCode.trim().length < 6) {
+      setMfaRotateError("يرجى إدخال رمز المصادقة الثنائية الحالي (6 أرقام).");
+      return;
+    }
+    setMfaRotateBusy(true);
+    try {
+      const res = await api.startMfaRotation(mfaRotatePassword, mfaRotateCurrentCode.trim());
+      setMfaRotatePayload({
+        qr_svg_data_uri: res.qr_svg_data_uri,
+        totp_secret: res.totp_secret,
+        expires_in_seconds: res.expires_in_seconds,
+      });
+      setMfaRotatePassword("");
+      setMfaRotateCurrentCode("");
+    } catch (e) {
+      setMfaRotateError(e instanceof Error ? e.message : "تعذر التحقق من البيانات.");
+    } finally {
+      setMfaRotateBusy(false);
+    }
+  }
+
+  async function handleConfirmMfaRotation() {
+    setMfaRotateError(null);
+    if (mfaRotateNewCode.trim().length < 6) {
+      setMfaRotateError("يرجى إدخال الرمز الجديد المكون من 6 أرقام من تطبيق المصادقة.");
+      return;
+    }
+    setMfaRotateBusy(true);
+    try {
+      const res = await api.confirmMfaRotation(mfaRotateNewCode.trim());
+      setMfaEnabled(res.mfa_enabled);
+      setMfaEnforcedByPolicy(Boolean(res.mfa_enforced_by_policy));
+      closeMfaRotateModal();
+      notify(
+        "ok",
+        "تم تدوير وتأكيد المصادقة الثنائية (MFA) بنجاح، وتم إخفاء السر نهائياً.",
+        "save",
+        "تم تدوير المصادقة الثنائية"
+      );
+    } catch (e) {
+      setMfaRotateError(e instanceof Error ? e.message : "رمز التحقق الجديد غير صحيح.");
+    } finally {
+      setMfaRotateBusy(false);
     }
   }
 
@@ -774,12 +859,14 @@ export function SettingsPage({
             <Database size={18} color="#FFC700" />
           </div>
           <div className="kpi-value" style={{ color: "#FFC700" }}>
-            {backups.length} نسخة
+            {loading && !loadedFromServer ? "..." : `${backups.length} نسخة`}
           </div>
           <div className="kpi-sub">
-            {serverStatus?.storage.last_backup_at
-              ? `آخر نسخة: ${new Date(serverStatus.storage.last_backup_at).toLocaleDateString("ar-IQ")} (${formatBytes(serverStatus.storage.backups_size_bytes)})`
-              : "لا توجد نسخ محفوظة بعد"}
+            {loading && !loadedFromServer
+              ? "جارٍ فحص النسخ الاحتياطية..."
+              : serverStatus?.storage.last_backup_at
+                ? `آخر نسخة: ${new Date(serverStatus.storage.last_backup_at).toLocaleDateString("ar-IQ")} (${formatBytes(serverStatus.storage.backups_size_bytes)})`
+                : "لا توجد نسخ محفوظة بعد"}
           </div>
         </div>
 
@@ -789,10 +876,12 @@ export function SettingsPage({
             <ShieldCheck size={18} color={mfaEnabled ? "#10B981" : "#94A3B8"} />
           </div>
           <div className="kpi-value">
-            {enabledFlagsCount} / {flags.length}
+            {loading && !loadedFromServer ? "..." : `${enabledFlagsCount} / ${flags.length}`}
           </div>
           <div className="kpi-sub">
-            MFA: {mfaEnabled ? "مفعّلة" : "متوقفة"} • {activeSessionsCount} جلسة نشطة
+            {loading && !loadedFromServer
+              ? "جارٍ التحقق من حالة الأمان..."
+              : `MFA: ${mfaEnabled ? "مفعّلة ومحمية" : "غير مفعّلة"} • ${activeSessionsCount} جلسة نشطة`}
           </div>
         </div>
       </div>
@@ -2726,55 +2815,230 @@ export function SettingsPage({
               </span>
             </div>
             <p style={{ margin: 0, fontSize: "13.5px", color: "var(--text-secondary)", lineHeight: 1.7 }}>
-              يمكنك تفعيل أو إيقاف طلب رمز المصادقة الثنائية (6 أرقام) عند تسجيل دخول الإدارة في أي وقت.
+              المصادقة الثنائية تحمي حساب الإدارة برمز متجدد من 6 أرقام. بعد تأكيد الربط، يتم إخفاء سر TOTP نهائياً ولا يُعرض مرة أخرى في الواجهة أو الـ API.
             </p>
-            {mfaEnabled && mfaSecret && (
-              <div
-                style={{
-                  background: "var(--bg-card-elevated)",
-                  border: "1px solid var(--border-gold)",
-                  padding: "12px 14px",
-                  borderRadius: "12px",
-                  fontSize: "13px",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "8px",
-                }}
-              >
-                <div>
-                  <div>مفتاح الربط (TOTP Secret):</div>
-                  <code style={{ color: "#FFC700", fontWeight: 700, letterSpacing: "1.5px" }}>{mfaSecret}</code>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(mfaSecret);
-                    notify("ok", "تم نسخ مفتاح المصادقة الثنائية.");
-                  }}
-                >
-                  <Copy size={14} />
-                  نسخ المفتاح
-                </button>
+            <div
+              style={{
+                background: "var(--bg-card-elevated)",
+                border: "1px solid var(--border-subtle)",
+                padding: "12px 14px",
+                borderRadius: "12px",
+                fontSize: "13px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "10px",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <Lock size={16} color="#10B981" />
+                <span>
+                  {mfaEnabled
+                    ? "سر المصادقة الثنائية مشفّر ومخفي أمنياً بعد التأكيد."
+                    : "لم يتم تفعيل المصادقة الثنائية بعد. اضغط «إعادة ربط / تدوير» لإعدادها."}
+                </span>
               </div>
-            )}
+              {mfaEnforcedByPolicy && (
+                <span className="status-badge badge-green">إلزامية على خادم الإنتاج (ADMIN_MFA_REQUIRED)</span>
+              )}
+            </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
               <button
-                className={`btn ${mfaEnabled ? "btn-danger" : "btn-yellow"}`}
-                disabled={mfaLoading}
-                onClick={() => void handleToggleMfa()}
+                type="button"
+                className="btn btn-yellow"
+                onClick={openMfaRotateModal}
               >
                 <ShieldCheck size={16} />
-                {mfaLoading ? "جارٍ الحفظ..." : mfaEnabled ? "إيقاف المصادقة الثنائية" : "تفعيل المصادقة الثنائية"}
+                {mfaEnabled ? "إعادة ربط / تدوير المصادقة الثنائية" : "إعداد وتفعيل المصادقة الثنائية"}
               </button>
+              {!mfaEnforcedByPolicy && mfaEnabled && (
+                <button
+                  className="btn btn-danger"
+                  disabled={mfaLoading}
+                  onClick={() => void handleToggleMfa()}
+                >
+                  <Shield size={16} />
+                  {mfaLoading ? "جارٍ الحفظ..." : "إيقاف المصادقة الثنائية"}
+                </button>
+              )}
               {serverStatus && (
                 <span className="status-badge badge-slate">
                   <CheckCircle2 size={13} /> JWT: {serverStatus.security.jwt_access_minutes} دقيقة / {serverStatus.security.jwt_refresh_days} يوم • OTP: {serverStatus.security.otp_max_attempts} محاولات
                 </span>
               )}
             </div>
+
+            {mfaRotateOpen && (
+              <div
+                style={{
+                  position: "fixed",
+                  inset: 0,
+                  zIndex: 9990,
+                  background: "rgba(8, 15, 34, 0.62)",
+                  backdropFilter: "blur(4px)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: "16px",
+                }}
+                onClick={closeMfaRotateModal}
+              >
+                <div
+                  className="panel-card"
+                  style={{ width: "100%", maxWidth: "460px", gap: "14px" }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="panel-header">
+                    <h3 className="panel-title">
+                      <ShieldCheck size={18} color="#FFC700" />
+                      <span>تدوير / إعادة ربط المصادقة الثنائية (MFA)</span>
+                    </h3>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      aria-label="إغلاق نافذة تدوير المصادقة"
+                      style={{ padding: "4px 10px" }}
+                      onClick={closeMfaRotateModal}
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  {mfaRotateError && (
+                    <div
+                      role="alert"
+                      style={{
+                        padding: "10px 12px",
+                        borderRadius: "10px",
+                        background: "rgba(239, 68, 68, 0.14)",
+                        border: "1px solid rgba(239, 68, 68, 0.4)",
+                        color: "#EF4444",
+                        fontSize: "13px",
+                      }}
+                    >
+                      {mfaRotateError}
+                    </div>
+                  )}
+
+                  {!mfaRotatePayload ? (
+                    <>
+                      <p style={{ margin: 0, fontSize: "13px", color: "var(--text-secondary)", lineHeight: 1.65 }}>
+                        لحماية حسابك، يرجى إدخال كلمة المرور الحالية {mfaEnabled ? "ورمز المصادقة الثنائية الحالي " : ""}قبل توليد رمز QR جديد لمرة واحدة فقط.
+                      </p>
+                      <div className="settings-field">
+                        <label>كلمة المرور الحالية</label>
+                        <input
+                          type="password"
+                          className="form-control"
+                          autoComplete="current-password"
+                          value={mfaRotatePassword}
+                          onChange={(e) => setMfaRotatePassword(e.target.value)}
+                          placeholder="أدخل كلمة المرور الحالية"
+                        />
+                      </div>
+                      {mfaEnabled && (
+                        <div className="settings-field">
+                          <label>رمز المصادقة الثنائية الحالي (6 أرقام)</label>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            dir="ltr"
+                            maxLength={6}
+                            className="form-control"
+                            style={{ textAlign: "center", letterSpacing: "4px", fontWeight: 800 }}
+                            value={mfaRotateCurrentCode}
+                            onChange={(e) => setMfaRotateCurrentCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                            placeholder="000000"
+                          />
+                        </div>
+                      )}
+                      <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+                        <button type="button" className="btn btn-ghost" onClick={closeMfaRotateModal}>
+                          إلغاء
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-yellow"
+                          disabled={mfaRotateBusy}
+                          onClick={() => void handleStartMfaRotation()}
+                        >
+                          {mfaRotateBusy ? "جارٍ التحقق..." : "توليد رمز QR جديد"}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p style={{ margin: 0, fontSize: "13px", color: "var(--text-secondary)", lineHeight: 1.65 }}>
+                        امسح رمز QR التالي في تطبيق المصادقة (Google Authenticator / Authy). سيختفي هذا الرمز نهائياً بمجرد التأكيد ولن يُعرض مجدداً.
+                      </p>
+                      <div style={{ textAlign: "center", background: "#FFFFFF", padding: "14px", borderRadius: "14px" }}>
+                        <img
+                          src={mfaRotatePayload.qr_svg_data_uri}
+                          alt="رمز QR لإعداد المصادقة الثنائية"
+                          style={{ width: "210px", height: "210px", objectFit: "contain" }}
+                        />
+                      </div>
+                      <div
+                        style={{
+                          background: "var(--bg-card-elevated)",
+                          border: "1px solid var(--border-subtle)",
+                          borderRadius: "10px",
+                          padding: "10px 12px",
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: "8px",
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <code dir="ltr" style={{ fontSize: "12.5px", fontWeight: 800, color: "#FFC700", letterSpacing: "1px" }}>
+                          {mfaRotatePayload.totp_secret}
+                        </code>
+                        <button
+                          type="button"
+                          className="btn btn-ghost"
+                          style={{ padding: "4px 10px", fontSize: "12px" }}
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(mfaRotatePayload.totp_secret);
+                            notify("ok", "تم نسخ مفتاح الربط المؤقت.");
+                          }}
+                        >
+                          <Copy size={13} /> نسخ
+                        </button>
+                      </div>
+                      <div className="settings-field">
+                        <label>أدخل رمز التحقق الجديد (6 أرقام) للتأكيد</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          dir="ltr"
+                          maxLength={6}
+                          className="form-control"
+                          style={{ textAlign: "center", letterSpacing: "4px", fontWeight: 800 }}
+                          value={mfaRotateNewCode}
+                          onChange={(e) => setMfaRotateNewCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                          placeholder="000000"
+                        />
+                      </div>
+                      <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+                        <button type="button" className="btn btn-ghost" onClick={closeMfaRotateModal}>
+                          إلغاء
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-yellow"
+                          disabled={mfaRotateBusy}
+                          onClick={() => void handleConfirmMfaRotation()}
+                        >
+                          {mfaRotateBusy ? "جارٍ التأكيد..." : "تأكيد التدوير وإخفاء السر"}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
           </section>
 
           <section className="panel-card">

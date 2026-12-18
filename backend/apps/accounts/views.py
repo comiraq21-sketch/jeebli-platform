@@ -8,6 +8,7 @@ from decimal import Decimal
 import pyotp
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.conf import settings
 from django.db import transaction
 from django.db.models import BigIntegerField, Count, DateTimeField, IntegerField, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
@@ -781,7 +782,23 @@ class AdminRiderBulkStatusView(APIView):
 
 
 class AdminMFASettingsView(APIView):
+    """Manage admin MFA without ever exposing an already-confirmed TOTP secret.
+
+    - GET: returns status only (`mfa_enabled`, `has_secret`, `mfa_enforced_by_policy`). NEVER returns `mfa_secret`.
+    - PATCH: toggles MFA (refuses disabling when ADMIN_MFA_REQUIRED=True). NEVER returns `mfa_secret`.
+    - POST:
+        * action="start_rotation": requires `current_password` and (if MFA currently enabled) `current_totp_code`.
+          Generates a new pending secret stored in cache (10 min) and returns one-time QR + manual secret.
+        * action="confirm_rotation": verifies `new_totp_code` against the pending secret, commits it atomically,
+          enables MFA, clears pending cache, and audits `ADMIN_MFA_ROTATED` (without logging any secret).
+    """
+
     permission_classes = [IsAuthenticated, IsPlatformAdmin]
+    ROTATION_CACHE_TTL = 600
+
+    @staticmethod
+    def _rotation_cache_key(user_id) -> str:
+        return f"jeebli:mfa_rotate:{user_id}"
 
     def get(self, request):
         user = request.user
@@ -789,21 +806,26 @@ class AdminMFASettingsView(APIView):
             {
                 "mfa_enabled": user.mfa_enabled,
                 "has_secret": bool(user.mfa_secret),
-                "mfa_secret": user.mfa_secret if user.mfa_enabled else "",
+                "mfa_enforced_by_policy": bool(getattr(settings, "ADMIN_MFA_REQUIRED", False)),
             }
         )
-
 
     def patch(self, request):
         serializer = AdminMFAToggleSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         enabled = serializer.validated_data["enabled"]
         user = request.user
+        if not enabled and getattr(settings, "ADMIN_MFA_REQUIRED", False):
+            raise ValidationError(
+                {"enabled": "لا يمكن إيقاف المصادقة الثنائية لأن سياسة الأمان (ADMIN_MFA_REQUIRED) مفعّلة على خادم الإنتاج."}
+            )
         before = {"mfa_enabled": user.mfa_enabled}
         if enabled and not user.mfa_secret:
-            user.mfa_secret = pyotp.random_base32()
+            raise ValidationError(
+                {"enabled": "يرجى استخدام خيار «إعادة ربط / تدوير المصادقة الثنائية» لإعداد وتأكيد الرمز الجديد."}
+            )
         user.mfa_enabled = enabled
-        user.save(update_fields=["mfa_enabled", "mfa_secret", "updated_at"])
+        user.save(update_fields=["mfa_enabled", "updated_at"])
         record_audit_log(
             actor=user,
             action="ADMIN_MFA_TOGGLED",
@@ -817,9 +839,78 @@ class AdminMFASettingsView(APIView):
             {
                 "mfa_enabled": user.mfa_enabled,
                 "has_secret": bool(user.mfa_secret),
-                "mfa_secret": user.mfa_secret if user.mfa_enabled else "",
+                "mfa_enforced_by_policy": bool(getattr(settings, "ADMIN_MFA_REQUIRED", False)),
             }
         )
+
+    def post(self, request):
+        from django.core.cache import cache
+        from apps.accounts.services import _build_totp_setup_payload
+
+        user = request.user
+        action = str(request.data.get("action") or "").strip().lower()
+
+        if action == "start_rotation":
+            current_password = str(request.data.get("current_password") or "")
+            current_totp = str(request.data.get("current_totp_code") or "").strip().replace(" ", "")
+            if not current_password or not user.check_password(current_password):
+                raise ValidationError({"current_password": "كلمة المرور الحالية غير صحيحة."})
+            if user.mfa_enabled and user.mfa_secret:
+                if not current_totp or not pyotp.TOTP(user.mfa_secret).verify(current_totp, valid_window=1):
+                    raise ValidationError({"current_totp_code": "رمز المصادقة الثنائية الحالي غير صحيح."})
+
+            pending_secret = pyotp.random_base32()
+            cache.set(self._rotation_cache_key(user.id), pending_secret, timeout=self.ROTATION_CACHE_TTL)
+
+            # Build one-time QR payload using pending_secret without mutating user.mfa_secret yet
+            tmp_user = User(
+                id=user.id,
+                phone=user.phone,
+                email=user.email,
+                full_name=user.full_name,
+                mfa_secret=pending_secret,
+            )
+            enrollment = _build_totp_setup_payload(tmp_user)
+            return api_success(
+                {
+                    "rotation_started": True,
+                    "expires_in_seconds": self.ROTATION_CACHE_TTL,
+                    **enrollment,
+                }
+            )
+
+        if action == "confirm_rotation":
+            new_totp = str(request.data.get("new_totp_code") or "").strip().replace(" ", "")
+            pending_secret = cache.get(self._rotation_cache_key(user.id))
+            if not pending_secret:
+                raise ValidationError(
+                    {"new_totp_code": "انتهت مهلة جلسة إعادة الربط (10 دقائق). يرجى البدء من جديد."}
+                )
+            if not new_totp or not pyotp.TOTP(str(pending_secret)).verify(new_totp, valid_window=1):
+                raise ValidationError({"new_totp_code": "رمز التحقق الجديد غير صحيح، يرجى المحاولة مرة أخرى."})
+
+            user.mfa_secret = str(pending_secret)
+            user.mfa_enabled = True
+            user.save(update_fields=["mfa_secret", "mfa_enabled", "updated_at"])
+            cache.delete(self._rotation_cache_key(user.id))
+            record_audit_log(
+                actor=user,
+                action="ADMIN_MFA_ROTATED",
+                entity_type="User",
+                entity_id=str(user.id),
+                after={"mfa_enabled": True, "rotated": True},
+                request=request,
+            )
+            return api_success(
+                {
+                    "rotated": True,
+                    "mfa_enabled": True,
+                    "has_secret": True,
+                    "mfa_enforced_by_policy": bool(getattr(settings, "ADMIN_MFA_REQUIRED", False)),
+                }
+            )
+
+        raise ValidationError({"action": "إجراء غير مدعوم. استخدم start_rotation أو confirm_rotation."})
 
 
 def _build_customer_queryset():

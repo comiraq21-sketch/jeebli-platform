@@ -35,19 +35,19 @@ DEFAULT_SETTLEMENT_CONFIG: dict[str, Any] = {
     "default_merchant_cycle": "WEEKLY",  # WEEKLY | MONTHLY
     "office": {
         "enabled": True,
-        "address": "بغداد - المنصور - مكتب منصة جيبلي الرئيسي",
+        "address": "بغداد — مكتب منصة جيبلي",
         "working_hours": "9:00 صباحاً — 9:00 مساءً (يومياً)",
-        "phone": "07800000000",
+        "phone": "",
     },
     "whatsapp": {
-        "enabled": True,
-        "phone": "+9647800000000",
+        "enabled": False,
+        "phone": "",
         "message_template": "مرحباً فريق مالية جيبلي، أنا المندوب {name} ({phone}) وأرغب بتوريد المبلغ المستحق ({amount} د.ع).",
     },
     "zaincash": {
-        "enabled": True,
+        "enabled": False,
         "mode": "MANUAL_RECEIPT",  # MANUAL_RECEIPT | API_AUTO
-        "wallet_number": "07800000000",
+        "wallet_number": "",
         "wallet_holder_name": "منصة جيبلي للتوصيل السريع",
         "merchant_id": "",
         "is_live": False,

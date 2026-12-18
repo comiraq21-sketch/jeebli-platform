@@ -110,6 +110,7 @@ export function AdminProfileModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label={isAr ? "إغلاق الملف الشخصي" : "Close profile"}
             style={{
               position: "absolute",
               top: "14px",
@@ -259,9 +260,10 @@ export function AdminProfileModal({
                 type="email"
                 className="form-control"
                 dir="ltr"
+                style={{ textAlign: email ? "left" : "right" }}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@jeebli.iq"
+                placeholder={isAr ? "لم يتم إدخال بريد إلكتروني (اختياري)" : "No email set (optional)"}
               />
             </div>
 
@@ -269,7 +271,13 @@ export function AdminProfileModal({
               <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", fontWeight: 700, color: "var(--text-secondary)", marginBottom: "6px" }}>
                 <Phone size={13} /> {isAr ? "رقم الهاتف (للمصادقة)" : "Phone Number"}
               </label>
-              <input className="form-control" dir="ltr" value={user.phone} disabled style={{ opacity: 0.72 }} />
+              <input
+                className="form-control"
+                dir="ltr"
+                value={user.phone}
+                disabled
+                style={{ opacity: 0.78, textAlign: "left", unicodeBidi: "plaintext" }}
+              />
             </div>
 
             <div>
@@ -477,6 +485,7 @@ export function AdminChangePasswordModal({ lang, onClose }: AdminChangePasswordM
           <button
             type="button"
             onClick={onClose}
+            aria-label={isAr ? "إغلاق الملف الشخصي" : "Close profile"}
             style={{
               position: "absolute",
               top: "14px",

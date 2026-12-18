@@ -54,7 +54,20 @@ def _is_masked_placeholder(val) -> bool:
     if not isinstance(val, str):
         return False
     stripped = val.strip()
-    return stripped == MASKED_SECRET_VALUE or (len(stripped) >= 4 and set(stripped) <= {"•", "*"})
+    if stripped == MASKED_SECRET_VALUE:
+        return True
+    if stripped.startswith(MASKED_SECRET_VALUE) and len(stripped) <= len(MASKED_SECRET_VALUE) + 4:
+        return True
+    return len(stripped) >= 4 and set(stripped) <= {"•", "*"}
+
+
+def _mask_secret_value(raw: str) -> str:
+    cleaned = raw.strip()
+    if not cleaned:
+        return ""
+    if len(cleaned) >= 8:
+        return f"{MASKED_SECRET_VALUE}{cleaned[-4:]}"
+    return MASKED_SECRET_VALUE
 
 
 def _mask_secrets_recursive(value):
@@ -62,7 +75,7 @@ def _mask_secrets_recursive(value):
         masked = {}
         for k, v in value.items():
             if _is_sensitive_key(k):
-                masked[k] = MASKED_SECRET_VALUE if (isinstance(v, str) and v.strip()) else ""
+                masked[k] = _mask_secret_value(v) if isinstance(v, str) else ""
             else:
                 masked[k] = _mask_secrets_recursive(v)
         return masked
@@ -112,7 +125,8 @@ _PUBLIC_STRIPPED_SECTIONS = {
     "onesignal",
     "internal",
 }
-_DUMMY_PHONE_RE = re.compile(r"^(\+?9647700000000|07700000000|6008)$")
+_DUMMY_PHONE_RE = re.compile(r"^(\+?9647[78]00000000|07[78]00000000|6008)$")
+_DUMMY_STORE_URL_RE = re.compile(r"id000000000", re.IGNORECASE)
 _LOCAL_URL_RE = re.compile(r"https?://(127\.0\.0\.1|localhost|192\.168\.\d+\.\d+|desktop-clqti9o)(:\d+)?", re.IGNORECASE)
 _TEST_MARKER_RE = re.compile(r"(^|\b)TEST(\b|[-_])", re.IGNORECASE)
 

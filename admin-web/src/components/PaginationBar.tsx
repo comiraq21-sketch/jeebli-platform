@@ -21,31 +21,31 @@ export function PaginationBar({
 
   return (
     <div
+      className="jeebli-pagination-bar"
       style={{
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
         flexWrap: "wrap",
-        gap: "10px",
-        padding: "10px 14px",
+        gap: "8px 12px",
+        padding: "10px 12px",
         borderRadius: "12px",
         background: "var(--bg-card-elevated)",
         border: "1px solid var(--border-subtle)",
         fontSize: "12.5px",
       }}
     >
-      <div style={{ color: "var(--text-secondary)", fontWeight: 600 }}>
-        الإجمالي: <strong style={{ color: "var(--text-primary)" }}>{total.toLocaleString("en-US")}</strong>
+      <div style={{ color: "var(--text-secondary)", fontWeight: 600, whiteSpace: "nowrap" }}>
+        الإجمالي: <strong dir="ltr" style={{ color: "var(--text-primary)", display: "inline-block" }}>{total.toLocaleString("en-US")}</strong>
         {" • "}
-        صفحة <strong style={{ color: "var(--text-primary)" }}>{page}</strong> من{" "}
-        <strong style={{ color: "var(--text-primary)" }}>{totalPages}</strong>
+        صفحة <strong dir="ltr" style={{ color: "var(--text-primary)", display: "inline-block" }}>{page}/{totalPages}</strong>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "nowrap", flexShrink: 0 }}>
         {onPageSizeChange && (
           <select
             className="form-control"
-            style={{ width: "auto", minWidth: "92px", padding: "5px 8px", fontSize: "12px" }}
+            style={{ width: "auto", minWidth: "78px", padding: "5px 6px", fontSize: "12px" }}
             value={pagination.page_size || 20}
             disabled={loading}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
@@ -60,9 +60,10 @@ export function PaginationBar({
         <button
           type="button"
           className="btn btn-ghost"
-          style={{ padding: "5px 10px", fontSize: "12px" }}
+          style={{ padding: "5px 9px", fontSize: "12px", whiteSpace: "nowrap" }}
           disabled={loading || page <= 1}
           onClick={() => onPageChange(page - 1)}
+          aria-label="الصفحة السابقة"
         >
           <ChevronRight size={14} /> السابق
         </button>
@@ -70,9 +71,10 @@ export function PaginationBar({
         <button
           type="button"
           className="btn btn-ghost"
-          style={{ padding: "5px 10px", fontSize: "12px" }}
+          style={{ padding: "5px 9px", fontSize: "12px", whiteSpace: "nowrap" }}
           disabled={loading || page >= totalPages}
           onClick={() => onPageChange(page + 1)}
+          aria-label="الصفحة التالية"
         >
           التالي <ChevronLeft size={14} />
         </button>
