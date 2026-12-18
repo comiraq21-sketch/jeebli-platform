@@ -1933,41 +1933,10 @@ export function LandingSitePage({
               </div>
             </div>
 
-            {/* Contact & Policies Column */}
+            {/* Platform Sections & Policies Column (Contact details stay exclusively on /contact) */}
             <div className="jb-footer-col-card">
-              <h4>التواصل والسياسات</h4>
-              {whatsappHref && (
-                <a
-                  href={whatsappHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="jb-footer-contact-pill"
-                >
-                  <span style={{ color: "#25D366", display: "inline-flex" }}>
-                    <WhatsAppSvg size={17} />
-                  </span>
-                  <span dir="ltr">{whatsappRaw}</span>
-                </a>
-              )}
-              {phoneVisible && (
-                <a href={`tel:${config.contact.phone}`} className="jb-footer-contact-pill">
-                  <Phone size={16} color={accent} />
-                  <span dir="ltr">{config.contact.phone}</span>
-                </a>
-              )}
-              {emailVisible && (
-                <a href={`mailto:${config.contact.email}`} className="jb-footer-contact-pill">
-                  <Mail size={16} color={accent} />
-                  <span dir="ltr">{config.contact.email}</span>
-                </a>
-              )}
-              {hoursVisible && (
-                <div className="jb-footer-contact-pill" style={{ cursor: "default" }}>
-                  <Clock size={16} color={accent} />
-                  <span>{config.contact.working_hours}</span>
-                </div>
-              )}
-              <div className="jb-footer-links" style={{ marginTop: "10px" }}>
+              <h4>أقسام المنصة</h4>
+              <div className="jb-footer-links">
                 <a
                   href={privacyHref}
                   onClick={(e) => {
