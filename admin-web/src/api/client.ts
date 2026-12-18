@@ -96,8 +96,10 @@ import type {
 } from "../types/api";
 import type {
   AdminLandingBundle,
+  AdminMaintenanceBundle,
   LandingConfig,
   LandingContactMessageRecord,
+  MaintenanceConfig,
 } from "../types/landing";
 
 const STORAGE_KEY = "jeebli_admin_auth";
@@ -2236,4 +2238,19 @@ export const api = {
         body: JSON.stringify(payload),
       }
     ),
+
+  // Global System Maintenance Mode (strictly requires `maintenance.manage`)
+  getAdminMaintenance: () => request<AdminMaintenanceBundle>("/api/v1/support/maintenance/admin/"),
+  saveAdminMaintenance: (config: MaintenanceConfig, confirm_active_orders = false) =>
+    request<{
+      saved: boolean;
+      action: string;
+      is_active: boolean;
+      schedule_active: boolean;
+      active_orders_count: number;
+      config: MaintenanceConfig;
+    }>("/api/v1/support/maintenance/admin/", {
+      method: "PUT",
+      body: JSON.stringify({ config, confirm_active_orders }),
+    }),
 };

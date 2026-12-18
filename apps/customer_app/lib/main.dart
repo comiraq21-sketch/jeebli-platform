@@ -85,7 +85,12 @@ class _JeebliCustomerAppState extends State<JeebliCustomerApp>
             );
           },
           home: backend.maintenanceMode
-              ? _JeebliMaintenanceScreen(message: backend.maintenanceMessageAr)
+              ? _JeebliMaintenanceScreen(
+                  title: backend.maintenanceTitleAr,
+                  message: backend.maintenanceMessageAr,
+                  etaIso: backend.maintenanceEtaIso,
+                  showCountdown: backend.maintenanceShowCountdown,
+                )
               : const JeebliSplashScreen(),
         );
       },
@@ -93,69 +98,168 @@ class _JeebliCustomerAppState extends State<JeebliCustomerApp>
   }
 }
 
-class _JeebliMaintenanceScreen extends StatelessWidget {
-  const _JeebliMaintenanceScreen({required this.message});
+class _JeebliMaintenanceScreen extends StatefulWidget {
+  const _JeebliMaintenanceScreen({
+    required this.title,
+    required this.message,
+    this.etaIso = '',
+    this.showCountdown = false,
+  });
+  final String title;
   final String message;
+  final String etaIso;
+  final bool showCountdown;
+
+  @override
+  State<_JeebliMaintenanceScreen> createState() => _JeebliMaintenanceScreenState();
+}
+
+class _JeebliMaintenanceScreenState extends State<_JeebliMaintenanceScreen> {
+  Timer? _timer;
+  String _countdown = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _updateCountdown();
+    if (widget.showCountdown && widget.etaIso.isNotEmpty) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) => _updateCountdown());
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _updateCountdown() {
+    if (!widget.showCountdown || widget.etaIso.isEmpty) return;
+    final target = DateTime.tryParse(widget.etaIso);
+    if (target == null) return;
+    final diff = target.difference(DateTime.now()).inSeconds;
+    if (!mounted) return;
+    if (diff <= 0) {
+      setState(() => _countdown = 'العودة خلال لحظات...');
+      return;
+    }
+    final h = (diff ~/ 3600).toString().padLeft(2, '0');
+    final m = ((diff % 3600) ~/ 60).toString().padLeft(2, '0');
+    final s = (diff % 60).toString().padLeft(2, '0');
+    setState(() => _countdown = '$h:$m:$s');
+  }
 
   @override
   Widget build(BuildContext context) {
-    final loc = JeebliLocale.instance;
     return Scaffold(
-      backgroundColor: JeebliColors.navyDark,
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 84,
-                  height: 84,
-                  decoration: BoxDecoration(
-                    color: JeebliColors.yellowBright.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: JeebliColors.yellowBright, width: 2),
-                  ),
-                  child: const Icon(
-                    Icons.build_circle_rounded,
-                    size: 46,
-                    color: JeebliColors.yellowBright,
-                  ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [Color(0xFF051433), JeebliColors.navyDark, Color(0xFF10326E)],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 420),
+                padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(28),
+                  border: const Border(top: BorderSide(color: JeebliColors.yellowBright, width: 6)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.30),
+                      blurRadius: 32,
+                      offset: const Offset(0, 14),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 20),
-                Text(
-                  loc.tr('تطبيق جيبلي في وضع الصيانة', 'Jeebli Under Maintenance'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Image.asset('assets/images/jeebli_logo.png', height: 54, fit: BoxFit.contain),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF7D6),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: JeebliColors.yellowBright),
+                      ),
+                      child: const Text(
+                        'النظام قيد الصيانة المؤقتة',
+                        style: TextStyle(
+                          color: JeebliColors.navyDark,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      widget.title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: JeebliColors.navyDark,
+                        fontSize: 23,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      widget.message,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xFF475569),
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.75,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Image.asset('assets/images/jeebli_bike.png', height: 140, fit: BoxFit.contain),
+                    if (_countdown.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: JeebliColors.yellowBright,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          _countdown,
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(
+                            color: JeebliColors.navyDark,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () => JeebliBackendService.instance.syncFromBackend(),
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('إعادة التحقق الآن', style: TextStyle(fontWeight: FontWeight.w900)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: JeebliColors.yellowBright,
+                          foregroundColor: JeebliColors.navyDark,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  message,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.8),
-                    fontSize: 14.5,
-                    height: 1.6,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton.icon(
-                  onPressed: () => JeebliBackendService.instance.syncFromBackend(),
-                  icon: const Icon(Icons.refresh_rounded),
-                  label: Text(loc.tr('إعادة التحقق الآن', 'Check Again')),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: JeebliColors.yellowBright,
-                    foregroundColor: JeebliColors.navyDark,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

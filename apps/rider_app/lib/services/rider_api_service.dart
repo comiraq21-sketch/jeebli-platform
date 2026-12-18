@@ -111,6 +111,20 @@ class RiderApiService extends ChangeNotifier {
   DateTime? _lastSuccessfulSyncAt;
   RiderErrorKind _lastSyncErrorKind = RiderErrorKind.none;
   int _consecutiveSyncFailures = 0;
+  Map<String, dynamic>? _maintenanceData;
+
+  Map<String, dynamic>? get maintenanceData => _maintenanceData;
+  bool get isUnderMaintenance => _maintenanceData?['active'] == true;
+  String get maintenanceTitle =>
+      (_maintenanceData?['title'] as String?)?.trim().isNotEmpty == true
+          ? (_maintenanceData!['title'] as String).trim()
+          : 'نطوّر تجربتكم الآن';
+  String get maintenanceMessage =>
+      (_maintenanceData?['message'] as String?)?.trim().isNotEmpty == true
+          ? (_maintenanceData!['message'] as String).trim()
+          : 'نظام جيبلي قيد الصيانة مؤقتاً لإجراء تحسينات تليق بكم. نعود إليكم قريباً بتجربة أسرع وأجمل.';
+  String get maintenanceEtaIso => (_maintenanceData?['eta_iso'] as String?) ?? '';
+  bool get maintenanceShowCountdown => _maintenanceData?['show_countdown'] == true;
 
   List<Map<String, dynamic>> get orderHistory => _orderHistory;
   List<Map<String, dynamic>> get notifications => _notifications;
@@ -226,6 +240,28 @@ class RiderApiService extends ChangeNotifier {
       kind: RiderErrorKind.serverUnreachable,
       message: 'تعذر الوصول إلى خادم جيبلي حالياً. تحقق من الاتصال وأعد المحاولة.',
     );
+  }
+
+  /// Query global single-source-of-truth maintenance endpoint (`GET /api/v1/support/public/maintenance/`).
+  Future<bool> checkMaintenanceStatus() async {
+    try {
+      final res = await _client
+          .get(Uri.parse('$baseUrl/api/v1/support/public/maintenance/'))
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+        final decoded = _tryDecodeJson(res.bodyBytes);
+        final data = decoded is Map<String, dynamic>
+            ? ((decoded['data'] as Map<String, dynamic>?) ?? decoded)
+            : null;
+        if (data != null) {
+          final wasActive = isUnderMaintenance;
+          _maintenanceData = data['active'] == true ? data : null;
+          if (wasActive != isUnderMaintenance) notifyListeners();
+          return isUnderMaintenance;
+        }
+      }
+    } catch (_) {}
+    return isUnderMaintenance;
   }
 
   /// Active server health check (`GET /health/ready/`) returning distinct connectivity state.
@@ -389,6 +425,19 @@ class RiderApiService extends ChangeNotifier {
         res = await _client
             .post(uri, headers: headers, body: jsonEncode(body ?? {}))
             .timeout(const Duration(seconds: 12));
+      }
+      if (res.statusCode == 503) {
+        final decoded503 = _tryDecodeJson(res.bodyBytes);
+        if (decoded503 is Map<String, dynamic>) {
+          final err = decoded503['error'];
+          if (err is Map<String, dynamic> && err['code'] == 'SYSTEM_MAINTENANCE') {
+            final details = err['details'];
+            if (details is Map<String, dynamic> && details['maintenance'] is Map<String, dynamic>) {
+              _maintenanceData = details['maintenance'] as Map<String, dynamic>;
+              notifyListeners();
+            }
+          }
+        }
       }
       if (res.statusCode == 401 && retry && await _refreshTokens()) {
         return _authReqEx(method, path, body: body, retry: false);

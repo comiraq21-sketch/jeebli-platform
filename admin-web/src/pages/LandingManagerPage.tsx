@@ -19,17 +19,22 @@ import {
   Smartphone,
   Trash2,
   Upload,
+  Wrench,
 } from "lucide-react";
 
 import { api } from "../api/client";
+import { hasPermission } from "../auth/permissions";
+import type { AdminUser } from "../types/api";
 import type {
   AdminLandingBundle,
+  AdminMaintenanceBundle,
   LandingConfig,
   LandingContactMessageRecord,
 } from "../types/landing";
+import { MaintenanceManagerPanel } from "../components/MaintenanceManagerPanel";
 import { LandingSitePage } from "./LandingSitePage";
 
-type ManagerTab = "content" | "downloads" | "contact" | "messages" | "versions";
+type ManagerTab = "content" | "downloads" | "contact" | "messages" | "versions" | "maintenance";
 
 const SECTION_LABELS: Record<string, string> = {
   hero: "القسم الرئيسي (Hero)",
@@ -50,8 +55,10 @@ const ACTION_LABELS: Record<string, string> = {
   LANDING_MESSAGE_UPDATED: "تحديث حالة رسالة تواصل",
 };
 
-export function LandingManagerPage() {
+export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
+  const canManageMaintenance = hasPermission(user, "maintenance.manage");
   const [bundle, setBundle] = useState<AdminLandingBundle | null>(null);
+  const [maintenanceState, setMaintenanceState] = useState<AdminMaintenanceBundle | null>(null);
   const [draft, setDraft] = useState<LandingConfig | null>(null);
   const [messages, setMessages] = useState<LandingContactMessageRecord[]>([]);
   const [msgCounts, setMsgCounts] = useState({ total: 0, new: 0, read: 0, replied: 0 });
@@ -82,6 +89,9 @@ export function LandingManagerPage() {
       setDraft(structuredClone(cfgRes.draft));
       setMessages(msgRes.items);
       setMsgCounts(msgRes.counts);
+      if (canManageMaintenance) {
+        api.getAdminMaintenance().then(setMaintenanceState).catch(() => {});
+      }
     } catch (e) {
       showToast("error", e instanceof Error ? e.message : "تعذر تحميل إعدادات إدارة الصفحة.");
     } finally {
@@ -305,6 +315,20 @@ export function LandingManagerPage() {
           </div>
 
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+            {canManageMaintenance && (
+              <button
+                type="button"
+                className={maintenanceState?.is_active ? "btn btn-danger" : "btn btn-ghost"}
+                onClick={() => setTab("maintenance")}
+              >
+                <Wrench size={15} />
+                <span>
+                  {maintenanceState?.is_active
+                    ? "وضع النظام قيد الصيانة (مفعّل)"
+                    : "وضع النظام قيد الصيانة"}
+                </span>
+              </button>
+            )}
             <a
               href={liveSiteUrl}
               target="_blank"
@@ -378,6 +402,16 @@ export function LandingManagerPage() {
               { id: "contact", label: "بيانات وصفحة تواصل معنا" },
               { id: "messages", label: `رسائل التواصل (${msgCounts.new} جديدة)` },
               { id: "versions", label: `النسخ وسجل التدقيق (${bundle.versions.length})` },
+              ...(canManageMaintenance
+                ? [
+                    {
+                      id: "maintenance" as const,
+                      label: maintenanceState?.is_active
+                        ? "وضع النظام قيد الصيانة (مفعّل)"
+                        : "وضع النظام قيد الصيانة",
+                    },
+                  ]
+                : []),
             ] as const
           ).map((t) => (
             <button
@@ -1216,6 +1250,14 @@ export function LandingManagerPage() {
               )}
             </div>
           </div>
+        )}
+
+        {/* ==================== TAB 6: Global Maintenance Mode (Permission-Gated) ==================== */}
+        {tab === "maintenance" && canManageMaintenance && (
+          <MaintenanceManagerPanel
+            onToast={showToast}
+            onStatusChanged={setMaintenanceState}
+          />
         )}
       </section>
     </div>

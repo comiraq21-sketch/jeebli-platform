@@ -422,12 +422,16 @@ class PublicLandingConfigView(APIView):
     authentication_classes = []
 
     def get(self, request):
+        from apps.support.maintenance import build_public_maintenance_payload
+
         cached = cache.get(LANDING_CACHE_KEY)
         if not isinstance(cached, dict):
             cfg, ver = _load_published_config()
             cached = {"version": ver, "config": _enrich_with_qr(cfg)}
             cache.set(LANDING_CACHE_KEY, cached, timeout=300)
-        resp = api_success(cached)
+        payload = dict(cached)
+        payload["maintenance"] = build_public_maintenance_payload()
+        resp = api_success(payload)
         resp["Cache-Control"] = "no-cache, must-revalidate"
         return resp
 

@@ -197,3 +197,57 @@ export interface AdminLandingBundle {
   audit_logs: LandingAuditEntry[];
   unread_messages_count: number;
 }
+
+export interface MaintenanceConfig {
+  enabled: boolean;
+  title: string;
+  message: string;
+  image_url: string;
+  logo_url: string;
+  show_eta: boolean;
+  show_countdown: boolean;
+  eta_iso: string;
+  schedule_enabled: boolean;
+  schedule_start_iso: string;
+  schedule_end_iso: string;
+  auto_disable_on_end: boolean;
+  contact_whatsapp: string;
+  contact_email: string;
+  contact_button_label: string;
+  social_links: {
+    instagram: string;
+    facebook: string;
+    telegram: string;
+    tiktok: string;
+  };
+  retry_after_seconds: number;
+}
+
+export interface PublicMaintenancePayload {
+  active: boolean;
+  title: string;
+  message: string;
+  image_url: string;
+  logo_url: string;
+  show_eta: boolean;
+  show_countdown: boolean;
+  eta_iso: string;
+  retry_after_seconds: number;
+  contact_whatsapp: string;
+  contact_email: string;
+  contact_button_label: string;
+  social_links: Record<string, string>;
+  timezone: string;
+}
+
+export interface AdminMaintenanceBundle {
+  is_active: boolean;
+  schedule_active: boolean;
+  retry_after_seconds: number;
+  active_orders_count: number;
+  server_time_iso: string;
+  timezone: string;
+  config: MaintenanceConfig;
+  public_preview: PublicMaintenancePayload;
+  audit_logs: LandingAuditEntry[];
+}

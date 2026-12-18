@@ -34,6 +34,11 @@ from apps.support.landing_views import (
     PublicLandingConfigView,
     PublicLandingContactSubmitView,
 )
+from apps.support.maintenance import (
+    AdminMaintenanceView,
+    PublicMaintenanceGateView,
+    PublicMaintenanceStatusView,
+)
 from apps.support.system_settings_views import (
     AdminBackupDeleteView,
     AdminBackupDownloadView,
@@ -81,6 +86,9 @@ urlpatterns = [
     path("public/content-bundle/", PublicContentBundleView.as_view(), name="public-content-bundle"),
     path("public/landing/", PublicLandingConfigView.as_view(), name="public-landing-config"),
     path("public/landing/contact/", PublicLandingContactSubmitView.as_view(), name="public-landing-contact"),
+    path("public/maintenance/", PublicMaintenanceStatusView.as_view(), name="public-maintenance-status"),
+    path("public/maintenance/gate/", PublicMaintenanceGateView.as_view(), name="public-maintenance-gate"),
+    path("maintenance/admin/", AdminMaintenanceView.as_view(), name="admin-maintenance-config"),
     path("landing/admin/config/", AdminLandingConfigView.as_view(), name="admin-landing-config"),
     path("landing/admin/publish/", AdminLandingPublishView.as_view(), name="admin-landing-publish"),
     path("landing/admin/rollback/", AdminLandingRollbackView.as_view(), name="admin-landing-rollback"),

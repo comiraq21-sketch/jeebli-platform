@@ -539,7 +539,7 @@ export function App() {
           />
         );
       case "landing":
-        return <LandingManagerPage />;
+        return <LandingManagerPage user={user} />;
       case "cms":
         return <CmsPage />;
       case "reports":

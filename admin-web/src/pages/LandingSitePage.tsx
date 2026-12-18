@@ -31,7 +31,8 @@ import {
 
 import "../styles/landing.css";
 import { DownloadAppsModal } from "../components/DownloadAppsModal";
-import type { LandingConfig } from "../types/landing";
+import { MaintenanceScreen } from "../components/MaintenanceScreen";
+import type { LandingConfig, PublicMaintenancePayload } from "../types/landing";
 
 interface LandingSitePageProps {
   initialPath?: "/" | "/contact";
@@ -84,6 +85,7 @@ export function LandingSitePage({
   onExitPreview,
 }: LandingSitePageProps) {
   const [config, setConfig] = useState<LandingConfig | null>(previewConfig);
+  const [maintenance, setMaintenance] = useState<PublicMaintenancePayload | null>(null);
   const [loading, setLoading] = useState(!previewConfig);
   const [route, setRoute] = useState<"/" | "/contact">(
     initialPath ?? (window.location.pathname.startsWith("/contact") ? "/contact" : "/")
@@ -117,6 +119,9 @@ export function LandingSitePage({
       .then((json) => {
         if (!cancelled && json?.data?.config) {
           setConfig(json.data.config as LandingConfig);
+        }
+        if (!cancelled && json?.data?.maintenance) {
+          setMaintenance(json.data.maintenance as PublicMaintenancePayload);
         }
       })
       .catch(() => {})
@@ -289,6 +294,15 @@ export function LandingSitePage({
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (!previewConfig && maintenance?.active) {
+    return (
+      <MaintenanceScreen
+        maintenance={maintenance}
+        onRetry={() => window.location.reload()}
+      />
+    );
   }
 
   if (loading || !config) {

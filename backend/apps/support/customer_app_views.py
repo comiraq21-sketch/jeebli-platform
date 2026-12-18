@@ -250,6 +250,9 @@ def build_unified_public_settings(request) -> dict:
         "resend_cooldown_seconds": int(ops.get("otp_resend_cooldown_seconds") or 60),
     }
 
+    from apps.support.maintenance import build_public_maintenance_payload
+
+    maintenance_payload = build_public_maintenance_payload()
     app_versions = {
         "package_name": "com.jeebli.customer_app",
         "android_min_version": "1.0.1",
@@ -257,7 +260,8 @@ def build_unified_public_settings(request) -> dict:
         "ios_min_version": "1.0.1",
         "ios_latest_version": "1.0.1",
         "force_update": bool(mob.get("force_update", False)),
-        "maintenance_mode": bool(mob.get("maintenance_mode", False)),
+        "maintenance_mode": bool(maintenance_payload["active"] or mob.get("maintenance_mode", False)),
+        "maintenance": maintenance_payload,
         "android_store_url": "https://play.google.com/store/apps/details?id=com.jeebli.customer_app",
         "ios_store_url": "",
     }
@@ -622,6 +626,7 @@ class PublicCustomerAppBootstrapView(APIView):
         return api_success(
             {
                 "config": safe_cfg,
+                "maintenance": unified["app_versions"]["maintenance"],
                 "stores": stores_list,
                 "cities": cities_list,
                 "server_time": timezone.now().isoformat(),

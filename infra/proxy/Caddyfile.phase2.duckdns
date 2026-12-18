@@ -40,6 +40,7 @@
 }
 
 # 1. Public Root Landing Website (https://jeebli.duckdns.org & /contact)
+# Uses forward_auth to return true HTTP 503 + Retry-After + X-Robots-Tag: noindex during maintenance
 jeebli.duckdns.org {
 	import security_headers_web
 
@@ -54,14 +55,24 @@ jeebli.duckdns.org {
 		file_server
 	}
 
-	@public_landing_api path /api/v1/support/public/landing /api/v1/support/public/landing/*
+	@public_landing_api path /api/v1/support/public/landing /api/v1/support/public/landing/* /api/v1/support/public/maintenance /api/v1/support/public/maintenance/*
 	handle @public_landing_api {
 		reverse_proxy backend:8000 {
 			header_up X-Forwarded-Proto https
 		}
 	}
 
+	@static_assets path /assets/* /jeebli-logo.png /jeebli-bike.png /favicon.ico /sw.js
+	handle @static_assets {
+		reverse_proxy admin_web:8080
+	}
+
 	handle {
+		forward_auth backend:8000 {
+			uri /api/v1/support/public/maintenance/gate/
+			header_up Host jeebli.duckdns.org
+			header_up X-Forwarded-Proto https
+		}
 		reverse_proxy admin_web:8080
 	}
 }

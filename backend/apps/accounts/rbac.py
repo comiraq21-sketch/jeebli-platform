@@ -95,6 +95,7 @@ DEFAULT_PERMISSIONS: list[tuple[str, str, str, str]] = [
     ("settings.invoice", "settings", "تخصيص تصميم الفواتير ورفع شعار الشركة", "Customize invoices & upload company logo"),
     ("settings.backups", "settings", "إنشاء وتحميل وحذف النسخ الاحتياطية لقاعدة البيانات", "Create, download & delete DB backups"),
     ("settings.server", "settings", "فحص السيرفر والاتصال وتعديل إعدادات الخادم", "Inspect server health & edit server endpoints"),
+    ("maintenance.manage", "settings", "إدارة وضع الصيانة", "Manage global system maintenance mode"),
 ]
 
 ALL_PERMISSION_CODES: list[str] = [p[0] for p in DEFAULT_PERMISSIONS]

@@ -764,11 +764,31 @@ class JeebliBackendService extends ChangeNotifier {
     return s is Map<String, dynamic> ? s : const {};
   }
 
-  // Branding & Maintenance
-  bool get maintenanceMode => _sec('branding')['maintenanceMode'] == true;
+  // Branding & Unified Global Maintenance (Single Source of Truth)
+  Map<String, dynamic> get maintenancePayload {
+    final av = _sec('app_versions');
+    if (av['maintenance'] is Map<String, dynamic>) {
+      return av['maintenance'] as Map<String, dynamic>;
+    }
+    return const {};
+  }
+
+  bool get maintenanceMode =>
+      maintenancePayload['active'] == true ||
+      _sec('app_versions')['maintenance_mode'] == true ||
+      _sec('branding')['maintenanceMode'] == true;
+  String get maintenanceTitleAr =>
+      (maintenancePayload['title'] as String?)?.trim().isNotEmpty == true
+          ? (maintenancePayload['title'] as String).trim()
+          : 'نطوّر تجربتكم الآن';
   String get maintenanceMessageAr =>
-      (_sec('branding')['maintenanceMessageAr'] as String?) ??
-      'نجري حالياً صيانة سريعة لتحسين تجربتكم في جيبلي. سنعود للعمل خلال دقائق.';
+      (maintenancePayload['message'] as String?)?.trim().isNotEmpty == true
+          ? (maintenancePayload['message'] as String).trim()
+          : (_sec('branding')['maintenanceMessageAr'] as String?) ??
+              'نظام جيبلي قيد الصيانة مؤقتاً لإجراء تحسينات تليق بكم. نعود إليكم قريباً بتجربة أسرع وأجمل. شكراً لصبركم وثقتكم بنا.';
+  String get maintenanceEtaIso => (maintenancePayload['eta_iso'] as String?) ?? '';
+  bool get maintenanceShowCountdown => maintenancePayload['show_countdown'] == true;
+  bool get maintenanceShowEta => maintenancePayload['show_eta'] == true;
   bool get forceUpdateEnabled => _sec('branding')['forceUpdateEnabled'] == true;
   String get forceUpdateMessageAr =>
       (_sec('branding')['forceUpdateMessageAr'] as String?) ??

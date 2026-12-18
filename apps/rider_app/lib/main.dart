@@ -76,6 +76,7 @@ class _RiderBootstrapGateState extends State<_RiderBootstrapGate> {
 
   Future<void> _init() async {
     await Future.wait([
+      RiderApiService.instance.checkMaintenanceStatus(),
       RiderApiService.instance.restoreSession(),
       Future<void>.delayed(const Duration(milliseconds: 700)),
     ]);
@@ -142,9 +143,167 @@ class _RiderBootstrapGateState extends State<_RiderBootstrapGate> {
 
     return AnimatedBuilder(
       animation: RiderApiService.instance,
-      builder: (_, __) => RiderApiService.instance.isLoggedIn
-          ? const RiderDashboardScreen()
-          : const RiderLoginScreen(),
+      builder: (_, __) {
+        if (RiderApiService.instance.isUnderMaintenance) {
+          return const _RiderMaintenanceScreen();
+        }
+        return RiderApiService.instance.isLoggedIn
+            ? const RiderDashboardScreen()
+            : const RiderLoginScreen();
+      },
+    );
+  }
+}
+
+class _RiderMaintenanceScreen extends StatefulWidget {
+  const _RiderMaintenanceScreen();
+
+  @override
+  State<_RiderMaintenanceScreen> createState() => _RiderMaintenanceScreenState();
+}
+
+class _RiderMaintenanceScreenState extends State<_RiderMaintenanceScreen> {
+  Timer? _timer;
+  String _countdown = '';
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateCountdown();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _updateCountdown());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _updateCountdown() {
+    final svc = RiderApiService.instance;
+    if (!svc.maintenanceShowCountdown || svc.maintenanceEtaIso.isEmpty) return;
+    final target = DateTime.tryParse(svc.maintenanceEtaIso);
+    if (target == null || !mounted) return;
+    final diff = target.difference(DateTime.now()).inSeconds;
+    if (diff <= 0) {
+      setState(() => _countdown = 'العودة خلال لحظات...');
+      return;
+    }
+    final h = (diff ~/ 3600).toString().padLeft(2, '0');
+    final m = ((diff % 3600) ~/ 60).toString().padLeft(2, '0');
+    final s = (diff % 60).toString().padLeft(2, '0');
+    setState(() => _countdown = '$h:$m:$s');
+  }
+
+  Future<void> _retry() async {
+    setState(() => _checking = true);
+    await RiderApiService.instance.checkMaintenanceStatus();
+    if (!RiderApiService.instance.isUnderMaintenance) {
+      await RiderApiService.instance.restoreSession();
+    }
+    if (mounted) setState(() => _checking = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final svc = RiderApiService.instance;
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [_kNavyDeep, _kNavy, _kNavyLight],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 420),
+                padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(28),
+                  border: const Border(top: BorderSide(color: _kYellow, width: 6)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.30),
+                      blurRadius: 32,
+                      offset: const Offset(0, 14),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Image.asset('assets/images/jeebli_logo.png', height: 52, fit: BoxFit.contain),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: _kYellowSoft,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: _kYellow),
+                      ),
+                      child: const Text(
+                        'النظام قيد الصيانة المؤقتة',
+                        style: TextStyle(fontFamily: 'Cairo', color: _kNavy, fontSize: 12.5, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      svc.maintenanceTitle,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontFamily: 'Cairo', color: _kNavy, fontSize: 22, fontWeight: FontWeight.w900),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      svc.maintenanceMessage,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontFamily: 'Cairo', color: Color(0xFF475569), fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.75),
+                    ),
+                    const SizedBox(height: 16),
+                    Image.asset('assets/images/jeebli_bike.png', height: 136, fit: BoxFit.contain),
+                    if (_countdown.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                        decoration: BoxDecoration(color: _kYellow, borderRadius: BorderRadius.circular(999)),
+                        child: Text(
+                          _countdown,
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(fontFamily: 'Cairo', color: _kNavy, fontSize: 18, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: _checking ? null : _retry,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: Text(
+                          _checking ? 'جارٍ التحقق...' : 'إعادة التحقق الآن',
+                          style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _kYellow,
+                          foregroundColor: _kNavy,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

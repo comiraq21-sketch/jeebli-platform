@@ -5,7 +5,9 @@ import { BranchOverviewDashboard } from "../components/BranchOverviewDashboard";
 import { OwnerOverviewDashboard } from "../components/OwnerOverviewDashboard";
 import { InteractiveMap, type SearchHighlightTarget } from "../components/InteractiveMap";
 import { PortalMapControls, type PortalMapPlace } from "../components/PortalMapControls";
+import { MaintenanceScreen } from "../components/MaintenanceScreen";
 import type { MapBranchMarker } from "../types/api";
+import type { PublicMaintenancePayload } from "../types/landing";
 import {
   AlertCircle,
   ChefHat,
@@ -347,7 +349,34 @@ function playMerchantOrderAlertSound(): void {
   }
 }
 
-export const RestaurantPortalPage: React.FC<{ onBackToAdmin?: () => void }> = () => {
+export const RestaurantPortalPage: React.FC<{ onBackToAdmin?: () => void }> = (props) => {
+  const [maintenance, setMaintenance] = useState<PublicMaintenancePayload | null>(null);
+
+  const checkMaintenance = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/support/public/maintenance/`, { cache: "no-store" });
+      const json = await res.json().catch(() => null);
+      const data = json?.data as PublicMaintenancePayload | undefined;
+      if (data) setMaintenance(data.active ? data : null);
+    } catch {
+      // ignore transient check failure
+    }
+  }, []);
+
+  useEffect(() => {
+    void checkMaintenance();
+    const t = window.setInterval(() => void checkMaintenance(), 30000);
+    return () => window.clearInterval(t);
+  }, [checkMaintenance]);
+
+  if (maintenance?.active) {
+    return <MaintenanceScreen maintenance={maintenance} onRetry={() => void checkMaintenance()} />;
+  }
+
+  return <RestaurantPortalInner {...props} />;
+};
+
+const RestaurantPortalInner: React.FC<{ onBackToAdmin?: () => void }> = () => {
   const [auth, setAuth] = useState<PortalAuth | null>(() => getStoredPortalAuth());
   const [selectedStoreId, setSelectedStoreId] = useState<string>("");
   const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
