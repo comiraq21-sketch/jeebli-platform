@@ -49,7 +49,7 @@ def default_landing_config() -> dict:
             "logo_alt": "شعار منصة جيبلي للتوصيل في العراق",
             "rider_image_url": "/jeebli-bike.png",
             "rider_alt": "سائق توصيل منصة جيبلي على دراجة التوصيل الصفراء",
-            "og_image_url": "/jeebli-og-1200x630.png",
+            "og_image_url": "/jeebli-og-share.jpg",
             "primary_color": "#0A2351",
             "secondary_color": "#061635",
             "accent_color": "#FFC700",

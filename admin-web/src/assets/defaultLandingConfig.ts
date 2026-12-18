@@ -14,7 +14,7 @@ export const DEFAULT_INSTANT_LANDING_CONFIG: LandingConfig = {
     logo_alt: "شعار منصة جيبلي للتوصيل في العراق",
     rider_image_url: "/jeebli-bike.webp",
     rider_alt: "سائق توصيل منصة جيبلي على دراجة التوصيل الصفراء",
-    og_image_url: "/jeebli-og-1200x630.png",
+    og_image_url: "/jeebli-og-share.jpg",
     primary_color: "#0A2351",
     secondary_color: "#061635",
     accent_color: "#FFC700",

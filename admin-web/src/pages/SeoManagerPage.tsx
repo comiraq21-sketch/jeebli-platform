@@ -423,7 +423,7 @@ export function SeoManagerPage() {
   const previewUrl = `${base}${previewPath}`;
   const previewTitle = editingPageSeo.title || draft.default_title;
   const previewDesc = editingPageSeo.description || draft.default_description;
-  const previewOgImg = editingPageSeo.og_image_url || draft.default_og_image_url || "/jeebli-og-1200x630.png";
+  const previewOgImg = editingPageSeo.og_image_url || draft.default_og_image_url || "/jeebli-og-share.jpg";
   const selectedPageRecord: PublicSitePageRecord | undefined = bundle.pages.find((p) => p.id === selectedPageKey);
 
   return (

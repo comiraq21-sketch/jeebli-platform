@@ -490,7 +490,7 @@ class PublicSiteSSRView(View):
             title = (sec.get("title") or landing_cfg.get("seo", {}).get("title") or seo_cfg["default_title"]).strip()
             description = (sec.get("description") or landing_cfg.get("seo", {}).get("description") or seo_cfg["default_description"]).strip()
             canonical = (sec.get("canonical") or f"{base}/").strip()
-            og_img = _absolute_url(base, sec.get("og_image_url") or seo_cfg.get("default_og_image_url") or "/jeebli-og-1200x630.png")
+            og_img = _absolute_url(base, sec.get("og_image_url") or seo_cfg.get("default_og_image_url") or "/jeebli-og-share.jpg")
             og_alt = (sec.get("og_image_alt") or seo_cfg.get("default_og_image_alt") or title).strip()
             allow_index = bool(sec.get("index", True))
             allow_follow = bool(sec.get("follow", True))
@@ -500,7 +500,7 @@ class PublicSiteSSRView(View):
             title = (sec.get("title") or f"تواصل معنا | {seo_cfg.get('site_name_ar', 'جيبلي')} {seo_cfg.get('site_name_en', 'JEEBLI')}").strip()
             description = (sec.get("description") or landing_cfg.get("contact", {}).get("subtitle") or seo_cfg["default_description"]).strip()
             canonical = (sec.get("canonical") or f"{base}/contact").strip()
-            og_img = _absolute_url(base, sec.get("og_image_url") or seo_cfg.get("default_og_image_url") or "/jeebli-og-1200x630.png")
+            og_img = _absolute_url(base, sec.get("og_image_url") or seo_cfg.get("default_og_image_url") or "/jeebli-og-share.jpg")
             og_alt = (sec.get("og_image_alt") or seo_cfg.get("default_og_image_alt") or title).strip()
             allow_index = bool(sec.get("index", True))
             allow_follow = bool(sec.get("follow", True))
@@ -522,7 +522,7 @@ class PublicSiteSSRView(View):
                     active_page.seo_og_image_url
                     or active_page.cover_image_url
                     or seo_cfg.get("default_og_image_url")
-                    or "/jeebli-og-1200x630.png",
+                    or "/jeebli-og-share.jpg",
                 )
                 og_alt = (active_page.seo_og_image_alt or active_page.cover_image_alt or active_page.h1_title).strip()
                 allow_index = bool(active_page.seo_index)
@@ -533,7 +533,7 @@ class PublicSiteSSRView(View):
                 title = f"الصفحة غير موجودة (404) | {seo_cfg.get('site_name_ar', 'جيبلي')} {seo_cfg.get('site_name_en', 'JEEBLI')}"
                 description = "الصفحة المطلوبة غير موجودة على منصة جيبلي."
                 canonical = f"{base}{route_path}"
-                og_img = _absolute_url(base, seo_cfg.get("default_og_image_url") or "/jeebli-og-1200x630.png")
+                og_img = _absolute_url(base, seo_cfg.get("default_og_image_url") or "/jeebli-og-share.jpg")
                 og_alt = title
                 allow_index = False
                 allow_follow = False
@@ -615,7 +615,7 @@ class PublicSiteSSRView(View):
                 "site_url": base,
                 "site_name_ar": seo_cfg.get("site_name_ar", "جيبلي"),
                 "site_name_en": seo_cfg.get("site_name_en", "JEEBLI"),
-                "default_og_image_url": seo_cfg.get("default_og_image_url", "/jeebli-og-1200x630.png"),
+                "default_og_image_url": seo_cfg.get("default_og_image_url", "/jeebli-og-share.jpg"),
                 "home_seo": seo_cfg.get("home_seo", {}),
                 "contact_seo": seo_cfg.get("contact_seo", {}),
                 "tracking": seo_cfg.get("tracking", {}),
@@ -659,6 +659,8 @@ class PublicSiteSSRView(View):
   <meta property="og:description" content="{html_lib.escape(description, quote=True)}" />
   <meta property="og:url" content="{html_lib.escape(canonical, quote=True)}" />
   <meta property="og:image" content="{html_lib.escape(og_img, quote=True)}" />
+  <meta property="og:image:secure_url" content="{html_lib.escape(og_img, quote=True)}" />
+  <meta property="og:image:type" content="{'image/jpeg' if og_img.lower().endswith(('.jpg', '.jpeg')) else ('image/webp' if og_img.lower().endswith('.webp') else 'image/png')}" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="{html_lib.escape(og_alt, quote=True)}" />

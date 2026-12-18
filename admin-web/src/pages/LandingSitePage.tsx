@@ -407,7 +407,7 @@ export function LandingSitePage({
     let pageTitle = seoMeta?.home_seo?.title || config.seo.title || `${config.brand.name_ar} | ${config.brand.name_en}`;
     let pageDesc = seoMeta?.home_seo?.description || config.seo.description;
     let pageCanon = `${canonicalBase}/`;
-    let pageOgImg = seoMeta?.home_seo?.og_image_url || seoMeta?.default_og_image_url || config.brand.og_image_url || "/jeebli-og-1200x630.png";
+    let pageOgImg = seoMeta?.home_seo?.og_image_url || seoMeta?.default_og_image_url || config.brand.og_image_url || "/jeebli-og-share.jpg";
     let robotsContent = `${seoMeta?.home_seo?.index === false ? "noindex" : "index"}, ${seoMeta?.home_seo?.follow === false ? "nofollow" : "follow"}`;
 
     if (isNotFound) {

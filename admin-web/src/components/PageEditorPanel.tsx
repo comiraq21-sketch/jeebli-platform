@@ -41,7 +41,7 @@ function makeEmptyDraft(): PublicSitePageDraft {
     seo_title: "",
     seo_description: "",
     seo_canonical: "",
-    seo_og_image_url: "/jeebli-og-1200x630.png",
+    seo_og_image_url: "/jeebli-og-share.jpg",
     seo_og_image_alt: "",
     seo_index: true,
     seo_follow: true,
