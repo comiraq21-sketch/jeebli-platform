@@ -12,6 +12,7 @@ export interface LandingCardItem {
 
 export interface LandingStepItem {
   step_number: string;
+  icon?: string;
   title: string;
   description: string;
 }
@@ -66,6 +67,8 @@ export interface LandingConfig {
   };
   navbar: {
     download_button_label: string;
+    show_phone_desktop?: boolean;
+    phone_label?: string;
     links: LandingNavLink[];
   };
   section_order: string[];
@@ -73,8 +76,20 @@ export interface LandingConfig {
   hero: {
     badge: string;
     title: string;
+    title_line1?: string;
+    title_line2?: string;
+    title_line3_accent?: string;
+    title_line3_navy?: string;
     subtitle: string;
     highlights: string[];
+    floating_cards?: {
+      on_the_way_title: string;
+      on_the_way_sub: string;
+      pickup_title: string;
+      pickup_sub: string;
+      rider_near_title: string;
+      rider_near_sub: string;
+    };
   };
   about: {
     title: string;
@@ -83,16 +98,19 @@ export interface LandingConfig {
     points: string[];
   };
   services: {
+    badge?: string;
     title: string;
     subtitle: string;
     items: LandingCardItem[];
   };
   features: {
+    badge?: string;
     title: string;
     subtitle: string;
     items: LandingCardItem[];
   };
   how_it_works: {
+    badge?: string;
     title: string;
     subtitle: string;
     steps: LandingStepItem[];

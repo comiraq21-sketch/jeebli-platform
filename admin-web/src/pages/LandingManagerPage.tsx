@@ -1057,6 +1057,17 @@ export function LandingManagerPage() {
               <label className="form-label">وصف صفحة التواصل</label>
               <textarea className="textarea-field" rows={2} value={draft.contact.subtitle} onChange={(e) => updateDraft((d) => { d.contact.subtitle = e.target.value; })} />
             </div>
+
+            <div style={{ marginTop: "14px", padding: "12px 14px", borderRadius: "12px", border: "1px solid var(--border-color)" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: "10px", fontWeight: 700, fontSize: "13.5px", cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={draft.navbar.show_phone_desktop !== false}
+                  onChange={(e) => updateDraft((d) => { d.navbar.show_phone_desktop = e.target.checked; })}
+                />
+                <span>إظهار رقم «خدمة العملاء» في الشريط العلوي على الكمبيوتر فقط (مخفي تلقائياً على شاشات الهاتف لحماية الشعار ومنع الازدحام)</span>
+              </label>
+            </div>
           </div>
         )}
 
