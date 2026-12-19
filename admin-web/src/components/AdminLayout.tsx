@@ -1027,8 +1027,8 @@ export function AdminLayout({
                       <div style={{ fontWeight: 800, fontSize: "13.5px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                         {user.full_name || user.phone}
                       </div>
-                      <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.75)" }}>
-                        {user.email || user.phone}
+                      <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.75)", direction: "ltr", textAlign: "right" }}>
+                        {user.email || (user.phone.length > 6 ? `${user.phone.slice(0, 5)}•••••${user.phone.slice(-3)}` : "••••")}
                       </div>
                     </div>
                   </div>

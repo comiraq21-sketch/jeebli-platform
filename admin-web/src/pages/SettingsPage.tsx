@@ -1504,11 +1504,26 @@ export function SettingsPage({
             )}
           </section>
 
-          <section className="panel-card">
+          <details className="panel-card" style={{ padding: "14px 18px" }}>
+            <summary
+              style={{
+                cursor: "pointer",
+                fontWeight: 800,
+                fontSize: "14px",
+                color: "var(--text-primary)",
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                listStyle: "none",
+              }}
+            >
+              <Wifi size={18} color="#FFC700" />
+              <span>إعدادات الربط التقنية المتقدمة (مقيّدة للمالك — اضغط للعرض عند الحاجة)</span>
+            </summary>
+            <div style={{ marginTop: "14px" }}>
             <div className="panel-header" style={{ flexWrap: "wrap", gap: "8px" }}>
               <h3 className="panel-title">
-                <Wifi size={18} color="#FFC700" />
-                <span>نقاط الاتصال، الخرائط، وبوابة الرسائل والـ Webhook</span>
+                <span>نقاط الاتصال، الخرائط، وبوابة الرسائل</span>
               </h3>
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                 {serverStatus?.cloud && (
@@ -1671,7 +1686,8 @@ export function SettingsPage({
                 />
               </div>
             </div>
-          </section>
+            </div>
+          </details>
         </div>
       )}
 

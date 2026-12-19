@@ -1474,7 +1474,7 @@ export function RegionsManagementPanel({
     else errs.districts = dRes.reason instanceof Error ? dRes.reason.message : "تعذر تحميل الأقضية.";
 
     if (gRes.status === "fulfilled") setGeofences(gRes.value);
-    else errs.geofences = gRes.reason instanceof Error ? gRes.reason.message : "تعذر تحميل Geofences.";
+    else errs.geofences = gRes.reason instanceof Error ? gRes.reason.message : "تعذر تحميل المناطق الجغرافية.";
 
     if (aRes.status === "fulfilled") setAddresses(aRes.value);
     else errs.addresses = aRes.reason instanceof Error ? aRes.reason.message : "تعذر تحميل العناوين.";
@@ -1494,7 +1494,7 @@ export function RegionsManagementPanel({
       <div className="panel-header">
         <h3 className="panel-title">
           <Globe size={18} color="#FFC700" />
-          <span>إدارة المناطق الجغرافية الكاملة (مدن، أقضية، Geofences، عناوين، مواقع محفوظة)</span>
+          <span>إدارة المناطق الجغرافية الكاملة (مدن، أقضية، مناطق جغرافية، عناوين، مواقع محفوظة)</span>
         </h3>
         <button type="button" className="btn btn-ghost" onClick={() => void loadRegions()}>
           <RefreshCw size={14} /> تحديث
@@ -1504,7 +1504,7 @@ export function RegionsManagementPanel({
       <div className="drawer-tabs">
         <button className={`drawer-tab ${tab === "cities" ? "active" : ""}`} onClick={() => setTab("cities")}>المدن ({cities.length})</button>
         <button className={`drawer-tab ${tab === "districts" ? "active" : ""}`} onClick={() => setTab("districts")}>الأقضية ({districts.length})</button>
-        <button className={`drawer-tab ${tab === "geofences" ? "active" : ""}`} onClick={() => setTab("geofences")}>Geofences ({geofences.length})</button>
+        <button className={`drawer-tab ${tab === "geofences" ? "active" : ""}`} onClick={() => setTab("geofences")}>المناطق الجغرافية ({geofences.length})</button>
         <button className={`drawer-tab ${tab === "addresses" ? "active" : ""}`} onClick={() => setTab("addresses")}>العناوين ({addresses.length})</button>
         <button className={`drawer-tab ${tab === "saved" ? "active" : ""}`} onClick={() => setTab("saved")}>المواقع المحفوظة ({savedLocations.length})</button>
       </div>

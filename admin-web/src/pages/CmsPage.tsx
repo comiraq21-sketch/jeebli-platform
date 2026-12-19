@@ -551,10 +551,6 @@ export function CmsPage() {
       )}
 
       {/* Top 4 Executive KPI Cards */}
-      <CmsUnifiedMigrationBanner
-        onMigrated={() => void loadAll(true)}
-        onToast={showToast}
-      />
       <section className="kpi-grid">
         <div className="kpi-card kpi-gold">
           <div className="kpi-top">
@@ -632,9 +628,6 @@ export function CmsPage() {
             </div>
           </div>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <button className="btn btn-ghost" onClick={() => void handleInspectBundle()}>
-              <Code2 size={15} /> معاينة API التطبيقات
-            </button>
             <button className="btn btn-ghost" onClick={() => void loadAll()}>
               <RefreshCw size={15} /> تحديث
             </button>

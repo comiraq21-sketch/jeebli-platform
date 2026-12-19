@@ -435,6 +435,44 @@ def seed_platform_test_data(*, actor=None, request=None) -> dict:
         ]
         save_dispatch_zones(existing_zones + test_zones)
 
+        # 9. Seed 3 TEST Notification Templates (never empty in Notification Studio)
+        from apps.notifications.models import NotificationTemplate
+
+        test_templates = [
+            (
+                "test_order_accepted",
+                "ORDER_ACCEPTED",
+                NotificationTemplate.Channel.IN_APP,
+                "[TEST] تم قبول طلبك",
+                "بدأ المطعم بتجهيز طلبك التجريبي في جيبلي، سنبلغك فور خروج المندوب.",
+            ),
+            (
+                "test_rider_arrived",
+                "RIDER_ARRIVED",
+                NotificationTemplate.Channel.IN_APP,
+                "[TEST] وصل المندوب إلى موقعك",
+                "مندوب جيبلي التجريبي وصل إلى العنوان المحدد لتسليم طلبك.",
+            ),
+            (
+                "test_welcome_offer",
+                "WELCOME_OFFER",
+                NotificationTemplate.Channel.IN_APP,
+                "[TEST] أهلاً بك في منصة جيبلي",
+                "استمتع بتجربة توصيل سريعة وآمنة مع الدفع عند الاستلام.",
+            ),
+        ]
+        for code, evt, ch, t_ar, b_ar in test_templates:
+            NotificationTemplate.objects.get_or_create(
+                code=code,
+                defaults={
+                    "event_type": evt,
+                    "channel": ch,
+                    "title_ar": t_ar,
+                    "body_ar": b_ar,
+                    "is_active": True,
+                },
+            )
+
         registry_payload = {
             "active": True,
             "seeded_at": now.isoformat(),
@@ -504,6 +542,10 @@ def purge_platform_test_data(*, actor=None, request=None) -> dict:
             z for z in get_dispatch_zones() if not str(z.get("id", "")).startswith("test-zone-")
         ]
         save_dispatch_zones(remaining_zones)
+
+        from apps.notifications.models import NotificationTemplate
+
+        NotificationTemplate.objects.filter(code__startswith="test_").delete()
 
         _save_registry({"active": False, "purged_at": timezone.now().isoformat(), "counts": {}})
         if actor:

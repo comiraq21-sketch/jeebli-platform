@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 
 import { api } from "../api/client";
+import { PaginationBar } from "../components/PaginationBar";
 import type {
   CityRecord,
   PlatformExpensePayload,
@@ -378,6 +379,8 @@ export function ReportsPage() {
   const [paymentMethod, setPaymentMethod] = useState("");
   const [cityId, setCityId] = useState("");
   const [tableSearch, setTableSearch] = useState("");
+  const [ordersPage, setOrdersPage] = useState(1);
+  const [ordersPageSize, setOrdersPageSize] = useState(20);
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
@@ -1782,7 +1785,9 @@ export function ReportsPage() {
                           </td>
                         </tr>
                       ) : (
-                        filteredOrders.map((r) => (
+                        filteredOrders
+                          .slice((ordersPage - 1) * ordersPageSize, ordersPage * ordersPageSize)
+                          .map((r) => (
                           <tr key={r.order_number}>
                             <td><strong>{r.order_number}</strong></td>
                             <td>{r.order_type_ar || r.order_type}</td>
@@ -1809,6 +1814,24 @@ export function ReportsPage() {
                     </tbody>
                   </table>
                 </div>
+                {filteredOrders.length > 0 && (
+                  <PaginationBar
+                    pagination={{
+                      count: filteredOrders.length,
+                      total_items: filteredOrders.length,
+                      page: ordersPage,
+                      page_size: ordersPageSize,
+                      total_pages: Math.max(1, Math.ceil(filteredOrders.length / ordersPageSize)),
+                      next: null,
+                      previous: null,
+                    }}
+                    onPageChange={(p) => setOrdersPage(p)}
+                    onPageSizeChange={(sz) => {
+                      setOrdersPageSize(sz);
+                      setOrdersPage(1);
+                    }}
+                  />
+                )}
               </div>
             )}
           </section>
