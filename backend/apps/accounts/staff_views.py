@@ -142,7 +142,7 @@ def _serialize_staff_user(u: User, viewer: User | None = None) -> dict:
     ).count()
     audit_actions_count = AdminAuditLog.objects.filter(actor=u).count()
     custom_overrides_count = u.permission_overrides.count()
-    from apps.accounts.rbac import mask_phone_number
+    from apps.accounts.rbac import mask_email_address, mask_phone_number
 
     phone_display = mask_phone_number(u.phone)
 
@@ -150,7 +150,7 @@ def _serialize_staff_user(u: User, viewer: User | None = None) -> dict:
         "id": str(u.id),
         "full_name": u.full_name,
         "phone": phone_display,
-        "email": u.email,
+        "email": mask_email_address(u.email) if u.email else None,
         "preferred_language": u.preferred_language,
         "is_active": u.is_active,
         "is_staff": u.is_staff,

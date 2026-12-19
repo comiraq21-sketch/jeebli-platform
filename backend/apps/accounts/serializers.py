@@ -238,12 +238,18 @@ class AdminAuditLogSerializer(serializers.ModelSerializer):
 
 class AdminUserListSerializer(serializers.ModelSerializer):
     phone = serializers.SerializerMethodField()
+    email = serializers.SerializerMethodField()
     roles = serializers.SerializerMethodField()
 
     def get_phone(self, obj: User) -> str:
         from apps.accounts.rbac import mask_phone_number
 
         return mask_phone_number(obj.phone)
+
+    def get_email(self, obj: User) -> str | None:
+        from apps.accounts.rbac import mask_email_address
+
+        return mask_email_address(obj.email) if obj.email else None
 
     class Meta:
         model = User
@@ -364,7 +370,7 @@ class AdminRiderDocumentReviewSerializer(serializers.Serializer):
 class AdminRiderListSerializer(serializers.ModelSerializer):
     user_id = serializers.UUIDField(source="user.id", read_only=True)
     phone = serializers.SerializerMethodField()
-    email = serializers.EmailField(source="user.email", read_only=True, allow_null=True)
+    email = serializers.SerializerMethodField()
     full_name = serializers.CharField(source="user.full_name", read_only=True)
     user_is_active = serializers.BooleanField(source="user.is_active", read_only=True)
     avatar_url = serializers.SerializerMethodField()
@@ -420,6 +426,11 @@ class AdminRiderListSerializer(serializers.ModelSerializer):
         req = self.context.get("request")
         viewer = getattr(req, "user", None) if req is not None else None
         return mask_phone_for_viewer(obj.user.phone, viewer)
+
+    def get_email(self, obj: RiderProfile) -> str | None:
+        from apps.accounts.rbac import mask_email_address
+
+        return mask_email_address(obj.user.email) if obj.user.email else None
 
     def get_avatar_url(self, obj: RiderProfile) -> str:
         if obj.avatar:
@@ -592,6 +603,7 @@ class AdminMFAToggleSerializer(serializers.Serializer):
 
 class AdminCustomerSerializer(serializers.ModelSerializer):
     phone = serializers.SerializerMethodField()
+    email = serializers.SerializerMethodField()
     roles = serializers.SerializerMethodField()
     loyalty_tier = serializers.SerializerMethodField()
     marketing_opt_in = serializers.SerializerMethodField()
@@ -668,6 +680,11 @@ class AdminCustomerSerializer(serializers.ModelSerializer):
         req = self.context.get("request")
         viewer = getattr(req, "user", None) if req is not None else None
         return mask_phone_for_viewer(obj.phone, viewer)
+
+    def get_email(self, obj: User) -> str | None:
+        from apps.accounts.rbac import mask_email_address
+
+        return mask_email_address(obj.email) if obj.email else None
 
     def get_push_devices_count(self, obj: User) -> int:
         return obj.device_tokens.filter(is_active=True, revoked_at__isnull=True).count()

@@ -341,3 +341,26 @@ def test_customer_password_reset_rbac_reauth_pagination_all_and_phone_masking():
         format="json",
     )
     assert notify_res.status_code == 201
+
+    # 9. Verify email masking in Customer detail & Audit Log JSON
+    assert "•••@" in (owner_detail.json()["data"]["email"] or "")
+    audit_res = owner_client.get("/api/v1/accounts/admin/audit-logs/")
+    assert audit_res.status_code == 200
+    audit_text = str(audit_res.json())
+    assert "+9647000088002" not in audit_text
+    assert "test.reset@example.invalid" not in audit_text
+
+    # 10. Maintenance Mode toggle ON & OFF while Admin Dashboard remains 200 OK
+    maint_on = owner_client.put(
+        "/api/v1/support/maintenance/admin/",
+        {"is_enabled": True, "title_ar": "TEST صيانة", "message_ar": "اختبار وضع الصيانة الآمن"},
+        format="json",
+    )
+    assert maint_on.status_code == 200
+    assert owner_client.get("/api/v1/accounts/admin/customers/").status_code == 200
+    maint_off = owner_client.put(
+        "/api/v1/support/maintenance/admin/",
+        {"is_enabled": False},
+        format="json",
+    )
+    assert maint_off.status_code == 200

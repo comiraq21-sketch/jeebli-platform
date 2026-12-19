@@ -6800,8 +6800,8 @@ input[type="datetime-local"].form-control {
 }
 
 .data-table td {
-  word-break: break-word;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 .settings-tabs-bar,

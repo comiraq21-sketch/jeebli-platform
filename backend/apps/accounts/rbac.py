@@ -306,6 +306,16 @@ def user_has_permission(user: User, code: str) -> bool:
     return code in set(get_user_effective_permissions(user))
 
 
+def mask_email_address(email: str | None) -> str:
+    """Always mask email local part for default privacy across admin screens."""
+    raw = str(email or "").strip()
+    if not raw or "@" not in raw:
+        return ""
+    local, domain = raw.split("@", 1)
+    prefix = local[:2] if len(local) > 2 else local[:1]
+    return f"{prefix}•••@{domain}"
+
+
 def mask_phone_number(phone: str | None) -> str:
     """Always mask middle digits of a phone number for default privacy across admin screens."""
     raw = str(phone or "").strip()

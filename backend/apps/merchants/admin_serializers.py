@@ -25,7 +25,7 @@ class AdminMerchantStoreSerializer(serializers.ModelSerializer):
     owner_name = serializers.CharField(source="merchant.user.full_name", read_only=True)
     owner_phone = serializers.SerializerMethodField()
     phone = serializers.SerializerMethodField()
-    owner_email = serializers.EmailField(source="merchant.user.email", read_only=True, allow_null=True)
+    owner_email = serializers.SerializerMethodField()
     owner_is_active = serializers.BooleanField(source="merchant.user.is_active", read_only=True)
     merchant_status = serializers.CharField(source="merchant.status", read_only=True)
     license_ref = serializers.CharField(source="merchant.license_ref", read_only=True)
@@ -95,6 +95,11 @@ class AdminMerchantStoreSerializer(serializers.ModelSerializer):
         from apps.accounts.rbac import mask_phone_number
 
         return mask_phone_number(obj.phone)
+
+    def get_owner_email(self, obj: MerchantStore) -> str | None:
+        from apps.accounts.rbac import mask_email_address
+
+        return mask_email_address(obj.merchant.user.email) if obj.merchant and obj.merchant.user and obj.merchant.user.email else None
 
     def get_logo_display_url(self, obj: MerchantStore) -> str:
         if obj.logo:

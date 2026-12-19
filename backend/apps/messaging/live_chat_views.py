@@ -245,12 +245,14 @@ def _build_user_context(thread: LiveChatThread, viewer: User | None = None) -> d
         if (viewer is None or viewer.id == user.id)
         else mask_phone_for_viewer(user.phone, viewer)
     )
+    from apps.accounts.rbac import mask_email_address
+
     return {
         "user": {
             "id": str(user.id),
             "full_name": user.full_name or masked_phone,
             "phone": masked_phone,
-            "email": user.email or "",
+            "email": mask_email_address(user.email) if user.email else "",
             "is_active": user.is_active,
             "roles": roles,
             "joined_at": user.created_at.isoformat(),

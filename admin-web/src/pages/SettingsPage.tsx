@@ -1129,12 +1129,26 @@ export function SettingsPage({
               </div>
               <div className="settings-field">
                 <label>البريد الإلكتروني الرسمي</label>
-                <input
-                  className="form-control"
-                  style={{ direction: "ltr", textAlign: "end" }}
-                  value={config.general.support_email}
-                  onChange={(e) => updateSection("general", { support_email: e.target.value })}
-                />
+                {revealSupportPhones ? (
+                  <input
+                    className="form-control"
+                    style={{ direction: "ltr", textAlign: "end" }}
+                    value={config.general.support_email}
+                    onChange={(e) => updateSection("general", { support_email: e.target.value })}
+                  />
+                ) : (
+                  <input
+                    className="form-control"
+                    dir="ltr"
+                    readOnly
+                    style={{ opacity: 0.8, textAlign: "left" }}
+                    value={
+                      config.general.support_email.includes("@")
+                        ? `${config.general.support_email.slice(0, 2)}•••@${config.general.support_email.split("@")[1]}`
+                        : "••••"
+                    }
+                  />
+                )}
               </div>
               <div className="settings-field">
                 <label>عنوان المقر الرئيسي</label>
@@ -2338,9 +2352,9 @@ export function SettingsPage({
                     : "بانتظار أول تنفيذ مجدول"}
                 </strong>
               </div>
-              {serverStatus?.storage.backups_dir && (
+              {isOwner && serverStatus?.storage.backups_dir && (
                 <div>
-                  <div style={{ color: "var(--text-secondary)" }}>مسار التخزين الدائم على السيرفر</div>
+                  <div style={{ color: "var(--text-secondary)" }}>مسار التخزين الدائم (للمالك فقط)</div>
                   <code style={{ fontSize: "11.5px", color: "#FFC700" }}>{serverStatus.storage.backups_dir}</code>
                 </div>
               )}
@@ -2441,9 +2455,9 @@ export function SettingsPage({
                     })
                   }
                 >
-                  <option value="json">JSON مضغوط شامل (.json.gz) — موصى به لـ PostgreSQL</option>
+                  <option value="json">نسخة شاملة مضغوطة (موصى بها)</option>
                   <option value="sqlite" disabled={!sqliteSupported}>
-                    SQLite ثنائي (.sqlite3.gz) {!sqliteSupported ? "(غير متاح على PostgreSQL)" : ""}
+                    نسخة ثنائية مضغوطة {!sqliteSupported ? "(غير متاحة في بيئة الإنتاج)" : ""}
                   </option>
                 </select>
               </div>
@@ -2470,27 +2484,31 @@ export function SettingsPage({
             </button>
           </div>
 
+          <div style={{ marginBottom: "14px", padding: "11px 14px", borderRadius: "12px", background: "rgba(255, 199, 0, 0.12)", border: "1px solid rgba(255, 199, 0, 0.4)", fontSize: "12.5px", fontWeight: 700 }}>
+            مصدر الحقيقة الوحيد لأجرة التوصيل والحد الأدنى للطلب هو صفحة «الزونات وأجور التوصيل» في القائمة الرئيسية؛ الحقلان أدناه للقراءة المرجعية فقط.
+          </div>
+
           <div className="settings-form-grid">
             <div className="settings-field">
-              <label>أجرة التوصيل الافتراضية ({sampleCurrency})</label>
+              <label>أجرة التوصيل (قراءة فقط من الزونات — {sampleCurrency})</label>
               <input
                 type="number"
+                dir="ltr"
+                readOnly
                 className="form-control"
+                style={{ opacity: 0.8, cursor: "not-allowed" }}
                 value={config.operations.default_delivery_fee_iqd}
-                onChange={(e) =>
-                  updateSection("operations", { default_delivery_fee_iqd: Number(e.target.value || 0) })
-                }
               />
             </div>
             <div className="settings-field">
-              <label>الحد الأدنى لقيمة الطلب ({sampleCurrency})</label>
+              <label>الحد الأدنى لقيمة الطلب (قراءة فقط من الزونات — {sampleCurrency})</label>
               <input
                 type="number"
+                dir="ltr"
+                readOnly
                 className="form-control"
+                style={{ opacity: 0.8, cursor: "not-allowed" }}
                 value={config.operations.min_order_amount_iqd}
-                onChange={(e) =>
-                  updateSection("operations", { min_order_amount_iqd: Number(e.target.value || 0) })
-                }
               />
             </div>
             <div className="settings-field">
