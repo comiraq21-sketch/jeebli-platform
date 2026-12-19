@@ -253,6 +253,21 @@ export function AdminLayout({
               </button>
             );
           })}
+          {canViewMap && (
+            <button
+              type="button"
+              className="sidebar-item"
+              onClick={() => {
+                setMobileNavOpen(false);
+                onOpenStandaloneZonesPricing();
+              }}
+            >
+              <MapPin size={19} color="#FFC700" />
+              <span className="sidebar-label">
+                {lang === "ar" ? "الزونات وأجور التوصيل" : "Zones & Delivery Pricing"}
+              </span>
+            </button>
+          )}
         </nav>
 
         <div style={{ padding: "8px 12px 4px", fontSize: "10.5px", color: "rgba(255,255,255,0.62)", textAlign: "center", flexShrink: 0 }}>
@@ -1027,8 +1042,10 @@ export function AdminLayout({
                       <div style={{ fontWeight: 800, fontSize: "13.5px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                         {user.full_name || user.phone}
                       </div>
-                      <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.75)", direction: "ltr", textAlign: "right" }}>
-                        {user.email || (user.phone.length > 6 ? `${user.phone.slice(0, 5)}•••••${user.phone.slice(-3)}` : "••••")}
+                      <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.75)" }}>
+                        <span dir="ltr" style={{ unicodeBidi: "isolate", display: "inline-block" }}>
+                          {user.email || (user.phone.length > 6 ? `${user.phone.slice(0, 5)}•••••${user.phone.slice(-3)}` : "••••")}
+                        </span>
                       </div>
                     </div>
                   </div>

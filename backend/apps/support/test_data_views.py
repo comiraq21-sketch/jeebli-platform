@@ -403,8 +403,43 @@ def seed_platform_test_data(*, actor=None, request=None) -> dict:
                 thread.save(update_fields=["unread_admin_count", "last_message_preview", "last_message_at", "updated_at"])
             thread_ids.add(str(thread.id))
 
-        # 8. Seed 2 tagged TEST Delivery Zones (single source of truth for delivery pricing)
+        # 8. Seed 2 tagged TEST Delivery Zones + Districts & Geofences (single source of truth)
         from apps.dispatch.pricing_zones import get_dispatch_zones, save_dispatch_zones
+        from apps.merchants.models import District, Geofence
+
+        karada_dist, _ = District.objects.get_or_create(
+            city=baghdad_city,
+            name_ar="الكرادة",
+            defaults={"name_en": "Karrada", "is_active": True},
+        )
+        mansour_dist, _ = District.objects.get_or_create(
+            city=baghdad_city,
+            name_ar="المنصور",
+            defaults={"name_en": "Mansour", "is_active": True},
+        )
+        District.objects.get_or_create(
+            city=anbar_city,
+            name_ar="الفلوجة",
+            defaults={"name_en": "Fallujah", "is_active": True},
+        )
+        Geofence.objects.get_or_create(
+            city=baghdad_city,
+            district=karada_dist,
+            name="[TEST] نطاق الكرادة — بغداد",
+            defaults={
+                "polygon_geojson": {"type": "Point", "coordinates": [44.4215, 33.3065]},
+                "is_active": True,
+            },
+        )
+        Geofence.objects.get_or_create(
+            city=baghdad_city,
+            district=mansour_dist,
+            name="[TEST] نطاق المنصور — بغداد",
+            defaults={
+                "polygon_geojson": {"type": "Point", "coordinates": [44.3490, 33.3152]},
+                "is_active": True,
+            },
+        )
 
         existing_zones = [
             z for z in get_dispatch_zones() if not str(z.get("id", "")).startswith("test-zone-")
@@ -544,8 +579,10 @@ def purge_platform_test_data(*, actor=None, request=None) -> dict:
         save_dispatch_zones(remaining_zones)
 
         from apps.notifications.models import NotificationTemplate
+        from apps.merchants.models import Geofence
 
         NotificationTemplate.objects.filter(code__startswith="test_").delete()
+        Geofence.objects.filter(name__startswith="[TEST]").delete()
 
         _save_registry({"active": False, "purged_at": timezone.now().isoformat(), "counts": {}})
         if actor:

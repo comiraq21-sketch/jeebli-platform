@@ -254,6 +254,7 @@ export function SettingsPage({
   const [flagsPageSize, setFlagsPageSize] = useState(20);
   const [sysPage, setSysPage] = useState(1);
   const [sysPageSize, setSysPageSize] = useState(20);
+  const [revealSupportPhones, setRevealSupportPhones] = useState(false);
   const [mfaEnabled, setMfaEnabled] = useState(false);
   const [mfaEnforcedByPolicy, setMfaEnforcedByPolicy] = useState(false);
   const [mfaLoading, setMfaLoading] = useState(false);
@@ -1065,25 +1066,63 @@ export function SettingsPage({
           </section>
 
           <section className="panel-card">
-            <h3 style={{ margin: 0, fontSize: "15.5px" }}>بيانات التواصل الرسمية وتفضيلات لوحة الإدارة</h3>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+              <h3 style={{ margin: 0, fontSize: "15.5px" }}>بيانات التواصل الرسمية وتفضيلات لوحة الإدارة</h3>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                style={{ padding: "5px 11px", fontSize: "12px" }}
+                onClick={() => setRevealSupportPhones((v) => !v)}
+              >
+                {revealSupportPhones ? "إخفاء أرقام التواصل" : "كشف وتعديل أرقام التواصل"}
+              </button>
+            </div>
             <div className="settings-form-grid">
               <div className="settings-field">
                 <label>هاتف الدعم الموحد</label>
-                <input
-                  className="form-control"
-                  style={{ direction: "ltr", textAlign: "end" }}
-                  value={config.general.support_phone}
-                  onChange={(e) => updateSection("general", { support_phone: e.target.value })}
-                />
+                {revealSupportPhones ? (
+                  <input
+                    className="form-control"
+                    style={{ direction: "ltr", textAlign: "end" }}
+                    value={config.general.support_phone}
+                    onChange={(e) => updateSection("general", { support_phone: e.target.value })}
+                  />
+                ) : (
+                  <input
+                    className="form-control"
+                    dir="ltr"
+                    readOnly
+                    style={{ opacity: 0.8, textAlign: "left" }}
+                    value={
+                      config.general.support_phone.length > 6
+                        ? `${config.general.support_phone.slice(0, 5)}•••••${config.general.support_phone.slice(-3)}`
+                        : "••••"
+                    }
+                  />
+                )}
               </div>
               <div className="settings-field">
                 <label>رقم واتساب الرسمي</label>
-                <input
-                  className="form-control"
-                  style={{ direction: "ltr", textAlign: "end" }}
-                  value={config.general.support_whatsapp}
-                  onChange={(e) => updateSection("general", { support_whatsapp: e.target.value })}
-                />
+                {revealSupportPhones ? (
+                  <input
+                    className="form-control"
+                    style={{ direction: "ltr", textAlign: "end" }}
+                    value={config.general.support_whatsapp}
+                    onChange={(e) => updateSection("general", { support_whatsapp: e.target.value })}
+                  />
+                ) : (
+                  <input
+                    className="form-control"
+                    dir="ltr"
+                    readOnly
+                    style={{ opacity: 0.8, textAlign: "left" }}
+                    value={
+                      config.general.support_whatsapp.length > 6
+                        ? `${config.general.support_whatsapp.slice(0, 5)}•••••${config.general.support_whatsapp.slice(-3)}`
+                        : "••••"
+                    }
+                  />
+                )}
               </div>
               <div className="settings-field">
                 <label>البريد الإلكتروني الرسمي</label>
@@ -1332,49 +1371,59 @@ export function SettingsPage({
                       </div>
                     </div>
 
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-                        gap: "8px",
-                        fontSize: "12px",
-                      }}
-                    >
-                      {[
-                        ["الصفحة الرئيسية", serverStatus.cloud.active_urls.public_site],
-                        ["واجهة API", serverStatus.cloud.active_urls.api],
-                        ["لوحة الإدارة", serverStatus.cloud.active_urls.admin],
-                        ["بوابة المطاعم", serverStatus.cloud.active_urls.portal],
-                      ].map(([lbl, url]) => (
-                        <div
-                          key={lbl}
-                          style={{
-                            background: "rgba(255, 255, 255, 0.07)",
-                            border: "1px solid rgba(255, 255, 255, 0.1)",
-                            borderRadius: "10px",
-                            padding: "8px 11px",
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            gap: "8px",
-                          }}
-                        >
-                          <span style={{ color: "#94A3B8" }}>{lbl}:</span>
-                          <a
-                            href={url}
-                            target="_blank"
-                            rel="noreferrer"
-                            style={{ color: "#FFC700", fontWeight: 700, direction: "ltr", textDecoration: "none" }}
+                    <details style={{ marginTop: "6px" }}>
+                      <summary style={{ cursor: "pointer", fontSize: "12px", fontWeight: 700, color: "#FFC700" }}>
+                        عرض روابط الخدمات والمقاييس التقنية (للمالك فقط)
+                      </summary>
+                      <div
+                        style={{
+                          marginTop: "10px",
+                          display: "grid",
+                          gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                          gap: "8px",
+                          fontSize: "12px",
+                        }}
+                      >
+                        {[
+                          ["الصفحة الرئيسية", serverStatus.cloud.active_urls.public_site],
+                          ["واجهة الخدمة", serverStatus.cloud.active_urls.api],
+                          ["لوحة الإدارة", serverStatus.cloud.active_urls.admin],
+                          ["بوابة المطاعم", serverStatus.cloud.active_urls.portal],
+                        ].map(([lbl, url]) => (
+                          <div
+                            key={lbl}
+                            style={{
+                              background: "rgba(255, 255, 255, 0.07)",
+                              border: "1px solid rgba(255, 255, 255, 0.1)",
+                              borderRadius: "10px",
+                              padding: "8px 11px",
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              gap: "8px",
+                            }}
                           >
-                            {url.replace(/^https?:\/\//, "")}
-                          </a>
-                        </div>
-                      ))}
-                    </div>
+                            <span style={{ color: "#94A3B8" }}>{lbl}:</span>
+                            <a
+                              href={url}
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{ color: "#FFC700", fontWeight: 700, direction: "ltr", textDecoration: "none" }}
+                            >
+                              {url.replace(/^https?:\/\//, "")}
+                            </a>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
                   </div>
                 )}
 
-                <div className="settings-form-grid">
+                <details style={{ background: "var(--bg-card-elevated)", border: "1px solid var(--border-subtle)", borderRadius: "12px", padding: "12px 14px" }}>
+                  <summary style={{ cursor: "pointer", fontWeight: 800, fontSize: "13px", color: "var(--text-primary)" }}>
+                    عرض تفاصيل الموارد والبيئة التقنية (للمالك فقط)
+                  </summary>
+                  <div className="settings-form-grid" style={{ marginTop: "12px" }}>
                   <div style={{ background: "var(--bg-card-elevated)", padding: "13px", borderRadius: "12px" }}>
                     <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>بيئة التشغيل والنظام</div>
                     <strong style={{ fontSize: "15px" }}>
@@ -1458,6 +1507,7 @@ export function SettingsPage({
                     </div>
                   </div>
                 </div>
+                </details>
 
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "4px" }}>
                   {[
@@ -2256,7 +2306,7 @@ export function SettingsPage({
               }}
             >
               <div>
-                <div style={{ color: "var(--text-secondary)" }}>حالة المجدول التلقائي (Celery Beat)</div>
+                <div style={{ color: "var(--text-secondary)" }}>حالة المجدول التلقائي للنسخ الاحتياطي</div>
                 <strong style={{ color: config.backup.auto_backup_enabled ? "#10B981" : "#F59E0B" }}>
                   {config.backup.auto_backup_enabled
                     ? `مفعّل — ${config.backup.frequency === "DAILY" ? "يومياً" : config.backup.frequency === "WEEKLY" ? "أسبوعياً" : "شهرياً"} الساعة ${config.backup.backup_time} (توقيت بغداد)`
