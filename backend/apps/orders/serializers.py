@@ -88,14 +88,14 @@ class CancellationSerializer(serializers.ModelSerializer):
 
 
 class OrderSerializer(serializers.ModelSerializer):
-    customer_phone = serializers.CharField(source="customer.phone", read_only=True)
+    customer_phone = serializers.SerializerMethodField()
     customer_name = serializers.CharField(source="customer.full_name", read_only=True)
     store_name = serializers.CharField(source="branch.store.name_ar", read_only=True, default=None)
     branch_name = serializers.CharField(source="branch.name", read_only=True, default=None)
     branch_address = serializers.CharField(source="branch.address_text", read_only=True, default=None)
     merchant_phone = serializers.SerializerMethodField()
     rider_name = serializers.CharField(source="rider.user.full_name", read_only=True, default=None)
-    rider_phone = serializers.CharField(source="rider.user.phone", read_only=True, default=None)
+    rider_phone = serializers.SerializerMethodField()
     rider_vehicle_type = serializers.CharField(source="rider.vehicle_type", read_only=True, default=None)
     rider_is_online = serializers.SerializerMethodField()
     monitor = serializers.SerializerMethodField()
@@ -147,9 +147,21 @@ class OrderSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+    def get_customer_phone(self, obj: Order) -> str | None:
+        from apps.accounts.rbac import mask_phone_number
+
+        return mask_phone_number(obj.customer.phone) if obj.customer_id else None
+
+    def get_rider_phone(self, obj: Order) -> str | None:
+        from apps.accounts.rbac import mask_phone_number
+
+        return mask_phone_number(obj.rider.user.phone) if obj.rider_id and obj.rider.user_id else None
+
     def get_merchant_phone(self, obj: Order) -> str | None:
+        from apps.accounts.rbac import mask_phone_number
+
         if obj.branch_id and obj.branch.store_id and obj.branch.store.merchant_id:
-            return obj.branch.store.merchant.user.phone
+            return mask_phone_number(obj.branch.store.merchant.user.phone)
         return None
 
     def get_rider_is_online(self, obj: Order) -> bool:

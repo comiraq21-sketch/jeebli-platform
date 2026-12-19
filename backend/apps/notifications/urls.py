@@ -19,6 +19,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import RiderProfile, RoleCode, User
 from apps.accounts.permissions import IsPlatformAdmin
+from apps.accounts.rbac import mask_phone_number
 from apps.accounts.services import record_audit_log
 from apps.common.pagination import paginate_queryset_response
 from apps.common.responses import api_success
@@ -117,8 +118,11 @@ class NotificationTemplateSerializer(serializers.ModelSerializer):
 
 
 class NotificationSerializer(serializers.ModelSerializer):
-    user_phone = serializers.CharField(source="user.phone", read_only=True)
+    user_phone = serializers.SerializerMethodField()
     user_name = serializers.CharField(source="user.full_name", read_only=True)
+
+    def get_user_phone(self, obj: Notification) -> str:
+        return mask_phone_number(obj.user.phone) if obj.user_id else ""
 
     class Meta:
         model = Notification
@@ -471,7 +475,7 @@ class AdminNotificationRecipientsView(APIView):
             {
                 "id": str(u.id),
                 "full_name": u.full_name or "بدون اسم",
-                "phone": u.phone,
+                "phone": mask_phone_number(u.phone),
                 "roles": sorted(u.role_codes),
             }
             for u in qs[:60]
@@ -557,7 +561,7 @@ class AdminNotificationExportView(APIView):
             writer.writerow(
                 [
                     n.user.full_name or "—",
-                    n.user.phone,
+                    mask_phone_number(n.user.phone),
                     n.channel,
                     n.priority,
                     n.title_ar,

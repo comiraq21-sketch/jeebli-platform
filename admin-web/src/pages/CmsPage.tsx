@@ -798,6 +798,24 @@ export function CmsPage() {
                     })}
                   </div>
                 )}
+                {filteredBanners.length > 0 && (
+                  <PaginationBar
+                    pagination={{
+                      count: filteredBanners.length,
+                      total_items: filteredBanners.length,
+                      page: cmsPage,
+                      page_size: cmsPageSize,
+                      total_pages: Math.max(1, Math.ceil(filteredBanners.length / cmsPageSize)),
+                      next: null,
+                      previous: null,
+                    }}
+                    onPageChange={(p) => setCmsPage(p)}
+                    onPageSizeChange={(sz) => {
+                      setCmsPageSize(sz);
+                      setCmsPage(1);
+                    }}
+                  />
+                )}
               </div>
             )}
 

@@ -6794,6 +6794,29 @@ input[type="datetime-local"].form-control {
   background-attachment: scroll, scroll;
 }
 
+.table-scroll .data-table,
+.data-table-wrap .data-table {
+  min-width: 640px;
+}
+
+.settings-tabs-bar,
+.sub-tabs,
+.report-tabs-bar {
+  display: flex;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  flex-wrap: nowrap !important;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.settings-tabs-bar > button,
+.sub-tabs > button,
+.report-tabs-bar > button {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
 .search-input {
   min-width: 180px !important;
 }

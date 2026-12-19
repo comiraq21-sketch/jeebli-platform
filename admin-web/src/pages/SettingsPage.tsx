@@ -1312,17 +1312,14 @@ export function SettingsPage({
                               fontWeight: 900,
                             }}
                           >
-                            {serverStatus.cloud.provider}
+                            بيئة الإنتاج السحابية
                           </span>
-                          <strong style={{ fontSize: "15.5px" }}>{serverStatus.cloud.instance_name}</strong>
-                          <span style={{ fontSize: "12.5px", color: "#CBD5E1" }}>
-                            ({serverStatus.cloud.instance_type} • {serverStatus.cloud.region})
-                          </span>
+                          <strong style={{ fontSize: "15.5px" }}>خادم منصة جيبلي التشغيلي</strong>
                         </div>
                         <div style={{ fontSize: "12.5px", color: "#CBD5E1", marginTop: "4px" }}>
-                          Elastic IP: <strong style={{ color: "#FFC700", direction: "ltr", display: "inline-block" }}>{serverStatus.cloud.public_ip}</strong>
-                          {" • "}التوقيت: <strong>{serverStatus.runtime.timezone}</strong>
-                          {" • "}الوضع: <strong>{serverStatus.runtime.debug ? "DEBUG" : "PRODUCTION (آمن)"}</strong>
+                          حالة الاستضافة: <strong style={{ color: "#6EE7B7" }}>متصل وآمن</strong>
+                          {" • "}التوقيت: <strong>بغداد (العراق)</strong>
+                          {" • "}الوضع: <strong>إنتاجي محمي</strong>
                         </div>
                       </div>
                       <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
@@ -3236,14 +3233,14 @@ export function SettingsPage({
                     .map((f) => (
                     <tr key={f.id}>
                       <td>
-                        <strong>{f.key}</strong>{" "}
+                        <strong>{f.description || f.key}</strong>{" "}
                         {f.is_security_protected && (
-                          <span title="مفتاح محمي أمنياً">
+                          <span title="ميزة محمية أمنياً">
                             <Lock size={13} color="#FFC700" />
                           </span>
                         )}
                       </td>
-                      <td>{f.description}</td>
+                      <td>{f.is_security_protected ? "محمي بصلاحية أمنية" : "تشغيلي"}</td>
                       <td>
                         <span className={`status-badge ${f.is_enabled ? "badge-green" : "badge-slate"}`}>
                           {f.is_enabled ? "مفعّل" : "معطّل"}

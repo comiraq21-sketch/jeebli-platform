@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import RiderProfile
 from apps.accounts.permissions import IsPlatformAdmin, require_admin_permission
+from apps.accounts.rbac import mask_phone_number
 from apps.accounts.services import record_audit_log
 from apps.common.responses import api_success
 from apps.merchants.models import MerchantStore
@@ -216,8 +217,8 @@ def _build_settlement_hub_payload() -> dict[str, Any]:
         rider_dues.append(
             {
                 "rider_id": rid,
-                "full_name": r.user.full_name or r.user.phone,
-                "phone": r.user.phone or "",
+                "full_name": r.user.full_name or mask_phone_number(r.user.phone),
+                "phone": mask_phone_number(r.user.phone),
                 "status": r.status,
                 "pay_mode": pay_mode,
                 "monthly_salary_iqd": monthly_salary,
@@ -266,7 +267,7 @@ def _build_settlement_hub_payload() -> dict[str, Any]:
                 "name_ar": st.name_ar,
                 "store_type": st.store_type,
                 "owner_name": st.merchant.user.full_name if st.merchant and st.merchant.user else "",
-                "owner_phone": st.merchant.user.phone if st.merchant and st.merchant.user else "",
+                "owner_phone": mask_phone_number(st.merchant.user.phone) if st.merchant and st.merchant.user else "",
                 "completed_orders": orders_cnt,
                 "gross_sales_iqd": gross_sales,
                 "paid_out_iqd": paid_out,
@@ -379,8 +380,8 @@ class AdminRiderDepositCreateView(APIView):
             "id": str(uuid.uuid4()),
             "idempotency_key": raw_idem or f"rider-dep-{uuid.uuid4().hex}",
             "rider_id": str(rider.id),
-            "rider_name": rider.user.full_name or rider.user.phone,
-            "rider_phone": rider.user.phone or "",
+            "rider_name": rider.user.full_name or mask_phone_number(rider.user.phone),
+            "rider_phone": mask_phone_number(rider.user.phone),
             "amount_iqd": amount_iqd,
             "method": method,
             "reference": str(data.get("reference") or "").strip(),
@@ -455,7 +456,7 @@ class AdminMerchantPayoutCreateView(APIView):
             "idempotency_key": raw_idem or f"merchant-payout-{uuid.uuid4().hex}",
             "store_id": str(store.id),
             "store_name": store.name_ar,
-            "owner_phone": store.merchant.user.phone if store.merchant and store.merchant.user else "",
+            "owner_phone": mask_phone_number(store.merchant.user.phone) if store.merchant and store.merchant.user else "",
             "amount_iqd": amount_iqd,
             "method": method,
             "reference": str(data.get("reference") or "").strip(),

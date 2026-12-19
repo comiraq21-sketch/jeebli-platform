@@ -168,7 +168,7 @@ export function AdminProfileModal({
                 {fullName || user.phone}
               </div>
               <div style={{ fontSize: "12.5px", color: "rgba(255,255,255,0.78)", marginTop: "2px" }}>
-                {email || user.phone}
+                {email || (user.phone.length > 6 ? `${user.phone.slice(0, 5)}•••••${user.phone.slice(-3)}` : "••••")}
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "9px", flexWrap: "wrap" }}>
                 <span
@@ -274,7 +274,7 @@ export function AdminProfileModal({
               <input
                 className="form-control"
                 dir="ltr"
-                value={user.phone}
+                value={user.phone.length > 6 ? `${user.phone.slice(0, 5)}•••••${user.phone.slice(-3)}` : "••••"}
                 disabled
                 style={{ opacity: 0.78, textAlign: "left", unicodeBidi: "plaintext" }}
               />

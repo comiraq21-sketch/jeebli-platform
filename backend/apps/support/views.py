@@ -19,6 +19,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import RoleCode, User
 from apps.accounts.permissions import IsPlatformAdmin, require_admin_permission
+from apps.accounts.rbac import mask_phone_number
 from apps.accounts.services import record_audit_log
 from apps.common.responses import api_success
 from apps.dispatch.services import build_live_rider_markers
@@ -1139,8 +1140,8 @@ class AdminMapsSearchView(APIView):
                     {
                         "id": str(cu.id),
                         "kind": "customer",
-                        "name": cu.full_name or cu.phone,
-                        "phone": cu.phone,
+                        "name": cu.full_name or mask_phone_number(cu.phone),
+                        "phone": mask_phone_number(cu.phone),
                         "city_name": prof.city_name,
                         "address": prof.default_address,
                         "loyalty_tier": prof.loyalty_tier,
