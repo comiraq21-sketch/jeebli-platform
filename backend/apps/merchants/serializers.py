@@ -31,9 +31,12 @@ class DistrictSerializer(serializers.ModelSerializer):
 
 
 class GeofenceSerializer(serializers.ModelSerializer):
+    city_name_ar = serializers.CharField(source="city.name_ar", read_only=True)
+    district_name_ar = serializers.CharField(source="district.name_ar", read_only=True, default="")
+
     class Meta:
         model = Geofence
-        fields = ["id", "city", "district", "name", "polygon_geojson", "is_active"]
+        fields = ["id", "city", "city_name_ar", "district", "district_name_ar", "name", "polygon_geojson", "is_active"]
 
 
 class AddressSerializer(serializers.ModelSerializer):

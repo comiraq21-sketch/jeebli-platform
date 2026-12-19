@@ -169,6 +169,16 @@ class AdminRiderStatusSerializer(serializers.Serializer):
 
 
 _PHONE_VALUE_RE = re.compile(r"(\+?9647\d{8,9}|07\d{9})")
+_EMAIL_VALUE_RE = re.compile(r"([A-Za-z0-9._%+-]{1,64})@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
+
+
+def _mask_email(email: str) -> str:
+    raw = str(email or "").strip()
+    if "@" not in raw:
+        return "••••"
+    local, domain = raw.split("@", 1)
+    prefix = local[:2] if len(local) > 2 else local[:1]
+    return f"{prefix}•••@{domain}"
 
 
 def _redact_phones_in_json(value):
@@ -180,13 +190,17 @@ def _redact_phones_in_json(value):
             kl = str(k).lower()
             if any(tok in kl for tok in ("phone", "whatsapp", "mobile")) and isinstance(v, str) and v.strip():
                 out[k] = mask_phone_number(v)
+            elif "email" in kl and isinstance(v, str) and "@" in v:
+                out[k] = _mask_email(v)
             else:
                 out[k] = _redact_phones_in_json(v)
         return out
     if isinstance(value, list):
         return [_redact_phones_in_json(item) for item in value]
     if isinstance(value, str):
-        return _PHONE_VALUE_RE.sub(lambda m: mask_phone_number(m.group(0)), value)
+        masked = _PHONE_VALUE_RE.sub(lambda m: mask_phone_number(m.group(0)), value)
+        masked = _EMAIL_VALUE_RE.sub(lambda m: _mask_email(m.group(0)), masked)
+        return masked
     return value
 
 

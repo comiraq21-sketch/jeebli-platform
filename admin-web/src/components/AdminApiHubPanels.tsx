@@ -1629,7 +1629,7 @@ export function RegionsManagementPanel({
                   is_active: true,
                 });
                 setGeoName("");
-                onToast("success", "تمت إضافة Geofence.");
+                onToast("success", "تمت إضافة النطاق الجغرافي.");
                 void loadRegions();
               } catch (err) {
                 onToast("error", err instanceof Error ? err.message : "تعذر الإضافة.");
@@ -1640,8 +1640,8 @@ export function RegionsManagementPanel({
             <select className="form-control" style={{ maxWidth: "180px" }} value={geoCityId} onChange={(e) => setGeoCityId(e.target.value)}>
               {cities.map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
             </select>
-            <input className="form-control" style={{ maxWidth: "220px" }} placeholder="اسم النطاق الجغرافي (Geofence)" value={geoName} onChange={(e) => setGeoName(e.target.value)} />
-            <button type="submit" className="btn btn-yellow"><Plus size={14} /> إضافة Geofence</button>
+            <input className="form-control" style={{ maxWidth: "220px" }} placeholder="اسم النطاق الجغرافي" value={geoName} onChange={(e) => setGeoName(e.target.value)} />
+            <button type="submit" className="btn btn-yellow"><Plus size={14} /> إضافة نطاق جغرافي</button>
           </form>
           <div style={{ overflowX: "auto" }}>
             <table className="data-table">
@@ -1652,7 +1652,7 @@ export function RegionsManagementPanel({
                   return (
                     <tr key={id}>
                       <td><strong>{String(g.name || "")}</strong></td>
-                      <td>{String(g.city || "")}</td>
+                      <td>{String(g.city_name_ar || cities.find((c) => c.id === String(g.city))?.name_ar || "—")}</td>
                       <td>{g.is_active ? "فعال" : "موقوف"}</td>
                       <td style={{ display: "flex", gap: "6px" }}>
                         <button type="button" className="btn btn-ghost" style={{ padding: "4px 8px", fontSize: "12px" }} onClick={async () => {

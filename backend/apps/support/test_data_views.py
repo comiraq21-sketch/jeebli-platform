@@ -417,29 +417,49 @@ def seed_platform_test_data(*, actor=None, request=None) -> dict:
             name_ar="المنصور",
             defaults={"name_en": "Mansour", "is_active": True},
         )
-        District.objects.get_or_create(
+        amiriya_dist, _ = District.objects.get_or_create(
+            city=baghdad_city,
+            name_ar="العامرية",
+            defaults={"name_en": "Amiriya", "is_active": True},
+        )
+        jadriya_dist, _ = District.objects.get_or_create(
+            city=baghdad_city,
+            name_ar="الجادرية",
+            defaults={"name_en": "Jadriya", "is_active": True},
+        )
+        dora_dist, _ = District.objects.get_or_create(
+            city=baghdad_city,
+            name_ar="الدورة",
+            defaults={"name_en": "Dora", "is_active": True},
+        )
+        fallujah_dist, _ = District.objects.get_or_create(
             city=anbar_city,
             name_ar="الفلوجة",
             defaults={"name_en": "Fallujah", "is_active": True},
         )
-        Geofence.objects.get_or_create(
-            city=baghdad_city,
-            district=karada_dist,
-            name="[TEST] نطاق الكرادة — بغداد",
-            defaults={
-                "polygon_geojson": {"type": "Point", "coordinates": [44.4215, 33.3065]},
-                "is_active": True,
-            },
+        ramadi_dist, _ = District.objects.get_or_create(
+            city=anbar_city,
+            name_ar="الرمادي",
+            defaults={"name_en": "Ramadi", "is_active": True},
         )
-        Geofence.objects.get_or_create(
-            city=baghdad_city,
-            district=mansour_dist,
-            name="[TEST] نطاق المنصور — بغداد",
-            defaults={
-                "polygon_geojson": {"type": "Point", "coordinates": [44.3490, 33.3152]},
-                "is_active": True,
-            },
-        )
+        for g_city, g_dist, g_name, g_lng, g_lat in [
+            (baghdad_city, karada_dist, "[TEST] نطاق الكرادة — بغداد", 44.4215, 33.3065),
+            (baghdad_city, mansour_dist, "[TEST] نطاق المنصور — بغداد", 44.3490, 33.3152),
+            (baghdad_city, amiriya_dist, "[TEST] نطاق العامرية — بغداد", 44.2920, 33.2980),
+            (baghdad_city, jadriya_dist, "[TEST] نطاق الجادرية — بغداد", 44.3830, 33.2790),
+            (baghdad_city, dora_dist, "[TEST] نطاق الدورة — بغداد", 44.3950, 33.2410),
+            (anbar_city, fallujah_dist, "[TEST] نطاق الفلوجة — الأنبار", 43.7860, 33.3490),
+            (anbar_city, ramadi_dist, "[TEST] نطاق الرمادي — الأنبار", 43.3078, 33.4258),
+        ]:
+            Geofence.objects.get_or_create(
+                city=g_city,
+                district=g_dist,
+                name=g_name,
+                defaults={
+                    "polygon_geojson": {"type": "Point", "coordinates": [g_lng, g_lat]},
+                    "is_active": True,
+                },
+            )
 
         existing_zones = [
             z for z in get_dispatch_zones() if not str(z.get("id", "")).startswith("test-zone-")

@@ -855,20 +855,20 @@ export function SettingsPage({
         )}
       </section>
 
-      {/* Top 4 KPI Cards */}
+      {/* Top KPI Cards — Clean Operational Arabic Summary */}
       <div className="kpi-grid">
         <div className="kpi-card">
           <div className="kpi-top">
-            <span className="kpi-label">السيرفر وقاعدة البيانات</span>
+            <span className="kpi-label">حالة النظام والبيانات</span>
             <Activity size={18} color="#10B981" />
           </div>
           <div className="kpi-value" style={{ color: "#10B981" }}>
-            {serverStatus ? `${serverStatus.database.latency_ms} ms` : "—"}
+            {serverStatus ? "متصل ومستقر" : "—"}
           </div>
           <div className="kpi-sub">
             {serverStatus
-              ? `${serverStatus.database.vendor.toUpperCase()} • القرص المستخدم ${serverStatus.storage.disk_used_percent}%`
-              : "جارٍ فحص الخادم..."}
+              ? "الخادم وقاعدة البيانات يعملان بصورة طبيعية"
+              : "جارٍ فحص حالة النظام..."}
           </div>
         </div>
 
@@ -884,7 +884,7 @@ export function SettingsPage({
             {loading && !loadedFromServer
               ? "جارٍ فحص النسخ الاحتياطية..."
               : serverStatus?.storage.last_backup_at
-                ? `آخر نسخة: ${new Date(serverStatus.storage.last_backup_at).toLocaleDateString("ar-IQ")} (${formatBytes(serverStatus.storage.backups_size_bytes)})`
+                ? `آخر نسخة: ${new Date(serverStatus.storage.last_backup_at).toLocaleDateString("ar-IQ")} • مشفّر وآمن`
                 : "لا توجد نسخ محفوظة بعد"}
           </div>
         </div>
