@@ -144,9 +144,14 @@ class MerchantStoreSerializer(serializers.ModelSerializer):
 
 
 class MerchantStaffSerializer(serializers.ModelSerializer):
-    user_phone = serializers.CharField(source="user.phone", read_only=True)
+    user_phone = serializers.SerializerMethodField()
     user_name = serializers.CharField(source="user.full_name", read_only=True)
 
     class Meta:
         model = MerchantStaff
         fields = ["id", "store", "branch", "user", "user_phone", "user_name", "staff_role", "is_active"]
+
+    def get_user_phone(self, obj: MerchantStaff) -> str:
+        from apps.accounts.rbac import mask_phone_number
+
+        return mask_phone_number(obj.user.phone) if obj.user else ""

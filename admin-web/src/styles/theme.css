@@ -6737,8 +6737,24 @@ input[type="checkbox"].settings-switch:checked::after {
 }
 
 .admin-sidebar {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  padding-bottom: max(12px, env(safe-area-inset-bottom)) !important;
+}
+
+.sidebar-nav {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
   overflow-y: auto !important;
-  padding-bottom: 84px !important;
+  -webkit-overflow-scrolling: touch !important;
+  padding-bottom: 16px !important;
+}
+
+.sidebar-logout {
+  position: relative !important;
+  flex-shrink: 0 !important;
+  margin-top: 8px !important;
 }
 
 .drawer-tabs {
@@ -6748,6 +6764,34 @@ input[type="checkbox"].settings-switch:checked::after {
   overflow-x: auto !important;
   -webkit-overflow-scrolling: touch !important;
   flex-wrap: nowrap !important;
+  gap: 6px !important;
+  padding-bottom: 4px !important;
+}
+
+.drawer-tab {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+input[type="date"].form-control,
+input[type="datetime-local"].form-control {
+  direction: ltr !important;
+  unicode-bidi: isolate;
+  text-align: center !important;
+  min-width: 138px;
+}
+
+.table-scroll,
+.data-table-wrap {
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  background-image:
+    linear-gradient(to left, rgba(13, 27, 62, 0.08), transparent 14px),
+    linear-gradient(to right, rgba(13, 27, 62, 0.08), transparent 14px);
+  background-repeat: no-repeat;
+  background-position: left center, right center;
+  background-size: 14px 100%, 14px 100%;
+  background-attachment: scroll, scroll;
 }
 
 .search-input {

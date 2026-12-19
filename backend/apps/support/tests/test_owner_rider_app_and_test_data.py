@@ -135,6 +135,13 @@ def test_rider_app_settings_live_sync_and_test_data_seed_chat_and_purge():
     assert counts["orders"] == 8
     assert counts["staff"] == 6
     assert counts["chat_threads"] == 3
+    assert counts["zones"] == 2
+
+    # Verify TEST zones appear in Pricing & Zones API
+    zones_res = client.get("/api/v1/dispatch/admin/pricing-and-zones/")
+    assert zones_res.status_code == 200
+    zone_ids = {z["id"] for z in zones_res.json()["data"]["zones"]}
+    assert "test-zone-karada" in zone_ids and "test-zone-mansour" in zone_ids
 
     # 3. Verify two-way Live Chat messaging on a TEST thread
     thread = LiveChatThread.objects.filter(subject__startswith="[TEST]").first()

@@ -499,7 +499,16 @@ def build_platform_inbox(user, query_params=None) -> dict[str, Any]:
         page = total_pages
     start_idx = (page - 1) * page_size
     end_idx = start_idx + page_size
-    cleaned_items = [{k: v for k, v in a.items() if k != "_ts"} for a in filtered[start_idx:end_idx]]
+    from apps.accounts.rbac import mask_phone_number
+
+    cleaned_items = [
+        {
+            k: (mask_phone_number(v) if k == "actor_phone" else v)
+            for k, v in a.items()
+            if k != "_ts"
+        }
+        for a in filtered[start_idx:end_idx]
+    ]
 
     return {
         "summary": {

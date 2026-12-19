@@ -81,6 +81,7 @@ class UserMeSerializer(serializers.ModelSerializer):
             "full_name",
             "preferred_language",
             "is_superuser",
+            "is_platform_owner",
             "mfa_enabled",
             "roles",
             "permissions",
@@ -92,6 +93,7 @@ class UserMeSerializer(serializers.ModelSerializer):
             "id",
             "phone",
             "is_superuser",
+            "is_platform_owner",
             "mfa_enabled",
             "roles",
             "permissions",
@@ -165,7 +167,12 @@ class AdminRiderStatusSerializer(serializers.Serializer):
 
 
 class AdminAuditLogSerializer(serializers.ModelSerializer):
-    actor_phone = serializers.CharField(source="actor.phone", read_only=True, default=None)
+    actor_phone = serializers.SerializerMethodField()
+
+    def get_actor_phone(self, obj: AdminAuditLog) -> str | None:
+        from apps.accounts.rbac import mask_phone_number
+
+        return mask_phone_number(obj.actor.phone) if obj.actor else None
 
     class Meta:
         model = AdminAuditLog

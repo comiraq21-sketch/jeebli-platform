@@ -3,6 +3,10 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
+  define: {
+    __APP_BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+    __APP_BUILD_VERSION__: JSON.stringify("1.0.0-prod"),
+  },
   server: {
     host: "0.0.0.0",
     port: 5173,

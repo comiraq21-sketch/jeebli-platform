@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 
 import { api } from "../api/client";
+import { MaskedPhone } from "../components/MaskedPhone";
 import { QuickTopUpModal, type QuickTopUpTargetRider } from "../components/QuickTopUpModal";
 import type {
   DispatchZoneRecord,
@@ -1370,18 +1371,7 @@ export function RidersPage({ onChanged }: { onChanged?: () => void }) {
                                 {r.full_name || "مندوب"}
                               </div>
                               <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "12px", color: "var(--text-secondary)" }}>
-                                <span style={{ direction: "ltr" }}>{r.phone}</span>
-                                <button
-                                  type="button"
-                                  title="نسخ رقم الهاتف"
-                                  style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 0, display: "inline-flex" }}
-                                  onClick={() => {
-                                    void navigator.clipboard?.writeText(r.phone);
-                                    showToast("success", "تم نسخ رقم الهاتف.");
-                                  }}
-                                >
-                                  <Copy size={11} />
-                                </button>
+                                <MaskedPhone userId={r.user_id} phone={r.phone} />
                               </div>
                               {r.national_id_number && (
                                 <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>

@@ -142,7 +142,9 @@ def _serialize_staff_user(u: User, viewer: User | None = None) -> dict:
     ).count()
     audit_actions_count = AdminAuditLog.objects.filter(actor=u).count()
     custom_overrides_count = u.permission_overrides.count()
-    phone_display = u.phone if (viewer is None or viewer.id == u.id) else mask_phone_for_viewer(u.phone, viewer)
+    from apps.accounts.rbac import mask_phone_number
+
+    phone_display = mask_phone_number(u.phone)
 
     return {
         "id": str(u.id),
@@ -689,8 +691,8 @@ class AdminGlobalSessionsView(APIView):
             {
                 "id": str(s.id),
                 "user_id": str(s.user_id),
-                "user_name": s.user.full_name or s.user.phone,
-                "user_phone": s.user.phone,
+                "user_name": s.user.full_name or mask_phone_for_viewer(s.user.phone, request.user),
+                "user_phone": mask_phone_for_viewer(s.user.phone, request.user),
                 "device_id": s.device_id or "—",
                 "device_platform": s.device_platform or "web",
                 "ip_address": s.ip_address or "—",

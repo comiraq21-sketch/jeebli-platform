@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { api } from "../api/client";
+import { PaginationBar } from "../components/PaginationBar";
 import { CmsUnifiedMigrationBanner } from "../components/AdminApiHubPanels";
 import type {
   CmsAppConfigRecord,
@@ -80,6 +81,8 @@ export function CmsPage() {
   const [pageTypeFilter, setPageTypeFilter] = useState("");
   const [faqSearch, setFaqSearch] = useState("");
   const [faqAudienceFilter, setFaqAudienceFilter] = useState("");
+  const [cmsPage, setCmsPage] = useState(1);
+  const [cmsPageSize, setCmsPageSize] = useState(20);
 
   // Banner Modal
   const [bannerModalOpen, setBannerModalOpen] = useState(false);
@@ -730,7 +733,9 @@ export function CmsPage() {
                   </div>
                 ) : (
                   <div className="cms-banner-grid">
-                    {filteredBanners.map((b) => {
+                    {filteredBanners
+                      .slice((cmsPage - 1) * cmsPageSize, cmsPage * cmsPageSize)
+                      .map((b) => {
                       const badge = getBannerScheduleBadge(b);
                       return (
                         <article key={b.id} className="cms-banner-card">
@@ -834,7 +839,9 @@ export function CmsPage() {
                   </div>
                 ) : (
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(310px, 1fr))", gap: "14px" }}>
-                    {filteredPages.map((p) => (
+                    {filteredPages
+                      .slice((cmsPage - 1) * cmsPageSize, cmsPage * cmsPageSize)
+                      .map((p) => (
                       <article key={p.id} className="pnl-statement-card">
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
                           <div>
@@ -882,6 +889,24 @@ export function CmsPage() {
                       </article>
                     ))}
                   </div>
+                )}
+                {filteredPages.length > 0 && (
+                  <PaginationBar
+                    pagination={{
+                      count: filteredPages.length,
+                      total_items: filteredPages.length,
+                      page: cmsPage,
+                      page_size: cmsPageSize,
+                      total_pages: Math.max(1, Math.ceil(filteredPages.length / cmsPageSize)),
+                      next: null,
+                      previous: null,
+                    }}
+                    onPageChange={(p) => setCmsPage(p)}
+                    onPageSizeChange={(sz) => {
+                      setCmsPageSize(sz);
+                      setCmsPage(1);
+                    }}
+                  />
                 )}
               </div>
             )}

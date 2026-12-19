@@ -930,7 +930,7 @@ export function ReportsPage() {
               <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                 {(
                   [
-                    ["pnl", "الأرباح والخسائر (P&L)"],
+                    ["pnl", "الأرباح والخسائر"],
                     ["expenses", `المصاريف التشغيلية (${report.expenses.length})`],
                     ["cashflow", "التدفق النقدي والمحافظ"],
                     ["stores", `أداء المتاجر (${report.top_stores.length})`],

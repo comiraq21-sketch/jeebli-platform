@@ -53,7 +53,7 @@ type ManagerTab =
   | "maintenance";
 
 const SECTION_LABELS: Record<string, string> = {
-  hero: "القسم الرئيسي (Hero)",
+  hero: "القسم الرئيسي",
   about: "عن المنصة",
   services: "خدماتنا",
   features: "مزايانا",
@@ -315,7 +315,9 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
           <div className="kpi-top">
             <div>
               <div className="kpi-label">روابط تحميل التطبيقات</div>
-              <div className="kpi-value">{activeDownloadLinksCount} رابط مفعّل</div>
+              <div className="kpi-value">
+                {activeDownloadLinksCount > 0 ? `${activeDownloadLinksCount} رابط تحميل مفعّل` : "بانتظار روابط المتاجر"}
+              </div>
             </div>
             <Smartphone size={22} />
           </div>
@@ -487,7 +489,7 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
                 </div>
 
                 <div className="form-field" style={{ marginTop: "12px" }}>
-                  <label className="form-label">الشعار النصي التعريفي (Tagline)</label>
+                  <label className="form-label">الشعار النصي التعريفي</label>
                   <input
                     className="input-field"
                     value={draft.brand.tagline_ar}
@@ -535,7 +537,7 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
                     [
                       { key: "logo_url", label: "شعار المنصة (Logo)" },
                       { key: "rider_image_url", label: "صورة سائق التوصيل في القسم الرئيسي" },
-                      { key: "og_image_url", label: "صورة المشاركة في الشبكات (OG Image)" },
+                      { key: "og_image_url", label: "صورة المشاركة في الشبكات" },
                     ] as const
                   ).map((imgField) => (
                     <div
@@ -722,7 +724,7 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
                   />
                 </div>
                 <div className="form-field">
-                  <label className="form-label">عنوان القسم الرئيسي (Hero Title)</label>
+                  <label className="form-label">عنوان القسم الرئيسي</label>
                   <input
                     className="input-field"
                     value={draft.hero.title}

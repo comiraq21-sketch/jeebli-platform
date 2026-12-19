@@ -255,6 +255,15 @@ export function AdminLayout({
           })}
         </nav>
 
+        <div style={{ padding: "8px 12px 4px", fontSize: "10.5px", color: "rgba(255,255,255,0.62)", textAlign: "center", flexShrink: 0 }}>
+          <span dir="ltr" style={{ unicodeBidi: "isolate" }}>
+            JEEBLI {typeof __APP_BUILD_VERSION__ !== "undefined" ? __APP_BUILD_VERSION__ : "1.0.0"} •{" "}
+            {typeof __APP_BUILD_TIME__ !== "undefined"
+              ? new Date(__APP_BUILD_TIME__).toLocaleDateString("en-CA")
+              : ""}
+          </span>
+        </div>
+
         <button type="button" className="sidebar-logout" onClick={onLogout}>
           <LogOut size={18} />
           <span className="sidebar-label">{lang === "ar" ? "تسجيل الخروج" : "Logout"}</span>

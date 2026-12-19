@@ -403,6 +403,38 @@ def seed_platform_test_data(*, actor=None, request=None) -> dict:
                 thread.save(update_fields=["unread_admin_count", "last_message_preview", "last_message_at", "updated_at"])
             thread_ids.add(str(thread.id))
 
+        # 8. Seed 2 tagged TEST Delivery Zones (single source of truth for delivery pricing)
+        from apps.dispatch.pricing_zones import get_dispatch_zones, save_dispatch_zones
+
+        existing_zones = [
+            z for z in get_dispatch_zones() if not str(z.get("id", "")).startswith("test-zone-")
+        ]
+        test_zones = [
+            {
+                "id": "test-zone-karada",
+                "name_ar": "[TEST] زونة الكرادة — بغداد",
+                "city_name": "بغداد",
+                "color": "#FFC700",
+                "shape": "circle",
+                "center_lat": 33.3065,
+                "center_lng": 44.4215,
+                "radius_km": 4.5,
+                "is_active": True,
+            },
+            {
+                "id": "test-zone-mansour",
+                "name_ar": "[TEST] زونة المنصور — بغداد",
+                "city_name": "بغداد",
+                "color": "#38BDF8",
+                "shape": "circle",
+                "center_lat": 33.3152,
+                "center_lng": 44.3490,
+                "radius_km": 4.0,
+                "is_active": True,
+            },
+        ]
+        save_dispatch_zones(existing_zones + test_zones)
+
         registry_payload = {
             "active": True,
             "seeded_at": now.isoformat(),
@@ -420,6 +452,7 @@ def seed_platform_test_data(*, actor=None, request=None) -> dict:
                 "staff": len(staff_specs),
                 "tickets": len(ticket_ids),
                 "chat_threads": len(thread_ids),
+                "zones": len(test_zones),
             },
         }
         _save_registry(registry_payload)
@@ -464,6 +497,13 @@ def purge_platform_test_data(*, actor=None, request=None) -> dict:
         )
         Wallet.objects.filter(owner_user__in=test_users_qs).delete()
         deleted["users"] = test_users_qs.delete()[0]
+
+        from apps.dispatch.pricing_zones import get_dispatch_zones, save_dispatch_zones
+
+        remaining_zones = [
+            z for z in get_dispatch_zones() if not str(z.get("id", "")).startswith("test-zone-")
+        ]
+        save_dispatch_zones(remaining_zones)
 
         _save_registry({"active": False, "purged_at": timezone.now().isoformat(), "counts": {}})
         if actor:
