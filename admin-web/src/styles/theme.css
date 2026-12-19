@@ -6799,6 +6799,11 @@ input[type="datetime-local"].form-control {
   min-width: 640px;
 }
 
+.data-table td {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
 .settings-tabs-bar,
 .sub-tabs,
 .report-tabs-bar {

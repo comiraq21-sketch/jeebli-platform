@@ -2,6 +2,8 @@
 
 import os
 
+import re
+
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -166,13 +168,43 @@ class AdminRiderStatusSerializer(serializers.Serializer):
     rejection_reason = serializers.CharField(required=False, allow_blank=True, default="")
 
 
+_PHONE_VALUE_RE = re.compile(r"(\+?9647\d{8,9}|07\d{9})")
+
+
+def _redact_phones_in_json(value):
+    from apps.accounts.rbac import mask_phone_number
+
+    if isinstance(value, dict):
+        out = {}
+        for k, v in value.items():
+            kl = str(k).lower()
+            if any(tok in kl for tok in ("phone", "whatsapp", "mobile")) and isinstance(v, str) and v.strip():
+                out[k] = mask_phone_number(v)
+            else:
+                out[k] = _redact_phones_in_json(v)
+        return out
+    if isinstance(value, list):
+        return [_redact_phones_in_json(item) for item in value]
+    if isinstance(value, str):
+        return _PHONE_VALUE_RE.sub(lambda m: mask_phone_number(m.group(0)), value)
+    return value
+
+
 class AdminAuditLogSerializer(serializers.ModelSerializer):
     actor_phone = serializers.SerializerMethodField()
+    before_json = serializers.SerializerMethodField()
+    after_json = serializers.SerializerMethodField()
 
     def get_actor_phone(self, obj: AdminAuditLog) -> str | None:
         from apps.accounts.rbac import mask_phone_number
 
         return mask_phone_number(obj.actor.phone) if obj.actor else None
+
+    def get_before_json(self, obj: AdminAuditLog):
+        return _redact_phones_in_json(obj.before_json)
+
+    def get_after_json(self, obj: AdminAuditLog):
+        return _redact_phones_in_json(obj.after_json)
 
     class Meta:
         model = AdminAuditLog
@@ -191,7 +223,13 @@ class AdminAuditLogSerializer(serializers.ModelSerializer):
 
 
 class AdminUserListSerializer(serializers.ModelSerializer):
+    phone = serializers.SerializerMethodField()
     roles = serializers.SerializerMethodField()
+
+    def get_phone(self, obj: User) -> str:
+        from apps.accounts.rbac import mask_phone_number
+
+        return mask_phone_number(obj.phone)
 
     class Meta:
         model = User

@@ -1683,7 +1683,7 @@ export function NotificationsPage({
                       تفعيل بوابة رسائل SMS
                     </label>
                     <div className="form-field">
-                      <label className="form-label">اسم المرسل في SMS (Sender ID)</label>
+                      <label className="form-label">معرّف المرسل في الرسائل النصية</label>
                       <input
                         className="form-control"
                         style={{ direction: "ltr" }}

@@ -168,7 +168,9 @@ export function AdminProfileModal({
                 {fullName || user.phone}
               </div>
               <div style={{ fontSize: "12.5px", color: "rgba(255,255,255,0.78)", marginTop: "2px" }}>
-                {email || (user.phone.length > 6 ? `${user.phone.slice(0, 5)}•••••${user.phone.slice(-3)}` : "••••")}
+                <span dir="ltr" style={{ unicodeBidi: "isolate", display: "inline-block" }}>
+                  {email || (user.phone.length > 6 ? `${user.phone.slice(0, 5)}•••••${user.phone.slice(-3)}` : "••••")}
+                </span>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "9px", flexWrap: "wrap" }}>
                 <span

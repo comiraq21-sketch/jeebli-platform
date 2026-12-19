@@ -603,6 +603,7 @@ export function App() {
             onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
             lang={lang}
             onToggleLang={() => setLang((l) => (l === "ar" ? "en" : "ar"))}
+            isPlatformOwner={Boolean(user?.is_platform_owner)}
           />
         );
     }

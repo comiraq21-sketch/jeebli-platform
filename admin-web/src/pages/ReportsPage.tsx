@@ -1040,7 +1040,7 @@ export function ReportsPage() {
                   <div className="pnl-statement-card">
                     <h3 className="panel-title" style={{ color: "#34D399" }}>
                       <CheckCircle2 size={17} />
-                      <span>أولاً: إيرادات المنصة (Revenues)</span>
+                      <span>أولاً: إيرادات المنصة</span>
                     </h3>
                     <div className="pnl-line-row">
                       <span>عمولات الطلبات المحصلة</span>
@@ -1072,14 +1072,14 @@ export function ReportsPage() {
                   <div className="pnl-statement-card">
                     <h3 className="panel-title" style={{ color: "#F87171" }}>
                       <AlertTriangle size={17} />
-                      <span>ثانياً: الخسائر والخصومات والمصاريف (Losses &amp; Expenses)</span>
+                      <span>ثانياً: الخسائر والخصومات والمصاريف</span>
                     </h3>
                     <div className="pnl-line-row">
                       <span>خصومات الكوبونات والعروض الممولة على الطلبات</span>
                       <strong>{fmtIqd(report.pnl.losses.order_discounts_iqd)}</strong>
                     </div>
                     <div className="pnl-line-row">
-                      <span>استردادات المحافظ للعملاء (Refunds)</span>
+                      <span>استردادات المحافظ للعملاء</span>
                       <strong>{fmtIqd(report.pnl.losses.wallet_refunds_iqd)}</strong>
                     </div>
                     <div className="pnl-line-row">

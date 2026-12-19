@@ -232,13 +232,16 @@ export function SettingsPage({
   onToggleTheme,
   lang,
   onToggleLang,
+  isPlatformOwner = false,
 }: {
   data: DashboardAnalytics;
   theme: "dark" | "light";
   onToggleTheme: () => void;
   lang: "ar" | "en";
   onToggleLang: () => void;
+  isPlatformOwner?: boolean;
 }) {
+  const isOwner = Boolean(isPlatformOwner);
   const [activeTab, setActiveTab] = useState<SettingsTabKey>("general");
   const [config, setConfig] = useState<PlatformSystemConfigRecord>(DEFAULT_CONFIG);
   const [serverStatus, setServerStatus] = useState<ServerStatusRecord | null>(null);
@@ -1371,6 +1374,7 @@ export function SettingsPage({
                       </div>
                     </div>
 
+                    {isOwner && (
                     <details style={{ marginTop: "6px" }}>
                       <summary style={{ cursor: "pointer", fontSize: "12px", fontWeight: 700, color: "#FFC700" }}>
                         عرض روابط الخدمات والمقاييس التقنية (للمالك فقط)
@@ -1416,9 +1420,11 @@ export function SettingsPage({
                         ))}
                       </div>
                     </details>
+                    )}
                   </div>
                 )}
 
+                {isOwner && (
                 <details style={{ background: "var(--bg-card-elevated)", border: "1px solid var(--border-subtle)", borderRadius: "12px", padding: "12px 14px" }}>
                   <summary style={{ cursor: "pointer", fontWeight: 800, fontSize: "13px", color: "var(--text-primary)" }}>
                     عرض تفاصيل الموارد والبيئة التقنية (للمالك فقط)
@@ -1508,6 +1514,7 @@ export function SettingsPage({
                   </div>
                 </div>
                 </details>
+                )}
 
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "4px" }}>
                   {[
@@ -1554,6 +1561,7 @@ export function SettingsPage({
             )}
           </section>
 
+          {isOwner && (
           <details className="panel-card" style={{ padding: "14px 18px" }}>
             <summary
               style={{
@@ -1643,7 +1651,7 @@ export function SettingsPage({
                 </select>
               </div>
               <div className="settings-field">
-                <label>اسم المرسل (Sender ID)</label>
+                <label>معرّف المرسل للرسائل النصية</label>
                 <input
                   className="form-control"
                   style={{ direction: "ltr", textAlign: "end" }}
@@ -1738,6 +1746,7 @@ export function SettingsPage({
             </div>
             </div>
           </details>
+          )}
         </div>
       )}
 
