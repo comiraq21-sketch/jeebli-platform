@@ -138,11 +138,14 @@ class AdminDashboardAnalyticsView(APIView):
             Order.OrderType.PRIVATE_RIDER: "طلب مندوب خاص",
             Order.OrderType.NON_PARTNER_PURCHASE: "شراء من متجر غير مشترك",
         }
+        from apps.accounts.rbac import mask_phone_number
+        from apps.accounts.staff_views import _visible_audit_logs_queryset
+
         recent_orders = [
             {
                 "id": str(o.id),
                 "order_number": o.order_number,
-                "customer_name": o.customer.full_name or o.customer.phone,
+                "customer_name": o.customer.full_name or mask_phone_number(o.customer.phone),
                 "order_type": o.order_type,
                 "order_type_ar": order_type_labels.get(o.order_type, o.order_type),
                 "status": o.status,
@@ -187,8 +190,8 @@ class AdminDashboardAnalyticsView(APIView):
             {
                 "id": str(u.id),
                 "kind": "customer",
-                "name": u.full_name or u.phone,
-                "phone": u.phone,
+                "name": u.full_name or mask_phone_number(u.phone),
+                "phone": mask_phone_number(u.phone),
                 "city_name": u.customer_profile.city_name,
                 "address": u.customer_profile.default_address,
                 "loyalty_tier": u.customer_profile.loyalty_tier,
@@ -212,10 +215,10 @@ class AdminDashboardAnalyticsView(APIView):
                 "action": log.action,
                 "entity_type": log.entity_type,
                 "entity_id": log.entity_id,
-                "actor": log.actor.full_name or log.actor.phone if log.actor else "النظام",
+                "actor": (log.actor.full_name or mask_phone_number(log.actor.phone)) if log.actor else "النظام",
                 "created_at": log.created_at.isoformat(),
             }
-            for log in AdminAuditLog.objects.select_related("actor").all()[:8]
+            for log in _visible_audit_logs_queryset(request.user)[:8]
         ]
 
         db_ok = False

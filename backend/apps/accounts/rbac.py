@@ -306,20 +306,30 @@ def user_has_permission(user: User, code: str) -> bool:
     return code in set(get_user_effective_permissions(user))
 
 
-def mask_phone_for_viewer(phone: str | None, viewer: User | None) -> str:
-    """Return full phone only if viewer has explicit `customers.view_phone` permission, else mask middle digits."""
+def mask_phone_number(phone: str | None) -> str:
+    """Always mask middle digits of a phone number for default privacy across admin screens."""
     raw = str(phone or "").strip()
     if not raw:
         return ""
+    if len(raw) <= 6:
+        return "••••"
+    return f"{raw[:5]}•••••{raw[-3:]}"
+
+
+def mask_phone_for_viewer(phone: str | None, viewer: User | None = None, *, default_masked: bool = True) -> str:
+    """Return masked phone by default for all admin directory/detail responses; full phone requires explicit audited reveal."""
+    raw = str(phone or "").strip()
+    if not raw:
+        return ""
+    if default_masked:
+        return mask_phone_number(raw)
     if viewer and (
         getattr(viewer, "is_platform_owner", False)
         or getattr(viewer, "is_superuser", False)
         or user_has_permission(viewer, "customers.view_phone")
     ):
         return raw
-    if len(raw) <= 6:
-        return "••••"
-    return f"{raw[:5]}•••••{raw[-3:]}"
+    return mask_phone_number(raw)
 
 
 def get_grouped_permission_catalog() -> list[dict]:

@@ -1705,35 +1705,40 @@ export function CustomerAppSettingsPage({
               <h3 style={{ margin: "0 0 10px", fontSize: "15.5px", fontWeight: 800 }}>
                 {isAr ? "المحافظات والمدن المغطاة في تطبيق العميل" : "Supported Iraqi Cities"}
               </h3>
-              <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "var(--text-secondary)" }}>
-                {isAr
-                  ? `المدن المفعّلة حالياً: ${config.delivery.supportedCities.length} مدينة — انقر على أي مدينة لتفعيلها أو إخفائها`
-                  : `Currently active: ${config.delivery.supportedCities.length} cities — click to toggle`}
-              </p>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
+                <p style={{ margin: 0, fontSize: "12.5px", color: "var(--text-secondary)" }}>
+                  {isAr
+                    ? `المدن المغطاة (${config.delivery.supportedCities.length} مدينة) تُدار من مصدر الحقيقة الوحيد في «الزونات وأجور التوصيل» (للقراءة فقط هنا).`
+                    : `Covered cities (${config.delivery.supportedCities.length}) are managed from Zones & Delivery Pricing (read-only here).`}
+                </p>
+                {onOpenZones && (
+                  <button
+                    type="button"
+                    className="btn btn-yellow"
+                    style={{ padding: "5px 12px", fontSize: "12px", minHeight: "36px" }}
+                    onClick={onOpenZones}
+                  >
+                    <ExternalLink size={14} /> {isAr ? "عدّل المدن في الزونات" : "Edit Cities in Zones"}
+                  </button>
+                )}
+              </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                {ALL_IRAQ_CITIES.map((city) => {
-                  const active = config.delivery.supportedCities.includes(city);
-                  return (
-                    <button
-                      key={city}
-                      type="button"
-                      onClick={() => toggleCity(city)}
-                      style={{
-                        padding: "7px 14px",
-                        borderRadius: "999px",
-                        border: `1px solid ${active ? "var(--yellow)" : "var(--border-subtle)"}`,
-                        background: active ? "rgba(255, 199, 0, 0.16)" : "var(--bg-card-elevated)",
-                        color: active ? "var(--text-primary)" : "var(--text-secondary)",
-                        fontWeight: 700,
-                        fontSize: "13px",
-                        cursor: "pointer",
-                      }}
-                    >
-                      {active ? "✓ " : "+ "}
-                      {city}
-                    </button>
-                  );
-                })}
+                {config.delivery.supportedCities.map((city) => (
+                  <span
+                    key={city}
+                    style={{
+                      padding: "7px 14px",
+                      borderRadius: "999px",
+                      border: "1px solid var(--yellow)",
+                      background: "rgba(255, 199, 0, 0.14)",
+                      color: "var(--text-primary)",
+                      fontWeight: 700,
+                      fontSize: "13px",
+                    }}
+                  >
+                    ✓ {city}
+                  </span>
+                ))}
               </div>
             </div>
 
@@ -2733,6 +2738,7 @@ export function CustomerAppSettingsPage({
             <span>{isAr ? "تحديث" : "Refresh"}</span>
           </button>
 
+          {canManageIntegrations && (
           <div style={{ position: "relative" }}>
             <button
               type="button"
@@ -2765,7 +2771,7 @@ export function CustomerAppSettingsPage({
                   position: "absolute",
                   top: "calc(100% + 8px)",
                   insetInlineEnd: 0,
-                  width: "290px",
+                  width: "min(300px, calc(100vw - 32px))",
                   background: "var(--bg-card)",
                   color: "var(--text-primary)",
                   border: "1px solid var(--border-subtle)",
@@ -2799,7 +2805,7 @@ export function CustomerAppSettingsPage({
                 >
                   <Download size={16} color="#0D1B3E" style={{ marginTop: "2px", flexShrink: 0 }} />
                   <div>
-                    <div style={{ fontWeight: 800, fontSize: "12.5px" }}>{isAr ? "تصدير نسخة إعدادات (JSON)" : "Export Settings (JSON)"}</div>
+                    <div style={{ fontWeight: 800, fontSize: "12.5px" }}>{isAr ? "تصدير نسخة احتياطية من الإعدادات" : "Export Settings Backup"}</div>
                     <div style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "2px" }}>
                       {isAr ? "يحفظ نسخة احتياطية آمنة بدون أي مفاتيح أو أسرار." : "Exports sanitized settings without secrets."}
                     </div>
@@ -2825,7 +2831,7 @@ export function CustomerAppSettingsPage({
                   <RotateCcw size={16} color="#DC2626" style={{ marginTop: "2px", flexShrink: 0 }} />
                   <div>
                     <div style={{ fontWeight: 800, fontSize: "12.5px", color: "#DC2626" }}>
-                      {isAr ? "استعادة الإعدادات الافتراضية" : "Restore Default Settings"}
+                      {isAr ? "استعادة الإعدادات القياسية" : "Restore Standard Settings"}
                     </div>
                     <div style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "2px" }}>
                       {isAr ? "يحمّل نسخة احتياطية تلقائياً قبل استعادة القيم القياسية." : "Auto-downloads a backup before resetting."}
@@ -2861,6 +2867,7 @@ export function CustomerAppSettingsPage({
               </div>
             )}
           </div>
+          )}
 
           <button
             type="button"

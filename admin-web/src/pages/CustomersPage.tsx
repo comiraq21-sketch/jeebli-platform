@@ -30,6 +30,7 @@ import {
 
 import { api } from "../api/client";
 import { InteractiveMap } from "../components/InteractiveMap";
+import { MaskedPhone } from "../components/MaskedPhone";
 import type {
   CustomerDetailRecord,
   CustomerLoyaltyTier,
@@ -995,15 +996,7 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
                       </td>
                       <td>
                         <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                          <span style={{ direction: "ltr", fontWeight: 600 }}>{c.phone}</span>
-                          <button
-                            className="icon-action-btn"
-                            title="نسخ الرقم"
-                            style={{ width: "26px", height: "26px" }}
-                            onClick={() => copyPhone(c.phone)}
-                          >
-                            <Copy size={12} />
-                          </button>
+                          <MaskedPhone userId={c.id} phone={c.phone} />
                         </div>
                         <div style={{ fontSize: "11.5px", color: "var(--text-muted)" }}>
                           {c.preferred_language === "ar" ? "العربية" : "English"}
@@ -2202,8 +2195,32 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
                       {notifyTarget.phone}
                     </div>
                   </div>
-                  <span style={{ fontSize: "11px", fontWeight: 800, padding: "4px 9px", borderRadius: "999px", background: "rgba(16, 185, 129, 0.14)", color: "#059669" }}>
-                    داخل التطبيق: متاح • Push: غير مسجل
+                  <span
+                    style={{
+                      fontSize: "11px",
+                      fontWeight: 800,
+                      padding: "4px 9px",
+                      borderRadius: "999px",
+                      background:
+                        notifyTarget.push_status === "READY"
+                          ? "rgba(16, 185, 129, 0.14)"
+                          : notifyTarget.push_status === "NEEDS_ACTION"
+                            ? "rgba(245, 158, 11, 0.16)"
+                            : "rgba(148, 163, 184, 0.18)",
+                      color:
+                        notifyTarget.push_status === "READY"
+                          ? "#059669"
+                          : notifyTarget.push_status === "NEEDS_ACTION"
+                            ? "#D97706"
+                            : "var(--text-secondary)",
+                    }}
+                  >
+                    داخل التطبيق: متاح •{" "}
+                    {notifyTarget.push_status === "READY"
+                      ? `Push: جاهز (${notifyTarget.push_devices_count ?? 1} جهاز)`
+                      : notifyTarget.push_status === "NEEDS_ACTION"
+                        ? `Push: مسجل (${notifyTarget.push_devices_count ?? 1} جهاز) — يحتاج تفعيل من الإعدادات`
+                        : "Push: لا يوجد جهاز مسجل"}
                   </span>
                 </div>
 

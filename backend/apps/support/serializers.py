@@ -3,6 +3,8 @@
 from django.utils import timezone
 from rest_framework import serializers
 
+from apps.accounts.rbac import mask_phone_number
+
 from apps.merchants.permissions import is_platform_admin
 from apps.support.models import (
     CMSPage,
@@ -20,7 +22,7 @@ from apps.support.models import (
 
 class SupportTicketMessageSerializer(serializers.ModelSerializer):
     sender_name = serializers.SerializerMethodField()
-    sender_phone = serializers.CharField(source="sender.phone", read_only=True, default="")
+    sender_phone = serializers.SerializerMethodField()
     is_admin_sender = serializers.SerializerMethodField()
 
     class Meta:
@@ -38,9 +40,12 @@ class SupportTicketMessageSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "ticket", "sender", "created_at"]
 
+    def get_sender_phone(self, obj: SupportTicketMessage) -> str:
+        return mask_phone_number(obj.sender.phone) if obj.sender else ""
+
     def get_sender_name(self, obj: SupportTicketMessage) -> str:
         if obj.sender:
-            return obj.sender.full_name or obj.sender.phone
+            return obj.sender.full_name or mask_phone_number(obj.sender.phone)
         return "النظام"
 
     def get_is_admin_sender(self, obj: SupportTicketMessage) -> bool:
@@ -48,7 +53,7 @@ class SupportTicketMessageSerializer(serializers.ModelSerializer):
 
 
 class SupportTicketSerializer(serializers.ModelSerializer):
-    user_phone = serializers.CharField(source="user.phone", read_only=True)
+    user_phone = serializers.SerializerMethodField()
     user_name = serializers.CharField(source="user.full_name", read_only=True)
     order_number = serializers.SerializerMethodField()
     assigned_admin_name = serializers.SerializerMethodField()
@@ -81,6 +86,9 @@ class SupportTicketSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "user", "created_at", "updated_at"]
 
+    def get_user_phone(self, obj: SupportTicket) -> str:
+        return mask_phone_number(obj.user.phone) if obj.user else ""
+
     def get_order_number(self, obj: SupportTicket) -> str:
         return obj.order.order_number if obj.order else ""
 
@@ -96,7 +104,7 @@ class SupportTicketSerializer(serializers.ModelSerializer):
 
 
 class ComplaintSerializer(serializers.ModelSerializer):
-    complainant_phone = serializers.CharField(source="complainant.phone", read_only=True)
+    complainant_phone = serializers.SerializerMethodField()
     complainant_name = serializers.CharField(source="complainant.full_name", read_only=True)
     order_number = serializers.SerializerMethodField()
     against_type_ar = serializers.CharField(source="get_against_type_display", read_only=True)
@@ -122,13 +130,16 @@ class ComplaintSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "complainant", "created_at", "updated_at"]
 
+    def get_complainant_phone(self, obj: Complaint) -> str:
+        return mask_phone_number(obj.complainant.phone) if obj.complainant else ""
+
     def get_order_number(self, obj: Complaint) -> str:
         return obj.order.order_number if obj.order else ""
 
 
 class DisputeSerializer(serializers.ModelSerializer):
     order_number = serializers.CharField(source="order.order_number", read_only=True)
-    opened_by_phone = serializers.CharField(source="opened_by.phone", read_only=True)
+    opened_by_phone = serializers.SerializerMethodField()
     opened_by_name = serializers.SerializerMethodField()
     resolved_by_name = serializers.SerializerMethodField()
     status_ar = serializers.CharField(source="get_status_display", read_only=True)
@@ -154,8 +165,11 @@ class DisputeSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "opened_by", "resolved_by", "resolved_at", "created_at", "updated_at"]
 
+    def get_opened_by_phone(self, obj: Dispute) -> str:
+        return mask_phone_number(obj.opened_by.phone) if obj.opened_by else ""
+
     def get_opened_by_name(self, obj: Dispute) -> str:
-        return (obj.opened_by.full_name or obj.opened_by.phone) if obj.opened_by else ""
+        return (obj.opened_by.full_name or mask_phone_number(obj.opened_by.phone)) if obj.opened_by else ""
 
     def get_resolved_by_name(self, obj: Dispute) -> str:
         return (obj.resolved_by.full_name or obj.resolved_by.phone) if obj.resolved_by else ""

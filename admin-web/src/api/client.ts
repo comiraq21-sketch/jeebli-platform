@@ -1703,6 +1703,13 @@ export const api = {
     URL.revokeObjectURL(url);
   },
 
+  // Audited Explicit Phone Reveal (requires customers.view_phone)
+  revealUserPhone: (userId: string) =>
+    request<{ user_id: string; phone: string }>(`/api/v1/accounts/admin/users/${userId}/reveal-phone/`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
+
   // General Settings, Server Diagnostics, Real DB Backups, Invoice Designer & Mobile Config
   getPlatformSystemConfig: () =>
     request<PlatformSystemConfigRecord>("/api/v1/support/system/config/"),

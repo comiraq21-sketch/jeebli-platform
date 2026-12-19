@@ -41,9 +41,23 @@ const TICKET_STATUS_AR: Record<string, { label: string; cls: string }> = {
 
 const TICKET_PRIORITY_AR: Record<string, { label: string; cls: string }> = {
   LOW: { label: "منخفضة", cls: "badge-slate" },
+  NORMAL: { label: "عادية", cls: "badge-blue" },
   MEDIUM: { label: "متوسطة", cls: "badge-blue" },
   HIGH: { label: "عالية", cls: "badge-amber" },
   URGENT: { label: "عاجلة", cls: "badge-red" },
+};
+
+const TICKET_CATEGORY_AR: Record<string, string> = {
+  DELIVERY: "التوصيل",
+  ORDER: "الطلبات",
+  PAYMENT: "المدفوعات",
+  WALLET: "المحفظة",
+  ACCOUNT: "الحساب",
+  MERCHANT: "المتاجر",
+  RIDER: "المندوبون",
+  TECHNICAL: "دعم تقني",
+  GENERAL: "عام",
+  OTHER: "أخرى",
 };
 
 const COMPLAINT_STATUS_AR: Record<string, { label: string; cls: string }> = {
@@ -699,7 +713,9 @@ export function SupportPage({ onChanged }: { onChanged?: () => void } = {}) {
                               </td>
                               <td>
                                 <div>{t.order_number ? `#${t.order_number}` : "عام"}</div>
-                                <div style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>{t.category}</div>
+                                <div style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>
+                                  {TICKET_CATEGORY_AR[t.category] ?? t.category}
+                                </div>
                               </td>
                               <td>
                                 <span className={`status-badge ${pr.cls}`}>{t.priority_ar || pr.label}</span>

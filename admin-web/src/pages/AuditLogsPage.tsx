@@ -34,6 +34,7 @@ import {
 
 import { api, ApiClientError } from "../api/client";
 import { PaginationBar } from "../components/PaginationBar";
+import { MaskedPhone } from "../components/MaskedPhone";
 import type {
   AdminGlobalSessionRecord,
   AuditLogRecord,
@@ -74,6 +75,8 @@ export function AuditLogsPage() {
   const [userActiveFilter, setUserActiveFilter] = useState("");
   const [logSearch, setLogSearch] = useState("");
   const [logEntityFilter, setLogEntityFilter] = useState("");
+  const [sessionsPage, setSessionsPage] = useState(1);
+  const [sessionsPageSize, setSessionsPageSize] = useState(20);
 
   // Create / Edit User Modal
   const [userModalOpen, setUserModalOpen] = useState(false);
@@ -1506,14 +1509,11 @@ export function AuditLogsPage() {
                                       transition: "all 0.16s ease",
                                     }}
                                   >
-                                    <div style={{ display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 }}>
+                                    <div style={{ display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 }} title={perm.code}>
                                       <span style={{ fontSize: "12.8px", fontWeight: 700, color: "var(--text-primary)", lineHeight: 1.45 }}>
                                         {perm.description_ar}
                                       </span>
                                       <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
-                                        <code style={{ fontSize: "10.5px", color: "var(--text-muted)", direction: "ltr" }}>
-                                          {perm.code}
-                                        </code>
                                         {isCustom && (
                                           <span
                                             style={{
@@ -1641,18 +1641,15 @@ export function AuditLogsPage() {
                                     border: checked ? "1px solid rgba(56, 189, 248, 0.25)" : "1px solid transparent",
                                   }}
                                 >
-                                  <div style={{ display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 }}>
+                                  <div style={{ display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 }} title={perm.code}>
                                     <span style={{ fontSize: "12.8px", fontWeight: 700, color: "var(--text-primary)", lineHeight: 1.45 }}>
                                       {perm.description_ar}
                                     </span>
-                                    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                                      <code style={{ fontSize: "10.5px", color: "var(--text-muted)", direction: "ltr" }}>
-                                        {perm.code}
-                                      </code>
-                                      {lockedSuper && (
+                                    {lockedSuper && (
+                                      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                                         <span className="perm-override-tag">محمي</span>
-                                      )}
-                                    </div>
+                                      </div>
+                                    )}
                                   </div>
                                   <input
                                     type="checkbox"
@@ -1705,15 +1702,17 @@ export function AuditLogsPage() {
                         </td>
                       </tr>
                     ) : (
-                      sessions.map((s) => (
+                      sessions
+                        .slice((sessionsPage - 1) * sessionsPageSize, sessionsPage * sessionsPageSize)
+                        .map((s) => (
                         <tr key={s.id}>
                           <td><strong>{s.user_name}</strong></td>
-                          <td dir="ltr">{s.user_phone}</td>
+                          <td><MaskedPhone userId={s.user_id} phone={s.user_phone} /></td>
                           <td><span className="status-badge badge-blue">{s.device_platform}</span></td>
                           <td dir="ltr" style={{ fontSize: "12px" }}>{s.device_id}</td>
                           <td dir="ltr">{s.ip_address}</td>
-                          <td>{new Date(s.created_at).toLocaleString("ar-IQ")}</td>
-                          <td>{new Date(s.expires_at).toLocaleDateString("ar-IQ")}</td>
+                          <td dir="ltr">{new Date(s.created_at).toLocaleString("ar-IQ")}</td>
+                          <td dir="ltr">{new Date(s.expires_at).toLocaleDateString("ar-IQ")}</td>
                           <td>
                             <button
                               className="btn btn-danger"
@@ -1728,6 +1727,24 @@ export function AuditLogsPage() {
                     )}
                   </tbody>
                 </table>
+                <div style={{ marginTop: "12px" }}>
+                  <PaginationBar
+                    pagination={{
+                      count: sessions.length,
+                      total_items: sessions.length,
+                      page: sessionsPage,
+                      page_size: sessionsPageSize,
+                      total_pages: Math.max(1, Math.ceil(sessions.length / sessionsPageSize)),
+                      next: null,
+                      previous: null,
+                    }}
+                    onPageChange={(p) => setSessionsPage(p)}
+                    onPageSizeChange={(sz) => {
+                      setSessionsPageSize(sz);
+                      setSessionsPage(1);
+                    }}
+                  />
+                </div>
               </div>
             )}
 

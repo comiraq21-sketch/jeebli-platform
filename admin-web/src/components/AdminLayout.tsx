@@ -135,6 +135,7 @@ export function AdminLayout({
   const mapMenuRef = useRef<HTMLDivElement | null>(null);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
   const mobileMoreRef = useRef<HTMLDivElement | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
   const inboxUnread = inboxPreview?.summary.unread_count ?? pendingRidersCount;
   const chatUnread = liveChatSummary?.total_unread_messages ?? 0;
@@ -162,6 +163,9 @@ export function AdminLayout({
 
   useEffect(() => {
     if (!mobileNavOpen) return;
+    if (sidebarRef.current) {
+      sidebarRef.current.scrollTop = 0;
+    }
     function handleEsc(e: KeyboardEvent) {
       if (e.key === "Escape") setMobileNavOpen(false);
     }
@@ -211,7 +215,7 @@ export function AdminLayout({
         />
       )}
 
-      <aside className={`admin-sidebar ${mobileNavOpen ? "mobile-open" : ""}`} aria-label="القائمة الرئيسية">
+      <aside ref={sidebarRef} className={`admin-sidebar ${mobileNavOpen ? "mobile-open" : ""}`} aria-label="القائمة الرئيسية">
         <div className="sidebar-brand">
           <JeebliLogo variant="dark" size="sm" />
           <button

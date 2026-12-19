@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 
 import { api } from "../api/client";
+import { MaskedPhone } from "../components/MaskedPhone";
 import type {
   AdminUser,
   LiveChatContactRecord,
@@ -839,13 +840,28 @@ export function LiveChatPage({
                       <span className={`status-badge ${participantBadgeClass(activeThread.participant_type)}`} style={{ fontSize: "10.5px", padding: "2px 7px" }}>
                         {activeThread.participant_type_ar}
                       </span>
-                      <span style={{ fontSize: "12px", color: "var(--text-secondary)", direction: "ltr" }}>
-                        {activeThread.user_phone}
+                      <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
+                        <MaskedPhone userId={activeThread.user_id} phone={activeThread.user_phone} />
                       </span>
                     </div>
-                    <div style={{ fontSize: "11.5px", color: "var(--text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {activeThread.subject}
-                      {activeThread.order_number ? ` • طلب #${activeThread.order_number}` : ""}
+                    <div style={{ fontSize: "11.5px", color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                      <span>{activeThread.subject}</span>
+                      {activeThread.order_number && (
+                        <a
+                          href={`/?nav=orders&order=${encodeURIComponent(activeThread.order_number)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{
+                            color: "#FFC700",
+                            fontWeight: 800,
+                            textDecoration: "underline",
+                            direction: "ltr",
+                            unicodeBidi: "isolate",
+                          }}
+                        >
+                          طلب #{activeThread.order_number}
+                        </a>
+                      )}
                     </div>
                   </div>
                 </div>

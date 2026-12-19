@@ -6690,4 +6690,81 @@ input[type="checkbox"].settings-switch:checked::after {
   .livechat-mobile-back-btn {
     display: inline-flex !important;
   }
+
+  .livechat-topbar,
+  .livechat-thread-header {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+    height: auto !important;
+  }
+
+  .livechat-stream-pane {
+    min-height: 0 !important;
+    height: calc(100dvh - 70px) !important;
+  }
+
+  .livechat-messages-scroll,
+  .livechat-messages {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    padding-bottom: 18px !important;
+  }
+
+  .livechat-composer {
+    flex-shrink: 0 !important;
+    padding: 8px 10px max(10px, env(safe-area-inset-bottom)) !important;
+    gap: 6px !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .livechat-composer textarea,
+  .livechat-composer input {
+    min-width: 0 !important;
+    flex: 1 1 140px !important;
+  }
+}
+
+/* ==================== STEP 6: MOBILE RTL, NUMBERS, SIDEBAR SCROLL & DRAWER TABS ==================== */
+.topbar-user-name,
+.sidebar-user-name {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 170px !important;
+}
+
+.admin-sidebar {
+  overflow-y: auto !important;
+  padding-bottom: 84px !important;
+}
+
+.drawer-tabs {
+  margin-top: 14px !important;
+  position: relative !important;
+  z-index: 3 !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  flex-wrap: nowrap !important;
+}
+
+.search-input {
+  min-width: 180px !important;
+}
+
+.num-ltr,
+.kpi-value,
+.data-table td strong[dir="ltr"] {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 768px) {
+  .search-input {
+    min-width: 160px !important;
+    flex: 1 1 180px !important;
+  }
 }

@@ -560,6 +560,8 @@ class AdminCustomerSerializer(serializers.ModelSerializer):
     loyalty_points = serializers.SerializerMethodField()
     open_tickets_count = serializers.SerializerMethodField()
     active_sessions_count = serializers.SerializerMethodField()
+    push_devices_count = serializers.SerializerMethodField()
+    push_status = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -597,6 +599,8 @@ class AdminCustomerSerializer(serializers.ModelSerializer):
             "loyalty_points",
             "open_tickets_count",
             "active_sessions_count",
+            "push_devices_count",
+            "push_status",
             "created_at",
             "updated_at",
         ]
@@ -605,6 +609,20 @@ class AdminCustomerSerializer(serializers.ModelSerializer):
         req = self.context.get("request")
         viewer = getattr(req, "user", None) if req is not None else None
         return mask_phone_for_viewer(obj.phone, viewer)
+
+    def get_push_devices_count(self, obj: User) -> int:
+        return obj.device_tokens.filter(is_active=True, revoked_at__isnull=True).count()
+
+    def get_push_status(self, obj: User) -> str:
+        count = obj.device_tokens.filter(is_active=True, revoked_at__isnull=True).count()
+        if count <= 0:
+            return "NO_DEVICE"
+        from apps.support.models import FeatureFlag
+
+        flag = FeatureFlag.objects.filter(key__in=["push_notifications_enabled", "enable_push_notifications"]).first()
+        if flag is not None and not flag.is_enabled:
+            return "NEEDS_ACTION"
+        return "READY"
 
     def _get_profile(self, obj: User) -> CustomerProfile | None:
         return getattr(obj, "customer_profile", None)

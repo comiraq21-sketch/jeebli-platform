@@ -2,6 +2,7 @@
 
 from rest_framework import serializers
 
+from apps.accounts.rbac import mask_phone_number
 from apps.wallets.models import (
     FinancialReconciliation,
     MerchantPayout,
@@ -15,7 +16,7 @@ from apps.wallets.models import (
 
 class WalletSerializer(serializers.ModelSerializer):
     owner_name = serializers.SerializerMethodField()
-    owner_phone = serializers.CharField(source="owner_user.phone", read_only=True, default=None)
+    owner_phone = serializers.SerializerMethodField()
 
     class Meta:
         model = Wallet
@@ -34,11 +35,14 @@ class WalletSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+    def get_owner_phone(self, obj: Wallet) -> str | None:
+        return mask_phone_number(obj.owner_user.phone) if obj.owner_user else None
+
     def get_owner_name(self, obj: Wallet) -> str:
         if obj.owner_store:
             return obj.owner_store.name_ar
         if obj.owner_user:
-            return obj.owner_user.full_name or obj.owner_user.phone
+            return obj.owner_user.full_name or mask_phone_number(obj.owner_user.phone)
         if obj.wallet_type == Wallet.WalletType.PLATFORM_REVENUE:
             return "خزينة إيرادات المنصة"
         if obj.wallet_type == Wallet.WalletType.PLATFORM_ESCROW:
@@ -47,7 +51,7 @@ class WalletSerializer(serializers.ModelSerializer):
 
 
 class WalletLedgerSerializer(serializers.ModelSerializer):
-    created_by_phone = serializers.CharField(source="created_by.phone", read_only=True, default=None)
+    created_by_phone = serializers.SerializerMethodField()
     wallet_type = serializers.CharField(source="wallet.wallet_type", read_only=True)
     owner_name = serializers.SerializerMethodField()
 
@@ -74,12 +78,15 @@ class WalletLedgerSerializer(serializers.ModelSerializer):
             "created_at",
         ]
 
+    def get_created_by_phone(self, obj: WalletLedger) -> str | None:
+        return mask_phone_number(obj.created_by.phone) if obj.created_by else None
+
     def get_owner_name(self, obj: WalletLedger) -> str:
         w = obj.wallet
         if w.owner_store:
             return w.owner_store.name_ar
         if w.owner_user:
-            return w.owner_user.full_name or w.owner_user.phone
+            return w.owner_user.full_name or mask_phone_number(w.owner_user.phone)
         if w.wallet_type == Wallet.WalletType.PLATFORM_REVENUE:
             return "إيرادات المنصة"
         if w.wallet_type == Wallet.WalletType.PLATFORM_ESCROW:
@@ -99,7 +106,7 @@ class WalletAdjustSerializer(serializers.Serializer):
 
 class TopUpRequestSerializer(serializers.ModelSerializer):
     wallet_type = serializers.CharField(source="wallet.wallet_type", read_only=True)
-    owner_phone = serializers.CharField(source="wallet.owner_user.phone", read_only=True, default=None)
+    owner_phone = serializers.SerializerMethodField()
     owner_name = serializers.CharField(source="wallet.owner_user.full_name", read_only=True, default=None)
     owner_store_name = serializers.CharField(
         source="wallet.owner_store.name_ar", read_only=True, default=None
@@ -144,6 +151,9 @@ class TopUpRequestSerializer(serializers.ModelSerializer):
             except ValueError:
                 pass
         return obj.receipt_url or ""
+
+    def get_owner_phone(self, obj: TopUpRequest) -> str | None:
+        return mask_phone_number(obj.wallet.owner_user.phone) if obj.wallet and obj.wallet.owner_user else None
 
     def get_reviewed_by_name(self, obj: TopUpRequest) -> str | None:
         if obj.reviewed_by:

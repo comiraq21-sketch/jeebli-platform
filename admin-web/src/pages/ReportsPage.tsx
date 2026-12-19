@@ -882,7 +882,7 @@ export function ReportsPage() {
                 <Coins size={24} />
               </div>
               <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "8px" }}>
-                <span className="kpi-pill">المبيعات (GMV): {fmtIqd(report.summary.gross_sales_iqd)}</span>
+                <span className="kpi-pill">إجمالي قيمة الطلبات: {fmtIqd(report.summary.gross_sales_iqd)}</span>
                 <span className="kpi-pill">نسبة الاستقطاع: {report.summary.take_rate_percent}%</span>
               </div>
             </div>
@@ -1025,7 +1025,7 @@ export function ReportsPage() {
                   <div className="panel-header">
                     <h3 className="panel-title">
                       <TrendingUp size={17} color="#FFC700" />
-                      <span>منحنى الأرباح والخسائر والإيرادات الزمني</span>
+                      <span>الأرباح والخسائر والإيرادات الزمنية</span>
                     </h3>
                   </div>
                   <ProfitLossTimelineChart series={report.daily_series} />
@@ -1622,7 +1622,7 @@ export function ReportsPage() {
                           <th>المكتملة</th>
                           <th>الملغاة</th>
                           <th>نسبة الإنجاز</th>
-                          <th>المبيعات (GMV)</th>
+                          <th>إجمالي قيمة الطلبات</th>
                           <th>أجور التوصيل</th>
                           <th>العمولات</th>
                         </tr>

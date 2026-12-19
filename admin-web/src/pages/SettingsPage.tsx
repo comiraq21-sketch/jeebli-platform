@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 
 import { api } from "../api/client";
+import { PaginationBar } from "../components/PaginationBar";
 import { emitActionFeedback, type FeedbackKind } from "../utils/feedbackBus";
 import { RegionsManagementPanel } from "../components/AdminApiHubPanels";
 import { openStandaloneLiveChatTab } from "../components/LiveChatQuickPopup";
@@ -249,6 +250,10 @@ export function SettingsPage({
   const [flags, setFlags] = useState<FeatureFlagRecord[]>([]);
   const [sysSettings, setSysSettings] = useState<SystemSettingRecord[]>([]);
   const [sysSearch, setSysSearch] = useState("");
+  const [flagsPage, setFlagsPage] = useState(1);
+  const [flagsPageSize, setFlagsPageSize] = useState(20);
+  const [sysPage, setSysPage] = useState(1);
+  const [sysPageSize, setSysPageSize] = useState(20);
   const [mfaEnabled, setMfaEnabled] = useState(false);
   const [mfaEnforcedByPolicy, setMfaEnforcedByPolicy] = useState(false);
   const [mfaLoading, setMfaLoading] = useState(false);
@@ -1996,19 +2001,19 @@ export function SettingsPage({
                   <tr>
                     <th>الصنف</th>
                     <th>الكمية</th>
-                    <th>السعر</th>
+                    <th>الإجمالي</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td>وجبة شاورما دجاج</td>
+                    <td>وجبة شاورما دجاج (7,000 × 2)</td>
                     <td>2</td>
-                    <td>14,000 {sampleCurrency}</td>
+                    <td dir="ltr" style={{ textAlign: "right" }}>14,000 {sampleCurrency}</td>
                   </tr>
                   <tr>
-                    <td>بيبسي عائلي ومقبلات</td>
+                    <td>بيبسي عائلي ومقبلات (8,000 × 1)</td>
                     <td>1</td>
-                    <td>8,000 {sampleCurrency}</td>
+                    <td dir="ltr" style={{ textAlign: "right" }}>8,000 {sampleCurrency}</td>
                   </tr>
                 </tbody>
               </table>
@@ -3226,7 +3231,9 @@ export function SettingsPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {flags.map((f) => (
+                  {flags
+                    .slice((flagsPage - 1) * flagsPageSize, flagsPage * flagsPageSize)
+                    .map((f) => (
                     <tr key={f.id}>
                       <td>
                         <strong>{f.key}</strong>{" "}
@@ -3256,33 +3263,56 @@ export function SettingsPage({
                 </tbody>
               </table>
             </div>
+            <div style={{ marginTop: "12px" }}>
+              <PaginationBar
+                pagination={{
+                  count: flags.length,
+                  total_items: flags.length,
+                  page: flagsPage,
+                  page_size: flagsPageSize,
+                  total_pages: Math.max(1, Math.ceil(flags.length / flagsPageSize)),
+                  next: null,
+                  previous: null,
+                }}
+                onPageChange={(p) => setFlagsPage(p)}
+                onPageSizeChange={(sz) => {
+                  setFlagsPageSize(sz);
+                  setFlagsPage(1);
+                }}
+              />
+            </div>
           </section>
 
           <section className="panel-card">
             <div className="panel-header" style={{ flexWrap: "wrap", gap: "10px" }}>
               <h3 style={{ margin: 0, fontSize: "15.5px" }}>
-                سجل مفاتيح النظام المخزنة ({filteredSysSettings.length})
+                سجل إعدادات النظام ({filteredSysSettings.length})
               </h3>
               <input
                 className="form-control"
                 style={{ maxWidth: "260px" }}
-                placeholder="بحث باسم المفتاح أو الوصف..."
+                placeholder="بحث بالوصف أو المعرّف..."
                 value={sysSearch}
-                onChange={(e) => setSysSearch(e.target.value)}
+                onChange={(e) => {
+                  setSysSearch(e.target.value);
+                  setSysPage(1);
+                }}
               />
             </div>
             <div className="table-scroll">
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>المفتاح</th>
+                    <th>المعرّف</th>
                     <th>النطاق</th>
                     <th>الوصف</th>
-                    <th>القيمة المخزنة (JSON)</th>
+                    <th>ملخص الإعداد</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredSysSettings.map((s) => (
+                  {filteredSysSettings
+                    .slice((sysPage - 1) * sysPageSize, sysPage * sysPageSize)
+                    .map((s) => (
                     <tr key={s.id}>
                       <td>
                         <strong>{s.key}</strong>
@@ -3293,20 +3323,33 @@ export function SettingsPage({
                         </span>
                       </td>
                       <td>{s.description || "—"}</td>
-                      <td style={{ direction: "ltr", textAlign: "left", maxWidth: "420px" }}>
-                        <details>
-                          <summary style={{ cursor: "pointer", color: "#FFC700", fontSize: "12px" }}>
-                            عرض المحتوى ({Object.keys(s.value_json || {}).length} حقول)
-                          </summary>
-                          <pre style={{ margin: "6px 0 0", fontSize: "11px", whiteSpace: "pre-wrap" }}>
-                            {JSON.stringify(s.value_json, null, 2)}
-                          </pre>
-                        </details>
+                      <td>
+                        <span className="status-badge badge-blue">
+                          مضبوط ({Object.keys(s.value_json || {}).length} عنصر)
+                        </span>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+            </div>
+            <div style={{ marginTop: "12px" }}>
+              <PaginationBar
+                pagination={{
+                  count: filteredSysSettings.length,
+                  total_items: filteredSysSettings.length,
+                  page: sysPage,
+                  page_size: sysPageSize,
+                  total_pages: Math.max(1, Math.ceil(filteredSysSettings.length / sysPageSize)),
+                  next: null,
+                  previous: null,
+                }}
+                onPageChange={(p) => setSysPage(p)}
+                onPageSizeChange={(sz) => {
+                  setSysPageSize(sz);
+                  setSysPage(1);
+                }}
+              />
             </div>
           </section>
         </div>

@@ -1693,6 +1693,8 @@ export interface CustomerRecord {
   default_lng: number | null;
   has_location: boolean;
   admin_notes: string;
+  push_devices_count?: number;
+  push_status?: "READY" | "NEEDS_ACTION" | "NO_DEVICE";
   is_verified: boolean;
   orders_count: number;
   valid_orders_count: number;

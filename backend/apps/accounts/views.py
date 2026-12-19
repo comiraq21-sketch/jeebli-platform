@@ -1788,6 +1788,37 @@ class AdminCustomerRevokeSessionsView(APIView):
         return api_success({"revoked_count": revoked_count})
 
 
+class AdminRevealUserPhoneView(APIView):
+    """Audited explicit phone reveal for authorized staff (requires `customers.view_phone` or Platform Owner)."""
+
+    permission_classes = [IsAuthenticated, IsPlatformAdmin]
+
+    def post(self, request, pk):
+        from rest_framework.exceptions import PermissionDenied
+
+        from apps.accounts.rbac import user_has_permission
+        from apps.accounts.staff_views import _guard_platform_owner_target
+
+        target = get_object_or_404(User.objects.all(), id=pk)
+        _guard_platform_owner_target(request, target, attempted_action="REVEAL_PHONE")
+        if not (
+            getattr(request.user, "is_platform_owner", False)
+            or getattr(request.user, "is_superuser", False)
+            or user_has_permission(request.user, "customers.view_phone")
+        ):
+            raise PermissionDenied("لا تملك صلاحية كشف أرقام الهواتف الكاملة (customers.view_phone).")
+
+        record_audit_log(
+            actor=request.user,
+            action="PHONE_REVEALED",
+            entity_type="User",
+            entity_id=str(target.id),
+            after={"revealed": True, "target_roles": sorted(target.role_codes)},
+            request=request,
+        )
+        return api_success({"user_id": str(target.id), "phone": target.phone})
+
+
 class AdminRiderDetailView(APIView):
     permission_classes = [IsAuthenticated, IsPlatformAdmin]
 

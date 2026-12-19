@@ -203,8 +203,9 @@ def test_customer_password_reset_rbac_reauth_pagination_all_and_phone_masking():
     owner_client = _auth_client(owner)
     support_client = _auth_client(support_emp)
 
-    # 1. Phone masking: Owner sees full phone, Support without customers.view_phone gets masked phone
-    assert mask_phone_for_viewer("+9647844112111", owner) == "+9647844112111"
+    # 1. Phone masking: Default masked for ALL viewers in directory/detail; full phone only on explicit audited reveal
+    assert "•••••" in mask_phone_for_viewer("+9647844112111", owner)
+    assert mask_phone_for_viewer("+9647844112111", owner, default_masked=False) == "+9647844112111"
     assert "•••••" in mask_phone_for_viewer("+9647844112111", support_emp)
 
     # 2. Unauthorized staff gets 403 on customer password reset
@@ -278,7 +279,58 @@ def test_customer_password_reset_rbac_reauth_pagination_all_and_phone_masking():
     sup_row = [s for s in staff_rows if s["id"] == str(support_emp.id)]
     assert sup_row and "•••••" in sup_row[0]["phone"]
 
-    # Owner still receives full unmasked phone from API
+    # Owner ALSO receives masked phone by default in detail API, and reveals intentionally with audit log!
     owner_detail = owner_client.get(f"/api/v1/accounts/admin/customers/{test_cust.id}/")
     assert owner_detail.status_code == 200
-    assert owner_detail.json()["data"]["phone"] == "+9647000088002"
+    assert "•••••" in owner_detail.json()["data"]["phone"]
+    assert owner_detail.json()["data"]["push_devices_count"] == 0
+    assert owner_detail.json()["data"]["push_status"] == "NO_DEVICE"
+
+    # Restricted ADMIN_SUPER without customers.view_phone gets 403 on audited phone reveal
+    assert restricted_client.post(
+        f"/api/v1/accounts/admin/users/{test_cust.id}/reveal-phone/", {}, format="json"
+    ).status_code == 403
+
+    # Authorized Owner gets full phone via audited reveal AND records PHONE_REVEALED in audit log
+    reveal_res = owner_client.post(
+        f"/api/v1/accounts/admin/users/{test_cust.id}/reveal-phone/", {}, format="json"
+    )
+    assert reveal_res.status_code == 200
+    assert reveal_res.json()["data"]["phone"] == "+9647000088002"
+    assert AdminAuditLog.objects.filter(action="PHONE_REVEALED", entity_id=str(test_cust.id)).exists()
+
+    # 7. Unified Push status: registering a DeviceToken updates customer push_devices_count & push_status
+    from apps.notifications.models import DeviceToken
+
+    DeviceToken.objects.create(
+        user=test_cust,
+        role=DeviceToken.Role.CUSTOMER,
+        platform=DeviceToken.Platform.ANDROID,
+        token="test-fcm-token-001",
+        is_active=True,
+    )
+    owner_detail_2 = owner_client.get(f"/api/v1/accounts/admin/customers/{test_cust.id}/")
+    assert owner_detail_2.status_code == 200
+    assert owner_detail_2.json()["data"]["push_devices_count"] == 1
+    assert owner_detail_2.json()["data"]["push_status"] in {"READY", "NEEDS_ACTION"}
+
+    # 8. TEST session revoke & TEST direct IN_APP notification
+    test_sess = UserSession.objects.create(
+        user=test_cust,
+        jti="test-cust-jti-001",
+        device_id="test-phone",
+        device_platform="android",
+        ip_address="198.51.100.9",
+        expires_at=timezone.now() + timedelta(days=2),
+    )
+    revoke_res = owner_client.post(f"/api/v1/accounts/admin/sessions/{test_sess.id}/revoke/", {}, format="json")
+    assert revoke_res.status_code == 200
+    test_sess.refresh_from_db()
+    assert test_sess.revoked_at is not None
+
+    notify_res = owner_client.post(
+        f"/api/v1/accounts/admin/customers/{test_cust.id}/send-notification/",
+        {"channel": "IN_APP", "title_ar": "TEST إشعار تجريبي", "body_ar": "اختبار إشعار داخل التطبيق فقط"},
+        format="json",
+    )
+    assert notify_res.status_code == 201
