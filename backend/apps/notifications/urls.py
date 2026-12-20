@@ -368,6 +368,7 @@ class AdminNotificationStatsView(APIView):
                 "total_templates": NotificationTemplate.objects.count(),
                 "active_templates": NotificationTemplate.objects.filter(is_active=True).count(),
                 "total_campaigns": NotificationCampaign.objects.count(),
+                "active_device_tokens": DeviceToken.objects.filter(is_active=True).count(),
                 "by_channel": by_channel,
                 "audience_counts": audience_counts,
             }

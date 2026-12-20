@@ -242,6 +242,7 @@ export function SettingsPage({
   isPlatformOwner?: boolean;
 }) {
   const isOwner = Boolean(isPlatformOwner);
+  const showInternalInfraPanels = false && isOwner;
   const [activeTab, setActiveTab] = useState<SettingsTabKey>("general");
   const [config, setConfig] = useState<PlatformSystemConfigRecord>(DEFAULT_CONFIG);
   const [serverStatus, setServerStatus] = useState<ServerStatusRecord | null>(null);
@@ -1397,7 +1398,7 @@ export function SettingsPage({
                       </div>
                     </div>
 
-                    {isOwner && (
+                    {showInternalInfraPanels && (
                     <details style={{ marginTop: "6px" }}>
                       <summary style={{ cursor: "pointer", fontSize: "12px", fontWeight: 700, color: "#FFC700" }}>
                         عرض روابط الخدمات والمقاييس التقنية (للمالك فقط)
@@ -1447,7 +1448,7 @@ export function SettingsPage({
                   </div>
                 )}
 
-                {isOwner && (
+                {showInternalInfraPanels && (
                 <details style={{ background: "var(--bg-card-elevated)", border: "1px solid var(--border-subtle)", borderRadius: "12px", padding: "12px 14px" }}>
                   <summary style={{ cursor: "pointer", fontWeight: 800, fontSize: "13px", color: "var(--text-primary)" }}>
                     عرض تفاصيل الموارد والبيئة التقنية (للمالك فقط)
@@ -1584,7 +1585,7 @@ export function SettingsPage({
             )}
           </section>
 
-          {isOwner && (
+          {showInternalInfraPanels && (
           <details className="panel-card" style={{ padding: "14px 18px" }}>
             <summary
               style={{
@@ -1829,7 +1830,7 @@ export function SettingsPage({
               <div className="settings-field">
                 <label>
                   نسبة الضريبة (%)
-                  {!isOwner && <span style={{ fontSize: "11px", color: "#F59E0B", marginInlineStart: "6px" }}>(للمالك فقط)</span>}
+                  <span style={{ fontSize: "11px", color: "#F59E0B", marginInlineStart: "6px" }}>(للقراءة فقط — محمية مالياً)</span>
                 </label>
                 <input
                   type="number"
@@ -1837,14 +1838,10 @@ export function SettingsPage({
                   min={0}
                   max={50}
                   step="0.5"
-                  readOnly={!isOwner}
-                  style={!isOwner ? { opacity: 0.78, cursor: "not-allowed" } : undefined}
+                  readOnly
+                  style={{ opacity: 0.78, cursor: "not-allowed" }}
                   className="form-control"
                   value={config.invoice.tax_rate_percent}
-                  onChange={(e) => {
-                    if (!isOwner) return;
-                    updateSection("invoice", { tax_rate_percent: Number(e.target.value || 0) });
-                  }}
                 />
               </div>
               <div className="settings-field">
@@ -2258,8 +2255,13 @@ export function SettingsPage({
                   <tbody>
                     {backups.map((b) => (
                       <tr key={b.filename}>
-                        <td style={{ direction: isOwner ? "ltr" : "rtl", textAlign: isOwner ? "end" : "right" }}>
-                          <strong>{isOwner ? b.filename : `نسخة احتياطية (${new Date(b.created_at).toLocaleDateString("ar-IQ")})`}</strong>
+                        <td style={{ direction: "rtl", textAlign: "right" }}>
+                          <strong>
+                            نسخة احتياطية —{" "}
+                            <span dir="ltr" style={{ unicodeBidi: "isolate" }}>
+                              {new Date(b.created_at).toLocaleDateString("en-GB")}
+                            </span>
+                          </strong>
                         </td>
                         <td>
                           <span className={`status-badge ${b.source === "scheduled" ? "badge-green" : "badge-slate"}`}>
@@ -2368,7 +2370,7 @@ export function SettingsPage({
                     : "بانتظار أول تنفيذ مجدول"}
                 </strong>
               </div>
-              {isOwner && serverStatus?.storage.backups_dir && (
+              {showInternalInfraPanels && serverStatus?.storage.backups_dir && (
                 <div>
                   <div style={{ color: "var(--text-secondary)" }}>مسار التخزين الدائم (للمالك فقط)</div>
                   <code style={{ fontSize: "11.5px", color: "#FFC700" }}>{serverStatus.storage.backups_dir}</code>
@@ -2530,38 +2532,30 @@ export function SettingsPage({
             <div className="settings-field">
               <label>
                 سقف الدفع النقدي COD ({sampleCurrency})
-                {!isOwner && <span style={{ fontSize: "11px", color: "#F59E0B", marginInlineStart: "6px" }}>(للمالك فقط)</span>}
+                <span style={{ fontSize: "11px", color: "#F59E0B", marginInlineStart: "6px" }}>(للقراءة فقط — محمية مالياً)</span>
               </label>
               <input
                 type="number"
                 dir="ltr"
-                readOnly={!isOwner}
-                style={!isOwner ? { opacity: 0.78, cursor: "not-allowed" } : undefined}
+                readOnly
+                style={{ opacity: 0.78, cursor: "not-allowed" }}
                 className="form-control"
                 value={config.operations.max_cod_order_iqd}
-                onChange={(e) => {
-                  if (!isOwner) return;
-                  updateSection("operations", { max_cod_order_iqd: Number(e.target.value || 0) });
-                }}
               />
             </div>
             <div className="settings-field">
               <label>
                 نسبة عمولة المنصة الافتراضية (%)
-                {!isOwner && <span style={{ fontSize: "11px", color: "#F59E0B", marginInlineStart: "6px" }}>(للمالك فقط)</span>}
+                <span style={{ fontSize: "11px", color: "#F59E0B", marginInlineStart: "6px" }}>(للقراءة فقط — محمية مالياً)</span>
               </label>
               <input
                 type="number"
                 dir="ltr"
                 step="0.5"
-                readOnly={!isOwner}
-                style={!isOwner ? { opacity: 0.78, cursor: "not-allowed" } : undefined}
+                readOnly
+                style={{ opacity: 0.78, cursor: "not-allowed" }}
                 className="form-control"
                 value={config.operations.default_commission_percent}
-                onChange={(e) => {
-                  if (!isOwner) return;
-                  updateSection("operations", { default_commission_percent: Number(e.target.value || 0) });
-                }}
               />
             </div>
             <div className="settings-field">

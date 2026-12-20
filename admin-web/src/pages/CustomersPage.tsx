@@ -1517,8 +1517,11 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
                           gap: "10px",
                         }}
                       >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                          <strong>تعديل رصيد المحفظة</strong>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                          <strong style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                            دفتر قيود المحفظة
+                            <span className="status-badge badge-slate" style={{ fontSize: "11px" }}>للقراءة فقط — محمية مالياً</span>
+                          </strong>
                           <span style={{ color: "#FFC700", fontWeight: 700 }}>
                             الرصيد الحالي: {formatIQD(drawerDetail.wallet.available_balance_iqd)}
                           </span>
@@ -1528,6 +1531,8 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
                             <label className="form-label">نوع العملية</label>
                             <select
                               className="form-control"
+                              disabled
+                              style={{ opacity: 0.75, cursor: "not-allowed" }}
                               value={walletEntryType}
                               onChange={(e) => setWalletEntryType(e.target.value)}
                             >
@@ -1543,11 +1548,13 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
                               type="number"
                               dir="ltr"
                               min={1}
+                              readOnly
+                              disabled
+                              style={{ opacity: 0.75, cursor: "not-allowed" }}
                               className="form-control"
-                              placeholder="مثلاً: 10000"
+                              placeholder="مقيّد بصلاحية التعديل المالي"
                               value={walletAmount}
                               onChange={(e) => setWalletAmount(e.target.value)}
-                              required
                             />
                           </div>
                         </div>
@@ -1555,15 +1562,17 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
                           <label className="form-label">سبب العملية / الوصف</label>
                           <input
                             className="form-control"
-                            placeholder="مثلاً: تعويض عن تأخر طلب #1234"
+                            readOnly
+                            disabled
+                            style={{ opacity: 0.75, cursor: "not-allowed" }}
+                            placeholder="التعديلات المالية المباشرة مقيّدة عبر وحدة التسويات المالية"
                             value={walletDesc}
                             onChange={(e) => setWalletDesc(e.target.value)}
-                            required
                           />
                         </div>
                         <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                          <button type="submit" className="btn btn-yellow" disabled={busyWallet}>
-                            {busyWallet ? "جارٍ التنفيذ..." : "تنفيذ العملية المالية"}
+                          <button type="submit" className="btn btn-yellow" disabled title="التعديلات المالية المباشرة مقيّدة">
+                            {busyWallet ? "جارٍ التنفيذ..." : "تنفيذ القيد (مقيّد مالياً)"}
                           </button>
                         </div>
 

@@ -433,6 +433,17 @@ def seed_platform_test_data(*, actor=None, request=None) -> dict:
                 "radius_km": 4.0,
                 "is_active": True,
             },
+            {
+                "id": "test-zone-fallujah",
+                "name_ar": "[TEST] الفلوجة — الأنبار",
+                "city_name": "الأنبار",
+                "color": "#10B981",
+                "shape": "circle",
+                "center_lat": 33.3490,
+                "center_lng": 43.7860,
+                "radius_km": 4.5,
+                "is_active": True,
+            },
         ]
         save_dispatch_zones(existing_zones + test_zones)
 
@@ -480,7 +491,8 @@ def seed_platform_test_data(*, actor=None, request=None) -> dict:
                     assigned = zone_buckets[r_idx] or [all_zones[r_idx % len(all_zones)]]
                     rp.working_zone_ids = [str(z["id"]) for z in assigned]
                     rp.working_areas = [str(z.get("name_ar") or z["id"]) for z in assigned]
-                    rp.save(update_fields=["working_zone_ids", "working_areas", "updated_at"])
+                    rp.city_name = str(assigned[0].get("city_name") or "بغداد")
+                    rp.save(update_fields=["working_zone_ids", "working_areas", "city_name", "updated_at"])
 
         # Link ServiceAreas for ALL active store branches so Service Areas never shows 0 for any selected store
         all_branches = list(StoreBranch.objects.all()[:15])

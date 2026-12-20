@@ -655,10 +655,14 @@ export function CatalogToolsPanel({
                     ) : (
                       serviceAreas.map((sa) => {
                         const id = String(sa.id);
+                        const branchObj = storeBranches.find((b) => b.id === String(sa.branch));
+                        const geoObj = geofences.find((g) => String(g.id) === String(sa.geofence));
+                        const branchLabel = branchObj?.name || String(sa.branch_name || "فرع المتجر");
+                        const geoLabel = String(geoObj?.name || sa.geofence_name || "نطاق جغرافي");
                         return (
                           <tr key={id}>
-                            <td>{String(sa.branch)}</td>
-                            <td>{String(sa.geofence)}</td>
+                            <td><strong>{branchLabel}</strong></td>
+                            <td>{geoLabel}</td>
                             <td><span className="status-badge badge-slate">من الزونات وأجور التوصيل</span></td>
                             <td>{sa.is_active ? "فعال" : "موقوف"}</td>
                             <td style={{ display: "flex", gap: "6px" }}>
@@ -863,7 +867,10 @@ export function OrdersToolsPanel({
       {invoiceOrder && (
         <div className="panel-card" style={{ borderColor: "#FFC700", background: "var(--bg-surface)", display: "flex", flexDirection: "column", gap: "12px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-            <strong style={{ fontSize: "15px" }}>معاينة وطباعة فاتورة الطلب #{invoiceOrder.order_number}</strong>
+            <strong style={{ fontSize: "15px" }}>
+              معاينة وطباعة فاتورة الطلب{" "}
+              <span dir="ltr" style={{ unicodeBidi: "isolate", display: "inline-block" }}>#{invoiceOrder.order_number}</span>
+            </strong>
             <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", width: "100%", maxWidth: "440px", justifyContent: "flex-end" }}>
               <select
                 className="form-control"
@@ -895,8 +902,8 @@ export function OrdersToolsPanel({
             <span>الدفع: <strong>{invoiceOrder.payment_method === "COD" ? "الدفع عند الاستلام" : invoiceOrder.payment_method}</strong></span>
           </div>
 
-          <div style={{ width: "100%", overflowX: "auto" }}>
-            <table className="data-table" style={{ width: "100%", tableLayout: "fixed", fontSize: "12px" }}>
+          <div style={{ width: "100%" }}>
+            <table className="data-table" style={{ width: "100%", minWidth: 0, tableLayout: "fixed", fontSize: "11.5px" }}>
               <thead>
                 <tr>
                   <th style={{ width: "36%", padding: "8px 6px" }}>الصنف</th>

@@ -65,7 +65,7 @@ const AUDIENCE_SEGMENTS = [
 ];
 
 const CHANNELS: Array<{ code: "PUSH" | "IN_APP" | "SMS"; label: string; sub: string; icon: typeof Smartphone }> = [
-  { code: "PUSH", label: "إشعار فوري", sub: "Push Notification", icon: Smartphone },
+  { code: "PUSH", label: "إشعار فوري", sub: "إشعارات الهواتف الفورية", icon: Smartphone },
   { code: "IN_APP", label: "داخل التطبيق", sub: "تنبيه في صندوق التطبيق", icon: Bell },
   { code: "SMS", label: "رسالة نصية SMS", sub: "للتنبيهات العاجلة", icon: MessageSquare },
 ];
@@ -598,7 +598,7 @@ export function NotificationsPage({
           </div>
           <div className="kpi-value">{stats?.total_campaigns ?? campaigns.length} حملة</div>
           <div style={{ fontSize: "12.5px", opacity: 0.92 }}>
-            قوالب فعالة: {stats?.active_templates ?? 0} · Push: {stats?.by_channel?.PUSH ?? 0}
+            قوالب فعالة: {stats?.active_templates ?? 0} · أجهزة Push المسجلة: {stats?.active_device_tokens ?? 0} · تسليمات Push: {stats?.by_channel?.PUSH ?? 0}
           </div>
         </div>
       </section>
@@ -1521,7 +1521,7 @@ export function NotificationsPage({
                     onChange={(e) => setLogChannelFilter(e.target.value)}
                   >
                     <option value="">كل القنوات</option>
-                    <option value="PUSH">Push</option>
+                    <option value="PUSH">إشعار فوري (Push)</option>
                     <option value="IN_APP">داخل التطبيق</option>
                     <option value="SMS">SMS</option>
                   </select>

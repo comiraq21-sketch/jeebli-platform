@@ -789,6 +789,7 @@ export interface NotificationStatsRecord {
   total_templates: number;
   active_templates: number;
   total_campaigns: number;
+  active_device_tokens?: number;
   by_channel: Record<string, number>;
   audience_counts: Record<string, number>;
 }
