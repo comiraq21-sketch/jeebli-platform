@@ -144,6 +144,35 @@ class AdminFinanceSettingsView(APIView):
             "default_rider_credit_limit_iqd",
         )
 
+        # Enforce financial-lock: reject changes to financial limits/commission without explicit financial permission
+        from apps.accounts.rbac import get_effective_permissions
+
+        user_perms = get_effective_permissions(request.user)
+        if "settings.edit_financial" not in user_perms:
+            locked_fin_keys = (
+                "min_topup_iqd",
+                "max_topup_iqd",
+                "default_rider_credit_limit_iqd",
+                "default_commission_percent",
+            )
+            for lk in locked_fin_keys:
+                if lk in request.data and request.data[lk] not in (None, ""):
+                    if str(request.data[lk]).strip() != str(merged.get(lk, "")).strip():
+                        from rest_framework import status as drf_status
+                        from rest_framework.response import Response
+
+                        return Response(
+                            {
+                                "success": False,
+                                "error": {
+                                    "code": "FORBIDDEN",
+                                    "message": "تعديل حدود الشحن وسقف ائتمان المندوب والعمولة الافتراضية مقيّد بصلاحية مالية مخصصة.",
+                                    "details": {"field": lk},
+                                },
+                            },
+                            status=drf_status.HTTP_403_FORBIDDEN,
+                        )
+
         for k in bool_keys:
             if k in request.data:
                 merged[k] = bool(request.data[k])

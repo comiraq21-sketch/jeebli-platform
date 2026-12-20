@@ -1568,7 +1568,11 @@ export function SettingsPage({
                       <div>
                         <strong style={{ fontSize: "13px" }}>{c.label_ar}</strong>
                         <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "3px" }}>
-                          {c.detail_ar}
+                          {c.status === "ok"
+                            ? "الخدمة متصلة وتعمل بصورة طبيعية"
+                            : c.status === "warn"
+                              ? "تتطلب مراجعة تشغيلية"
+                              : "تعذر التحقق حالياً"}
                         </div>
                       </div>
                       <span
@@ -1576,7 +1580,7 @@ export function SettingsPage({
                           c.status === "ok" ? "badge-green" : c.status === "warn" ? "badge-amber" : "badge-red"
                         }`}
                       >
-                        {c.status === "ok" ? "ناجح" : c.status === "warn" ? "تنبيه" : "فشل"} ({c.latency_ms} ms)
+                        {c.status === "ok" ? "ناجح" : c.status === "warn" ? "تنبيه" : "فشل"}
                       </span>
                     </div>
                   ))}
@@ -1839,6 +1843,7 @@ export function SettingsPage({
                   max={50}
                   step="0.5"
                   readOnly
+                  disabled
                   style={{ opacity: 0.78, cursor: "not-allowed" }}
                   className="form-control"
                   value={config.invoice.tax_rate_percent}
@@ -2538,6 +2543,7 @@ export function SettingsPage({
                 type="number"
                 dir="ltr"
                 readOnly
+                disabled
                 style={{ opacity: 0.78, cursor: "not-allowed" }}
                 className="form-control"
                 value={config.operations.max_cod_order_iqd}
@@ -2553,6 +2559,7 @@ export function SettingsPage({
                 dir="ltr"
                 step="0.5"
                 readOnly
+                disabled
                 style={{ opacity: 0.78, cursor: "not-allowed" }}
                 className="form-control"
                 value={config.operations.default_commission_percent}

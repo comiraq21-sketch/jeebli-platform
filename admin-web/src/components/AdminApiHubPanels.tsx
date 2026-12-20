@@ -1564,9 +1564,16 @@ export function RegionsManagementPanel({
             <input className="form-control" style={{ maxWidth: "200px" }} placeholder="اسم القضاء / المنطقة" value={distNameAr} onChange={(e) => setDistNameAr(e.target.value)} />
             <button type="submit" className="btn btn-yellow"><Plus size={14} /> إضافة قضاء</button>
           </form>
-          <div style={{ overflowX: "auto" }}>
-            <table className="data-table">
-              <thead><tr><th>القضاء</th><th>المدينة</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+          <div style={{ width: "100%" }}>
+            <table className="data-table" style={{ width: "100%", minWidth: 0, tableLayout: "fixed", fontSize: "12px" }}>
+              <thead>
+                <tr>
+                  <th style={{ width: "32%", padding: "8px 6px" }}>القضاء</th>
+                  <th style={{ width: "22%", padding: "8px 4px" }}>المدينة</th>
+                  <th style={{ width: "16%", padding: "8px 4px" }}>الحالة</th>
+                  <th style={{ width: "30%", padding: "8px 4px" }}>إجراءات</th>
+                </tr>
+              </thead>
               <tbody>
                 {districts.map((d) => (
                   <tr key={d.id}>

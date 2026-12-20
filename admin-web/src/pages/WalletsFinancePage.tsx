@@ -1345,6 +1345,7 @@ export function WalletsFinancePage({ onChanged }: { onChanged?: () => void }) {
                         type="number"
                         dir="ltr"
                         readOnly
+                        disabled
                         style={{ opacity: 0.78, cursor: "not-allowed" }}
                         className="form-control"
                         value={settings.min_topup_iqd}
@@ -1356,6 +1357,7 @@ export function WalletsFinancePage({ onChanged }: { onChanged?: () => void }) {
                         type="number"
                         dir="ltr"
                         readOnly
+                        disabled
                         style={{ opacity: 0.78, cursor: "not-allowed" }}
                         className="form-control"
                         value={settings.max_topup_iqd}
@@ -1367,6 +1369,7 @@ export function WalletsFinancePage({ onChanged }: { onChanged?: () => void }) {
                         type="number"
                         dir="ltr"
                         readOnly
+                        disabled
                         style={{ opacity: 0.78, cursor: "not-allowed" }}
                         className="form-control"
                         value={settings.default_rider_credit_limit_iqd}
@@ -1379,6 +1382,7 @@ export function WalletsFinancePage({ onChanged }: { onChanged?: () => void }) {
                         dir="ltr"
                         step="0.5"
                         readOnly
+                        disabled
                         style={{ opacity: 0.78, cursor: "not-allowed" }}
                         className="form-control"
                         value={settings.default_commission_percent}

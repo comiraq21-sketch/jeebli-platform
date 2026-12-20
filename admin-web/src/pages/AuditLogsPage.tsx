@@ -1800,29 +1800,70 @@ export function AuditLogsPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredLogs.map((l) => (
+                        {filteredLogs.map((l) => {
+                          const ENTITY_AR: Record<string, string> = {
+                            User: "مستخدم",
+                            StaffUser: "موظف",
+                            SystemSetting: "إعدادات النظام",
+                            FeatureFlag: "مفتاح ميزة",
+                            Order: "طلب",
+                            MerchantStore: "متجر",
+                            RiderProfile: "مندوب",
+                            Wallet: "محفظة",
+                            UserSession: "جلسة",
+                            DatabaseBackup: "نسخة احتياطية",
+                            LandingPageVersion: "الصفحة الرئيسية",
+                          };
+                          const ACTION_AR: Record<string, string> = {
+                            ADMIN_LOGIN: "تسجيل دخول إداري",
+                            PHONE_REVEALED: "كشف رقم هاتف (مدقّق)",
+                            PLATFORM_SYSTEM_CONFIG_UPDATED: "تحديث إعدادات النظام",
+                            FEATURE_FLAG_UPDATED: "تعديل مفتاح ميزة",
+                            DATABASE_BACKUP_CREATED: "إنشاء نسخة احتياطية",
+                            DATABASE_BACKUP_AUTO_CREATED: "نسخة احتياطية تلقائية",
+                            TEST_DATA_SEEDED: "زرع بيانات تجريبية",
+                            TEST_DATA_PURGED: "حذف بيانات تجريبية",
+                            DISPATCH_PRICING_UPDATED: "تحديث الزونات والتسعير",
+                          };
+                          const entityLabel = ENTITY_AR[l.entity_type] || "سجل نظام";
+                          const actionLabel = ACTION_AR[l.action] || "إجراء إداري";
+                          const keysCount =
+                            l.after_json && typeof l.after_json === "object"
+                              ? Object.keys(l.after_json as Record<string, unknown>).length
+                              : 0;
+                          const summaryAr =
+                            keysCount > 0
+                              ? `تم توثيق ${actionLabel} على ${entityLabel} (${keysCount} حقول مقنّعة)`
+                              : `تم توثيق ${actionLabel} على ${entityLabel}`;
+                          return (
                           <tr key={l.id}>
-                            <td>{new Date(l.created_at).toLocaleString("ar-IQ")}</td>
-                            <td dir="ltr" style={{ textAlign: "end" }}>{l.actor_phone || "System"}</td>
-                            <td><span className="status-badge badge-blue">{l.action}</span></td>
-                            <td>{l.entity_type}</td>
+                            <td>
+                              <span dir="ltr" style={{ unicodeBidi: "isolate" }}>
+                                {new Date(l.created_at).toLocaleString("en-GB", {
+                                  year: "numeric",
+                                  month: "2-digit",
+                                  day: "2-digit",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </span>
+                            </td>
+                            <td dir="ltr" style={{ textAlign: "end" }}>{l.actor_phone || "النظام"}</td>
+                            <td><span className="status-badge badge-blue">{actionLabel}</span></td>
+                            <td>{entityLabel}</td>
                             <td
-                              dir="ltr"
                               style={{
-                                textAlign: "end",
                                 fontSize: "12px",
                                 color: "var(--text-secondary)",
-                                maxWidth: "360px",
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
+                                wordBreak: "normal",
+                                overflowWrap: "break-word",
                               }}
-                              title={JSON.stringify(l.after_json)}
                             >
-                              {JSON.stringify(l.after_json)}
+                              {summaryAr}
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>

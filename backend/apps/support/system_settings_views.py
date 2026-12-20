@@ -995,6 +995,40 @@ class AdminSystemConfigView(APIView):
                 },
                 status=drf_status.HTTP_409_CONFLICT,
             )
+        # Enforce financial-lock: reject modifications to locked financial fields without explicit permission
+        from apps.accounts.rbac import get_effective_permissions
+
+        user_perms = get_effective_permissions(request.user)
+        has_fin_perm = "settings.edit_financial" in user_perms
+        if not has_fin_perm:
+            locked_checks = [
+                ("operations", "default_delivery_fee_iqd"),
+                ("operations", "min_order_amount_iqd"),
+                ("operations", "max_cod_order_iqd"),
+                ("operations", "default_commission_percent"),
+                ("invoice", "tax_rate_percent"),
+            ]
+            for sec, fld in locked_checks:
+                inc_sec = payload.get(sec)
+                if isinstance(inc_sec, dict) and fld in inc_sec:
+                    old_val = current.get(sec, {}).get(fld)
+                    new_val = inc_sec.get(fld)
+                    if str(new_val) != str(old_val) and new_val is not None:
+                        from rest_framework import status as drf_status
+                        from rest_framework.response import Response
+
+                        return Response(
+                            {
+                                "success": False,
+                                "error": {
+                                    "code": "FORBIDDEN",
+                                    "message": "تعديل القيم المالية مقيّد بصلاحية مالية مخصصة ولا يُسمح بتعديله من هذه الشاشة.",
+                                    "details": {"field": f"{sec}.{fld}"},
+                                },
+                            },
+                            status=drf_status.HTTP_403_FORBIDDEN,
+                        )
+
         updated = copy.deepcopy(current)
 
         for section_key in DEFAULT_PLATFORM_SYSTEM_SETTINGS:

@@ -504,6 +504,36 @@ def seed_platform_test_data(*, actor=None, request=None) -> dict:
                     defaults={"is_active": True},
                 )
 
+        # Seed TEST Addresses & Saved Locations so Regions Management never displays 0/0
+        from apps.merchants.models import Address, SavedLocation
+
+        synced_districts = list(District.objects.filter(is_active=True)[:7])
+        for c_idx, c_user in enumerate(customers[:5]):
+            dist_for_c = synced_districts[c_idx % len(synced_districts)] if synced_districts else None
+            city_for_c = dist_for_c.city if dist_for_c else baghdad_city
+            Address.objects.get_or_create(
+                user=c_user,
+                label=f"[TEST] عنوان {c_idx + 1}",
+                defaults={
+                    "city": city_for_c,
+                    "district": dist_for_c,
+                    "street": f"شارع {dist_for_c.name_ar if dist_for_c else 'الكرادة'} التجريبي",
+                    "building": f"بناية {c_idx + 10}",
+                    "lat": Decimal("33.315200") + Decimal(str(c_idx * 0.004)),
+                    "lng": Decimal("44.366100") + Decimal(str(c_idx * 0.004)),
+                    "is_default": True,
+                },
+            )
+            SavedLocation.objects.get_or_create(
+                user=c_user,
+                title=f"[TEST] موقع محفوظ {c_idx + 1}",
+                defaults={
+                    "formatted_address": f"{city_for_c.name_ar} — {dist_for_c.name_ar if dist_for_c else 'المركز'}",
+                    "lat": Decimal("33.315200") + Decimal(str(c_idx * 0.004)),
+                    "lng": Decimal("44.366100") + Decimal(str(c_idx * 0.004)),
+                },
+            )
+
         # 9. Seed 3 TEST Notification Templates (never empty in Notification Studio)
         from apps.notifications.models import NotificationTemplate
 
