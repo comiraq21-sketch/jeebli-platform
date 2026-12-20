@@ -93,7 +93,6 @@ export function CatalogToolsPanel({
   const [optPriceDelta, setOptPriceDelta] = useState("0");
   const [areaBranchId, setAreaBranchId] = useState("");
   const [areaGeofenceId, setAreaGeofenceId] = useState("");
-  const [areaFeeOverride, setAreaFeeOverride] = useState("");
 
   const activeStore = stores.find((s) => s.id === storeId);
   const storeBranches = activeStore?.branches ?? [];
@@ -622,11 +621,10 @@ export function CatalogToolsPanel({
                     await api.createServiceArea({
                       branch: areaBranchId,
                       geofence: areaGeofenceId,
-                      delivery_fee_override_iqd: areaFeeOverride ? Number(areaFeeOverride) : null,
+                      delivery_fee_override_iqd: null,
                       is_active: true,
                     });
-                    setAreaFeeOverride("");
-                    onToast("success", "تمت إضافة منطقة خدمة المتجر.");
+                    onToast("success", "تمت إضافة منطقة خدمة المتجر (أجرة التوصيل تُدار من الزونات).");
                     void loadAll();
                   } catch (err) {
                     onToast("error", err instanceof Error ? err.message : "تعذر إضافة منطقة الخدمة.");
@@ -640,18 +638,17 @@ export function CatalogToolsPanel({
                     <option key={b.id} value={b.id}>{b.name}</option>
                   ))}
                 </select>
-                <select className="form-control" style={{ maxWidth: "200px" }} value={areaGeofenceId} onChange={(e) => setAreaGeofenceId(e.target.value)}>
-                  <option value="">اختر نطاق Geofence...</option>
+                <select className="form-control" style={{ maxWidth: "220px" }} value={areaGeofenceId} onChange={(e) => setAreaGeofenceId(e.target.value)}>
+                  <option value="">اختر النطاق الجغرافي...</option>
                   {geofences.map((g) => (
                     <option key={String(g.id)} value={String(g.id)}>{String(g.name || g.id)}</option>
                   ))}
                 </select>
-                <input type="number" className="form-control" style={{ maxWidth: "160px" }} placeholder="أجرة مخصصة د.ع (اختياري)" value={areaFeeOverride} onChange={(e) => setAreaFeeOverride(e.target.value)} />
                 <button type="submit" className="btn btn-yellow"><Plus size={14} /> ربط منطقة خدمة</button>
               </form>
               <div style={{ overflowX: "auto" }}>
                 <table className="data-table">
-                  <thead><tr><th>الفرع</th><th>النطاق (Geofence)</th><th>أجرة مخصصة</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+                  <thead><tr><th>الفرع</th><th>النطاق الجغرافي</th><th>أجرة التوصيل</th><th>الحالة</th><th>إجراءات</th></tr></thead>
                   <tbody>
                     {serviceAreas.length === 0 ? (
                       <tr><td colSpan={5} style={{ textAlign: "center", color: "var(--text-secondary)" }}>لا توجد مناطق خدمة مسجلة.</td></tr>
@@ -662,27 +659,9 @@ export function CatalogToolsPanel({
                           <tr key={id}>
                             <td>{String(sa.branch)}</td>
                             <td>{String(sa.geofence)}</td>
-                            <td>{sa.delivery_fee_override_iqd != null ? `${Number(sa.delivery_fee_override_iqd).toLocaleString()} د.ع` : "افتراضي"}</td>
+                            <td><span className="status-badge badge-slate">من الزونات وأجور التوصيل</span></td>
                             <td>{sa.is_active ? "فعال" : "موقوف"}</td>
                             <td style={{ display: "flex", gap: "6px" }}>
-                              <button
-                                type="button"
-                                className="btn btn-ghost"
-                                style={{ padding: "4px 8px", fontSize: "12px" }}
-                                onClick={async () => {
-                                  const nextFee = window.prompt("أجرة التوصيل المخصصة (د.ع):", String(sa.delivery_fee_override_iqd ?? ""));
-                                  if (nextFee === null) return;
-                                  try {
-                                    await api.updateServiceArea(id, { delivery_fee_override_iqd: nextFee.trim() ? Number(nextFee) : null });
-                                    onToast("success", "تم تعديل منطقة الخدمة.");
-                                    void loadAll();
-                                  } catch (e) {
-                                    onToast("error", e instanceof Error ? e.message : "تعذر التعديل.");
-                                  }
-                                }}
-                              >
-                                تعديل
-                              </button>
                               <button
                                 type="button"
                                 className="btn btn-danger"
@@ -738,12 +717,6 @@ export function OrdersToolsPanel({
   const [riders, setRiders] = useState<RiderRecord[]>([]);
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   const [toolsError, setToolsError] = useState<string | null>(null);
-
-  // Pricing rule form
-  const [ruleName, setRuleName] = useState("");
-  const [ruleOrderType, setRuleOrderType] = useState("PARTNER_STORE");
-  const [ruleBaseFee, setRuleBaseFee] = useState("3000");
-  const [rulePerKm, setRulePerKm] = useState("500");
 
   // Assign rider
   const [assignOrderId, setAssignOrderId] = useState("");
@@ -888,13 +861,14 @@ export function OrdersToolsPanel({
 
       {/* Invoice Selector Modal */}
       {invoiceOrder && (
-        <div className="panel-card" style={{ borderColor: "#FFC700", background: "var(--bg-surface)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", gap: "8px", flexWrap: "wrap" }}>
-            <strong>معاينة وطباعة فاتورة الطلب #{invoiceOrder.order_number}</strong>
-            <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+        <div className="panel-card" style={{ borderColor: "#FFC700", background: "var(--bg-surface)", display: "flex", flexDirection: "column", gap: "12px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+            <strong style={{ fontSize: "15px" }}>معاينة وطباعة فاتورة الطلب #{invoiceOrder.order_number}</strong>
+            <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", width: "100%", maxWidth: "440px", justifyContent: "flex-end" }}>
               <select
                 className="form-control"
-                style={{ maxWidth: "200px" }}
+                aria-label="اختيار الطلب لمعاينة الفاتورة"
+                style={{ flex: "1 1 200px", minWidth: "180px", maxWidth: "100%" }}
                 value={invoiceOrder.id}
                 onChange={(e) => {
                   const found = orders.find((o) => o.id === e.target.value);
@@ -902,22 +876,74 @@ export function OrdersToolsPanel({
                 }}
               >
                 {orders.map((o) => (
-                  <option key={o.id} value={o.id}>#{o.order_number} — {Number(o.total_iqd).toLocaleString()} د.ع</option>
+                  <option key={o.id} value={o.id}>#{o.order_number} — {Number(o.total_iqd).toLocaleString("en-US")} د.ع</option>
                 ))}
               </select>
-              <button type="button" className="btn btn-yellow" onClick={() => printSingleInvoice(invoiceOrder)}>
+              <button type="button" className="btn btn-yellow" style={{ minHeight: "40px" }} onClick={() => printSingleInvoice(invoiceOrder)}>
                 <Printer size={14} /> طباعة الفاتورة
               </button>
-              <button type="button" className="btn btn-ghost" onClick={() => setInvoiceOrder(null)}>
+              <button type="button" className="btn btn-ghost" aria-label="إغلاق معاينة الفاتورة" style={{ minHeight: "40px" }} onClick={() => setInvoiceOrder(null)}>
                 <X size={14} />
               </button>
             </div>
           </div>
-          <div style={{ fontSize: "13px", display: "flex", gap: "16px", flexWrap: "wrap" }}>
+
+          <div style={{ fontSize: "13px", display: "flex", gap: "14px", flexWrap: "wrap", padding: "10px 12px", borderRadius: "10px", background: "var(--bg-card-elevated)" }}>
             <span>العميل: <strong>{invoiceOrder.customer_name || invoiceOrder.customer_phone}</strong></span>
             <span>المتجر: <strong>{invoiceOrder.store_name || "طلب خاص"}</strong></span>
-            <span>الإجمالي: <strong>{Number(invoiceOrder.total_iqd).toLocaleString()} د.ع</strong></span>
-            <span>التوصيل: <strong>{Number(invoiceOrder.delivery_fee_iqd).toLocaleString()} د.ع</strong></span>
+            <span>الدفع: <strong>{invoiceOrder.payment_method === "COD" ? "الدفع عند الاستلام" : invoiceOrder.payment_method}</strong></span>
+          </div>
+
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>الصنف</th>
+                  <th>الكمية</th>
+                  <th>سعر الوحدة</th>
+                  <th>الإجمالي</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(invoiceOrder.items && invoiceOrder.items.length > 0) ? (
+                  invoiceOrder.items.map((it, idx) => (
+                    <tr key={it.id || idx}>
+                      <td><strong>{it.item_name_snapshot}</strong></td>
+                      <td dir="ltr">{it.quantity}</td>
+                      <td dir="ltr">{Number(it.unit_price_iqd || 0).toLocaleString("en-US")} د.ع</td>
+                      <td dir="ltr"><strong>{Number((it.quantity || 1) * (it.unit_price_iqd || 0)).toLocaleString("en-US")} د.ع</strong></td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={4} style={{ textAlign: "center", color: "var(--text-secondary)" }}>
+                      {invoiceOrder.task_description || "طلب خدمة توصيل"} — المجموع الفرعي: {Number(invoiceOrder.subtotal_iqd || 0).toLocaleString("en-US")} د.ع
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: "6px", padding: "12px 14px", borderRadius: "12px", background: "var(--bg-card-elevated)", border: "1px solid var(--border-subtle)", fontSize: "13.5px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <span>مجموع الأصناف (المجموع الفرعي):</span>
+              <strong dir="ltr">{Number(invoiceOrder.subtotal_iqd || 0).toLocaleString("en-US")} د.ع</strong>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <span>رسوم التوصيل:</span>
+              <strong dir="ltr">{Number(invoiceOrder.delivery_fee_iqd || 0).toLocaleString("en-US")} د.ع</strong>
+            </div>
+            {Number(invoiceOrder.discount_iqd || 0) > 0 && (
+              <div style={{ display: "flex", justifyContent: "space-between", color: "#10B981" }}>
+                <span>الخصم:</span>
+                <strong dir="ltr">-{Number(invoiceOrder.discount_iqd).toLocaleString("en-US")} د.ع</strong>
+              </div>
+            )}
+            <div style={{ display: "flex", justifyContent: "space-between", paddingTop: "6px", borderTop: "1px dashed var(--border-subtle)", fontSize: "15px", fontWeight: 900, color: "#FFC700" }}>
+              <span>الإجمالي النهائي:</span>
+              <span dir="ltr">{Number(invoiceOrder.total_iqd || 0).toLocaleString("en-US")} د.ع</span>
+            </div>
           </div>
         </div>
       )}
@@ -994,93 +1020,28 @@ export function OrdersToolsPanel({
             </button>
           </div>
 
-          <form
-            onSubmit={async (e: FormEvent) => {
-              e.preventDefault();
-              if (!ruleName.trim()) return;
-              try {
-                await api.createPricingRule({
-                  name: ruleName.trim(),
-                  order_type: ruleOrderType,
-                  base_fee_iqd: Number(ruleBaseFee) || 3000,
-                  per_km_fee_iqd: Number(rulePerKm) || 500,
-                  is_active: true,
-                });
-                setRuleName("");
-                onToast("success", "تمت إضافة قاعدة التسعير.");
-                void loadTools();
-              } catch (err) {
-                onToast("error", err instanceof Error ? err.message : "تعذر إضافة القاعدة.");
-              }
-            }}
-            style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}
-          >
-            <input className="form-control" style={{ maxWidth: "220px" }} placeholder="اسم قاعدة التسعير..." value={ruleName} onChange={(e) => setRuleName(e.target.value)} />
-            <select className="form-control" style={{ maxWidth: "170px" }} value={ruleOrderType} onChange={(e) => setRuleOrderType(e.target.value)}>
-              <option value="PARTNER_STORE">متجر شريك</option>
-              <option value="CUSTOM_SHOPPING">تسوق خاص</option>
-              <option value="PARCEL">طرد</option>
-            </select>
-            <input type="number" className="form-control" style={{ maxWidth: "130px" }} placeholder="الأجرة الأساسية" value={ruleBaseFee} onChange={(e) => setRuleBaseFee(e.target.value)} />
-            <input type="number" className="form-control" style={{ maxWidth: "120px" }} placeholder="لكل كم د.ع" value={rulePerKm} onChange={(e) => setRulePerKm(e.target.value)} />
-            <button type="submit" className="btn btn-yellow"><Plus size={14} /> إضافة قاعدة</button>
-          </form>
+          <div style={{ padding: "11px 14px", borderRadius: "12px", background: "rgba(255, 199, 0, 0.12)", border: "1px solid rgba(255, 199, 0, 0.4)", fontSize: "12.5px", fontWeight: 700 }}>
+            مصدر التسعير الوحيد القابل للتحرير هو صفحة «الزونات وأجور التوصيل» في القائمة الرئيسية؛ قواعد التسعير أدناه للعرض المرجعي فقط منعاً للتضارب.
+          </div>
 
           <div style={{ overflowX: "auto" }}>
             <table className="data-table">
               <thead>
-                <tr><th>القاعدة</th><th>نوع الطلب</th><th>الأجرة الأساسية</th><th>لكل كم</th><th>الحالة</th><th>إجراءات</th></tr>
+                <tr><th>القاعدة</th><th>نوع الطلب</th><th>الأجرة الأساسية</th><th>لكل كم</th><th>الحالة</th></tr>
               </thead>
               <tbody>
                 {pricingRules.length === 0 ? (
-                  <tr><td colSpan={6} style={{ textAlign: "center", color: "var(--text-secondary)" }}>لا توجد قواعد تسعير مسجلة.</td></tr>
+                  <tr><td colSpan={5} style={{ textAlign: "center", color: "var(--text-secondary)" }}>تُعتمد أجور التوصيل مباشرة من صفحة «الزونات وأجور التوصيل».</td></tr>
                 ) : (
                   pricingRules.map((pr) => {
                     const id = String(pr.id);
                     return (
                       <tr key={id}>
                         <td><strong>{String(pr.name || "")}</strong></td>
-                        <td>{String(pr.order_type || "")}</td>
-                        <td>{Number(pr.base_fee_iqd ?? 0).toLocaleString()} د.ع</td>
-                        <td>{Number(pr.per_km_fee_iqd ?? 0).toLocaleString()} د.ع</td>
-                        <td>{pr.is_active ? "فعال" : "موقوف"}</td>
-                        <td style={{ display: "flex", gap: "6px" }}>
-                          <button
-                            type="button"
-                            className="btn btn-ghost"
-                            style={{ padding: "4px 8px", fontSize: "12px" }}
-                            onClick={async () => {
-                              const nextBase = window.prompt("الأجرة الأساسية الجديدة (د.ع):", String(pr.base_fee_iqd ?? 0));
-                              if (nextBase === null) return;
-                              try {
-                                await api.updatePricingRule(id, { base_fee_iqd: Number(nextBase) });
-                                onToast("success", "تم تعديل قاعدة التسعير.");
-                                void loadTools();
-                              } catch (e) {
-                                onToast("error", e instanceof Error ? e.message : "تعذر التعديل.");
-                              }
-                            }}
-                          >
-                            تعديل
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-danger"
-                            style={{ padding: "4px 8px", fontSize: "12px" }}
-                            onClick={async () => {
-                              if (!window.confirm(`تأكيد حذف قاعدة التسعير «${String(pr.name)}»؟`)) return;
-                              try {
-                                await api.deletePricingRule(id);
-                                onToast("success", "تم حذف القاعدة.");
-                                void loadTools();
-                              } catch (e) {
-                                onToast("error", e instanceof Error ? e.message : "تعذر الحذف.");
-                              }
-                            }}
-                          >
-                            حذف
-                          </button>
-                        </td>
+                        <td>{String(pr.order_type || "") === "PARTNER_STORE" ? "متجر شريك" : String(pr.order_type || "")}</td>
+                        <td dir="ltr">{Number(pr.base_fee_iqd ?? 0).toLocaleString("en-US")} د.ع</td>
+                        <td dir="ltr">{Number(pr.per_km_fee_iqd ?? 0).toLocaleString("en-US")} د.ع</td>
+                        <td><span className={`status-badge ${pr.is_active ? "badge-green" : "badge-slate"}`}>{pr.is_active ? "فعال (مرجعي)" : "موقوف"}</span></td>
                       </tr>
                     );
                   })

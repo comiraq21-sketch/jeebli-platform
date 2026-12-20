@@ -1324,7 +1324,7 @@ export function RidersPage({ onChanged }: { onChanged?: () => void }) {
                     </th>
                     <th>المندوب</th>
                     <th>المركبة واللوحة</th>
-                    <th>المدينة / المناطق</th>
+                    <th>القضاء / المنطقة</th>
                     <th>الحالة والحساب</th>
                     <th>المستندات المؤرشفة</th>
                     <th>الأداء والمحفظة</th>

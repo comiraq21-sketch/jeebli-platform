@@ -2242,17 +2242,17 @@ export function SettingsPage({
                   <tbody>
                     {backups.map((b) => (
                       <tr key={b.filename}>
-                        <td style={{ direction: "ltr", textAlign: "end" }}>
-                          <strong>{b.filename}</strong>
+                        <td style={{ direction: isOwner ? "ltr" : "rtl", textAlign: isOwner ? "end" : "right" }}>
+                          <strong>{isOwner ? b.filename : `نسخة احتياطية (${new Date(b.created_at).toLocaleDateString("ar-IQ")})`}</strong>
                         </td>
                         <td>
                           <span className={`status-badge ${b.source === "scheduled" ? "badge-green" : "badge-slate"}`}>
-                            {b.source === "scheduled" ? "تلقائي (سيرفر)" : "يدوي"}
+                            {b.source === "scheduled" ? "تلقائي" : "يدوي"}
                           </span>
                         </td>
                         <td>
                           <span className={`status-badge ${b.format === "sqlite" ? "badge-amber" : "badge-blue"}`}>
-                            {b.format.toUpperCase()}
+                            {b.format === "sqlite" ? "ثنائية مضغوطة" : "شاملة مضغوطة"}
                           </span>
                         </td>
                         <td>{formatBytes(b.size_bytes)}</td>

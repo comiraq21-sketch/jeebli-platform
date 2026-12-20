@@ -40,6 +40,7 @@ import {
 
 import { api } from "../api/client";
 import { CatalogToolsPanel } from "../components/AdminApiHubPanels";
+import { MaskedPhone } from "../components/MaskedPhone";
 import { PaginationBar } from "../components/PaginationBar";
 import { InteractiveMap } from "../components/InteractiveMap";
 import { DEFAULT_MISC_SERVICES, type MiscServiceButtonItem } from "./CustomerAppHomeButtonsManager";
@@ -1477,6 +1478,7 @@ export function MerchantsPage({ onChanged }: { onChanged?: () => void }) {
                     />
                   </th>
                   <th>المطعم / المتجر</th>
+                  <th>القضاء / المنطقة</th>
                   <th>المالك والحساب</th>
                   <th>الفروع والمنتجات</th>
                   <th>الطلبات والمبيعات</th>
@@ -1535,21 +1537,25 @@ export function MerchantsPage({ onChanged }: { onChanged?: () => void }) {
                         </div>
                       </td>
                       <td>
+                        <div style={{ fontWeight: 700, fontSize: "12.5px", color: "var(--navy)" }}>
+                          {cityNames.length ? cityNames.join("، ") : "—"}
+                        </div>
+                        <div style={{ fontSize: "11.5px", color: "var(--text-secondary)", marginTop: "2px" }}>
+                          {Array.from(
+                            new Set(
+                              st.branches
+                                .map((b) => String(b.district_name_ar || b.address_text || b.name || "").trim())
+                                .filter(Boolean)
+                            )
+                          )
+                            .slice(0, 2)
+                            .join(" · ") || "غير محدد"}
+                        </div>
+                      </td>
+                      <td>
                         <div style={{ fontWeight: 700, fontSize: "13px" }}>{st.owner_name || "—"}</div>
                         <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "12px", color: "var(--text-secondary)" }}>
-                          <span style={{ direction: "ltr" }}>{st.owner_phone}</span>
-                          <button
-                            type="button"
-                            className="icon-action-btn"
-                            style={{ width: "22px", height: "22px" }}
-                            title="نسخ رقم المالك"
-                            onClick={() => {
-                              void navigator.clipboard?.writeText(st.owner_phone);
-                              showToast("success", "تم نسخ رقم هاتف المالك.");
-                            }}
-                          >
-                            <Copy size={11} />
-                          </button>
+                          <MaskedPhone userId={st.owner_user_id} phone={st.owner_phone} />
                         </div>
                         <span className={`status-badge ${merchBadge.cls}`} style={{ fontSize: "10.5px", marginTop: "3px" }}>
                           {merchBadge.label}

@@ -490,6 +490,30 @@ def seed_platform_test_data(*, actor=None, request=None) -> dict:
         ]
         save_dispatch_zones(existing_zones + test_zones)
 
+        # Assign TEST riders to active zones & link TEST branch service areas to all 7 geofences
+        from apps.merchants.models import ServiceArea
+
+        all_zones = get_dispatch_zones()
+        zone_ids_all = [str(z["id"]) for z in all_zones if z.get("id")]
+        if zone_ids_all:
+            for r_idx, r_user in enumerate(riders):
+                rp = RiderProfile.objects.filter(user=r_user).first()
+                if rp:
+                    assigned_id = zone_ids_all[r_idx % len(zone_ids_all)]
+                    if assigned_id not in (rp.working_zone_ids or []):
+                        rp.working_zone_ids = [assigned_id]
+                        rp.save(update_fields=["working_zone_ids", "updated_at"])
+
+        all_test_geofences = list(Geofence.objects.filter(name__startswith="[TEST]"))
+        if stores and all_test_geofences:
+            primary_test_branch = stores[0][1]
+            for gf in all_test_geofences:
+                ServiceArea.objects.get_or_create(
+                    branch=primary_test_branch,
+                    geofence=gf,
+                    defaults={"is_active": True},
+                )
+
         # 9. Seed 3 TEST Notification Templates (never empty in Notification Studio)
         from apps.notifications.models import NotificationTemplate
 

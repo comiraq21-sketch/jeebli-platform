@@ -91,6 +91,7 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
   const [toast, setToast] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [publishNote, setPublishNote] = useState("");
+  const [revealLandingContacts, setRevealLandingContacts] = useState(false);
 
   function showToast(kind: "success" | "error", text: string) {
     setToast({ kind, text });
@@ -1481,8 +1482,15 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
                     />
                     <span>إظهار</span>
                   </label>
+                  <button type="button" className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: "11px" }} onClick={() => setRevealLandingContacts((v) => !v)}>
+                    {revealLandingContacts ? "إخفاء الأرقام" : "كشف وتعديل"}
+                  </button>
                 </div>
-                <input className="input-field" dir="ltr" placeholder="+9647XXXXXXXXX" value={draft.contact.phone} onChange={(e) => updateDraft((d) => { d.contact.phone = e.target.value; })} />
+                {revealLandingContacts ? (
+                  <input className="input-field" dir="ltr" placeholder="+9647XXXXXXXXX" value={draft.contact.phone} onChange={(e) => updateDraft((d) => { d.contact.phone = e.target.value; })} />
+                ) : (
+                  <input className="input-field" dir="ltr" readOnly style={{ opacity: 0.8 }} value={draft.contact.phone && draft.contact.phone.length > 6 ? `${draft.contact.phone.slice(0, 5)}•••••${draft.contact.phone.slice(-3)}` : "••••"} />
+                )}
               </div>
 
               <div className="form-field">
@@ -1497,23 +1505,31 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
                     <span>إظهار</span>
                   </label>
                 </div>
-                <input
-                  className="input-field"
-                  dir="ltr"
-                  placeholder="07844112111"
-                  value={draft.contact.whatsapp}
-                  onChange={(e) =>
-                    updateDraft((d) => {
-                      d.contact.whatsapp = e.target.value;
-                      if (d.social_links) d.social_links.whatsapp = "";
-                    })
-                  }
-                />
+                {revealLandingContacts ? (
+                  <input
+                    className="input-field"
+                    dir="ltr"
+                    placeholder="07XXXXXXXXX"
+                    value={draft.contact.whatsapp}
+                    onChange={(e) =>
+                      updateDraft((d) => {
+                        d.contact.whatsapp = e.target.value;
+                        if (d.social_links) d.social_links.whatsapp = "";
+                      })
+                    }
+                  />
+                ) : (
+                  <input className="input-field" dir="ltr" readOnly style={{ opacity: 0.8 }} value={draft.contact.whatsapp && draft.contact.whatsapp.length > 6 ? `${draft.contact.whatsapp.slice(0, 5)}•••••${draft.contact.whatsapp.slice(-3)}` : "••••"} />
+                )}
               </div>
 
               <div className="form-field">
                 <label className="form-label">رابط واتساب مخصص (اختياري — يتولد تلقائياً من الرقم أعلاه)</label>
-                <input className="input-field" dir="ltr" placeholder="https://wa.me/9647844112111" value={draft.contact.whatsapp_url || ""} onChange={(e) => updateDraft((d) => { d.contact.whatsapp_url = e.target.value; })} />
+                {revealLandingContacts ? (
+                  <input className="input-field" dir="ltr" placeholder="https://wa.me/9647XXXXXXXXX" value={draft.contact.whatsapp_url || ""} onChange={(e) => updateDraft((d) => { d.contact.whatsapp_url = e.target.value; })} />
+                ) : (
+                  <input className="input-field" dir="ltr" readOnly style={{ opacity: 0.8 }} value={draft.contact.whatsapp_url ? "https://wa.me/•••••" : "يتولد تلقائياً"} />
+                )}
               </div>
 
               <div className="form-field">
@@ -1528,7 +1544,11 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
                     <span>إظهار</span>
                   </label>
                 </div>
-                <input className="input-field" dir="ltr" placeholder="support@jeebli.iq" value={draft.contact.email} onChange={(e) => updateDraft((d) => { d.contact.email = e.target.value; })} />
+                {revealLandingContacts ? (
+                  <input className="input-field" dir="ltr" placeholder="support@jeebli.iq" value={draft.contact.email} onChange={(e) => updateDraft((d) => { d.contact.email = e.target.value; })} />
+                ) : (
+                  <input className="input-field" dir="ltr" readOnly style={{ opacity: 0.8 }} value={draft.contact.email && draft.contact.email.includes("@") ? `${draft.contact.email.slice(0, 2)}•••@${draft.contact.email.split("@")[1]}` : "••••"} />
+                )}
               </div>
 
               <div className="form-field">

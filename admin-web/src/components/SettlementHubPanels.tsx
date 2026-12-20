@@ -102,6 +102,7 @@ export const SettlementHubPanels: React.FC<SettlementHubPanelsProps> = ({
   const [payoutStore, setPayoutStore] = useState<MerchantPayableRecord | null>(null);
   const [poAmount, setPoAmount] = useState("");
   const [poMethod, setPoMethod] = useState<"CASH_OFFICE" | "ZAIN_CASH" | "BANK_TRANSFER" | "WHATSAPP">("CASH_OFFICE");
+  const [revealFinancePhones, setRevealFinancePhones] = useState(false);
   const [poRef, setPoRef] = useState("");
   const [poNote, setPoNote] = useState("");
 
@@ -730,8 +731,17 @@ export const SettlementHubPanels: React.FC<SettlementHubPanelsProps> = ({
             <input className="form-control" value={cfgDraft.office.working_hours} onChange={(e) => setCfgDraft((c) => ({ ...c, office: { ...c.office, working_hours: e.target.value } }))} />
           </div>
           <div className="form-field">
-            <label className="form-label">رقم هاتف المكتب</label>
-            <input className="form-control" style={{ direction: "ltr" }} value={cfgDraft.office.phone} onChange={(e) => setCfgDraft((c) => ({ ...c, office: { ...c.office, phone: e.target.value } }))} />
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <label className="form-label">رقم هاتف المكتب</label>
+              <button type="button" className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: "11px" }} onClick={() => setRevealFinancePhones((v) => !v)}>
+                {revealFinancePhones ? "إخفاء" : "كشف وتعديل"}
+              </button>
+            </div>
+            {revealFinancePhones ? (
+              <input className="form-control" style={{ direction: "ltr" }} value={cfgDraft.office.phone} onChange={(e) => setCfgDraft((c) => ({ ...c, office: { ...c.office, phone: e.target.value } }))} />
+            ) : (
+              <input className="form-control" dir="ltr" readOnly style={{ opacity: 0.8 }} value={cfgDraft.office.phone && cfgDraft.office.phone.length > 6 ? `${cfgDraft.office.phone.slice(0, 5)}•••••${cfgDraft.office.phone.slice(-3)}` : "غير مضبوط"} />
+            )}
           </div>
         </section>
 
@@ -753,7 +763,11 @@ export const SettlementHubPanels: React.FC<SettlementHubPanelsProps> = ({
           </div>
           <div className="form-field">
             <label className="form-label">رقم واتساب المالية</label>
-            <input className="form-control" style={{ direction: "ltr" }} placeholder="+9647800000000" value={cfgDraft.whatsapp.phone} onChange={(e) => setCfgDraft((c) => ({ ...c, whatsapp: { ...c.whatsapp, phone: e.target.value } }))} />
+            {revealFinancePhones ? (
+              <input className="form-control" style={{ direction: "ltr" }} placeholder="+9647XXXXXXXXX" value={cfgDraft.whatsapp.phone} onChange={(e) => setCfgDraft((c) => ({ ...c, whatsapp: { ...c.whatsapp, phone: e.target.value } }))} />
+            ) : (
+              <input className="form-control" dir="ltr" readOnly style={{ opacity: 0.8 }} value={cfgDraft.whatsapp.phone && cfgDraft.whatsapp.phone.length > 6 ? `${cfgDraft.whatsapp.phone.slice(0, 5)}•••••${cfgDraft.whatsapp.phone.slice(-3)}` : "غير مضبوط"} />
+            )}
           </div>
           <div className="form-field">
             <label className="form-label">قالب رسالة المندوب التلقائية</label>
