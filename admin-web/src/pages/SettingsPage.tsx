@@ -774,7 +774,16 @@ export function SettingsPage({
           <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
             {config.updated_at && (
               <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                آخر تحديث: {new Date(config.updated_at).toLocaleString("ar-IQ")}
+                آخر تحديث:{" "}
+                <span dir="ltr" style={{ unicodeBidi: "isolate", fontWeight: 700 }}>
+                  {new Date(config.updated_at).toLocaleString("en-GB", {
+                    year: "numeric",
+                    month: "2-digit",
+                    day: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </span>
               </span>
             )}
             <button className="btn btn-ghost" disabled={loading} onClick={() => void loadAll()}>
@@ -1818,17 +1827,24 @@ export function SettingsPage({
                 />
               </div>
               <div className="settings-field">
-                <label>نسبة الضريبة (%)</label>
+                <label>
+                  نسبة الضريبة (%)
+                  {!isOwner && <span style={{ fontSize: "11px", color: "#F59E0B", marginInlineStart: "6px" }}>(للمالك فقط)</span>}
+                </label>
                 <input
                   type="number"
+                  dir="ltr"
                   min={0}
                   max={50}
                   step="0.5"
+                  readOnly={!isOwner}
+                  style={!isOwner ? { opacity: 0.78, cursor: "not-allowed" } : undefined}
                   className="form-control"
                   value={config.invoice.tax_rate_percent}
-                  onChange={(e) =>
-                    updateSection("invoice", { tax_rate_percent: Number(e.target.value || 0) })
-                  }
+                  onChange={(e) => {
+                    if (!isOwner) return;
+                    updateSection("invoice", { tax_rate_percent: Number(e.target.value || 0) });
+                  }}
                 />
               </div>
               <div className="settings-field">
@@ -2512,26 +2528,40 @@ export function SettingsPage({
               />
             </div>
             <div className="settings-field">
-              <label>سقف الدفع النقدي COD ({sampleCurrency})</label>
+              <label>
+                سقف الدفع النقدي COD ({sampleCurrency})
+                {!isOwner && <span style={{ fontSize: "11px", color: "#F59E0B", marginInlineStart: "6px" }}>(للمالك فقط)</span>}
+              </label>
               <input
                 type="number"
+                dir="ltr"
+                readOnly={!isOwner}
+                style={!isOwner ? { opacity: 0.78, cursor: "not-allowed" } : undefined}
                 className="form-control"
                 value={config.operations.max_cod_order_iqd}
-                onChange={(e) =>
-                  updateSection("operations", { max_cod_order_iqd: Number(e.target.value || 0) })
-                }
+                onChange={(e) => {
+                  if (!isOwner) return;
+                  updateSection("operations", { max_cod_order_iqd: Number(e.target.value || 0) });
+                }}
               />
             </div>
             <div className="settings-field">
-              <label>نسبة عمولة المنصة الافتراضية (%)</label>
+              <label>
+                نسبة عمولة المنصة الافتراضية (%)
+                {!isOwner && <span style={{ fontSize: "11px", color: "#F59E0B", marginInlineStart: "6px" }}>(للمالك فقط)</span>}
+              </label>
               <input
                 type="number"
+                dir="ltr"
                 step="0.5"
+                readOnly={!isOwner}
+                style={!isOwner ? { opacity: 0.78, cursor: "not-allowed" } : undefined}
                 className="form-control"
                 value={config.operations.default_commission_percent}
-                onChange={(e) =>
-                  updateSection("operations", { default_commission_percent: Number(e.target.value || 0) })
-                }
+                onChange={(e) => {
+                  if (!isOwner) return;
+                  updateSection("operations", { default_commission_percent: Number(e.target.value || 0) });
+                }}
               />
             </div>
             <div className="settings-field">

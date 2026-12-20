@@ -751,6 +751,7 @@ export function ReportsPage() {
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
           <input
             type="date"
+            dir="ltr"
             className="search-input"
             style={{ minWidth: "145px" }}
             value={dateFrom}
@@ -762,6 +763,7 @@ export function ReportsPage() {
           />
           <input
             type="date"
+            dir="ltr"
             className="search-input"
             style={{ minWidth: "145px" }}
             value={dateTo}
@@ -1907,6 +1909,7 @@ export function ReportsPage() {
                     <label className="form-label">تاريخ الصرف *</label>
                     <input
                       type="date"
+                      dir="ltr"
                       required
                       className="form-control"
                       value={expenseForm.expense_date}

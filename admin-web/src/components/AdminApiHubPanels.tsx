@@ -888,36 +888,46 @@ export function OrdersToolsPanel({
             </div>
           </div>
 
-          <div style={{ fontSize: "13px", display: "flex", gap: "14px", flexWrap: "wrap", padding: "10px 12px", borderRadius: "10px", background: "var(--bg-card-elevated)" }}>
+          <div style={{ fontSize: "13px", display: "flex", gap: "12px", flexWrap: "wrap", padding: "10px 12px", borderRadius: "10px", background: "var(--bg-card-elevated)" }}>
+            <span>رقم الطلب: <strong dir="ltr" style={{ unicodeBidi: "isolate" }}>#{invoiceOrder.order_number}</strong></span>
             <span>العميل: <strong>{invoiceOrder.customer_name || invoiceOrder.customer_phone}</strong></span>
             <span>المتجر: <strong>{invoiceOrder.store_name || "طلب خاص"}</strong></span>
             <span>الدفع: <strong>{invoiceOrder.payment_method === "COD" ? "الدفع عند الاستلام" : invoiceOrder.payment_method}</strong></span>
           </div>
 
-          <div className="table-scroll">
-            <table className="data-table">
+          <div style={{ width: "100%", overflowX: "auto" }}>
+            <table className="data-table" style={{ width: "100%", tableLayout: "fixed", fontSize: "12px" }}>
               <thead>
                 <tr>
-                  <th>الصنف</th>
-                  <th>الكمية</th>
-                  <th>سعر الوحدة</th>
-                  <th>الإجمالي</th>
+                  <th style={{ width: "36%", padding: "8px 6px" }}>الصنف</th>
+                  <th style={{ width: "14%", padding: "8px 4px", textAlign: "center" }}>الكمية</th>
+                  <th style={{ width: "25%", padding: "8px 4px" }}>سعر الوحدة</th>
+                  <th style={{ width: "25%", padding: "8px 4px" }}>الإجمالي</th>
                 </tr>
               </thead>
               <tbody>
                 {(invoiceOrder.items && invoiceOrder.items.length > 0) ? (
                   invoiceOrder.items.map((it, idx) => (
                     <tr key={it.id || idx}>
-                      <td><strong>{it.item_name_snapshot}</strong></td>
-                      <td dir="ltr">{it.quantity}</td>
-                      <td dir="ltr">{Number(it.unit_price_iqd || 0).toLocaleString("en-US")} د.ع</td>
-                      <td dir="ltr"><strong>{Number((it.quantity || 1) * (it.unit_price_iqd || 0)).toLocaleString("en-US")} د.ع</strong></td>
+                      <td style={{ padding: "8px 6px", wordBreak: "normal", overflowWrap: "break-word" }}>
+                        <strong>{it.item_name_snapshot}</strong>
+                      </td>
+                      <td style={{ padding: "8px 4px", textAlign: "center" }}>
+                        <span dir="ltr" style={{ unicodeBidi: "isolate" }}>{it.quantity}</span>
+                      </td>
+                      <td style={{ padding: "8px 4px" }}>
+                        <span dir="ltr" style={{ unicodeBidi: "isolate" }}>{Number(it.unit_price_iqd || 0).toLocaleString("en-US")} د.ع</span>
+                      </td>
+                      <td style={{ padding: "8px 4px" }}>
+                        <strong dir="ltr" style={{ unicodeBidi: "isolate" }}>{Number((it.quantity || 1) * (it.unit_price_iqd || 0)).toLocaleString("en-US")} د.ع</strong>
+                      </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={4} style={{ textAlign: "center", color: "var(--text-secondary)" }}>
-                      {invoiceOrder.task_description || "طلب خدمة توصيل"} — المجموع الفرعي: {Number(invoiceOrder.subtotal_iqd || 0).toLocaleString("en-US")} د.ع
+                    <td colSpan={4} style={{ textAlign: "center", color: "var(--text-secondary)", padding: "10px 6px" }}>
+                      {invoiceOrder.task_description || "طلب خدمة توصيل"} — المجموع الفرعي:{" "}
+                      <span dir="ltr" style={{ unicodeBidi: "isolate" }}>{Number(invoiceOrder.subtotal_iqd || 0).toLocaleString("en-US")} د.ع</span>
                     </td>
                   </tr>
                 )}

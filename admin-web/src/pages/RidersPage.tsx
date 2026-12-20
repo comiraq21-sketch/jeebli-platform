@@ -1395,12 +1395,18 @@ export function RidersPage({ onChanged }: { onChanged?: () => void }) {
                           </div>
                         </td>
                         <td>
-                          <div style={{ fontSize: "13px" }}>{r.city_name || "—"}</div>
-                          {r.working_areas?.length > 0 && (
-                            <div style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>
-                              {r.working_areas.join("، ")}
-                            </div>
-                          )}
+                          <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--navy)" }}>
+                            {r.working_areas?.length > 0
+                              ? r.working_areas.join("، ")
+                              : r.working_zone_ids?.length
+                                ? r.working_zone_ids
+                                    .map((zid) => dispatchZones.find((z) => z.id === zid)?.name_ar || zid)
+                                    .join("، ")
+                                : "غير محددة"}
+                          </div>
+                          <div style={{ fontSize: "11.5px", color: "var(--text-secondary)", marginTop: "2px" }}>
+                            {r.city_name || "بغداد"}
+                          </div>
                         </td>
                         <td>
                           <div style={{ display: "flex", flexDirection: "column", gap: "4px", alignItems: "flex-start" }}>
@@ -2151,15 +2157,23 @@ export function RidersPage({ onChanged }: { onChanged?: () => void }) {
                       <div className="rider-info-item">
                         <span className="rider-info-label">مناطق التغطية والعمل</span>
                         <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "4px" }}>
-                          {drawerDetail.working_areas?.length ? (
-                            drawerDetail.working_areas.map((area) => (
-                              <span key={area} className="rider-area-chip">
-                                {area}
-                              </span>
-                            ))
-                          ) : (
-                            <span style={{ fontSize: "12.5px", color: "var(--text-secondary)" }}>غير محددة</span>
-                          )}
+                          {(() => {
+                            const areas =
+                              drawerDetail.working_areas?.length
+                                ? drawerDetail.working_areas
+                                : (drawerDetail.working_zone_ids || []).map(
+                                    (zid) => dispatchZones.find((z) => z.id === zid)?.name_ar || zid
+                                  );
+                            return areas.length > 0 ? (
+                              areas.map((area) => (
+                                <span key={area} className="rider-area-chip">
+                                  {area}
+                                </span>
+                              ))
+                            ) : (
+                              <span style={{ fontSize: "12.5px", color: "var(--text-secondary)" }}>غير محددة</span>
+                            );
+                          })()}
                         </div>
                       </div>
 

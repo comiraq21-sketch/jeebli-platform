@@ -1645,22 +1645,36 @@ export function LandingManagerPage({ user }: { user?: AdminUser | null }) {
                 <div className="form-grid-2">
                   <div className="form-field">
                     <label className="form-label">رقم الزر العائم</label>
-                    <input
-                      className="input-field"
-                      dir="ltr"
-                      placeholder="07844112111"
-                      value={draft.floating_whatsapp?.number || ""}
-                      onChange={(e) =>
-                        updateDraft((d) => {
-                          d.floating_whatsapp = {
-                            enabled: Boolean(d.floating_whatsapp?.enabled),
-                            number: e.target.value,
-                            message: d.floating_whatsapp?.message || "",
-                            position: d.floating_whatsapp?.position || "bottom-right",
-                          };
-                        })
-                      }
-                    />
+                    {revealLandingContacts ? (
+                      <input
+                        className="input-field"
+                        dir="ltr"
+                        placeholder="07XXXXXXXXX"
+                        value={draft.floating_whatsapp?.number || ""}
+                        onChange={(e) =>
+                          updateDraft((d) => {
+                            d.floating_whatsapp = {
+                              enabled: Boolean(d.floating_whatsapp?.enabled),
+                              number: e.target.value,
+                              message: d.floating_whatsapp?.message || "",
+                              position: d.floating_whatsapp?.position || "bottom-right",
+                            };
+                          })
+                        }
+                      />
+                    ) : (
+                      <input
+                        className="input-field"
+                        dir="ltr"
+                        readOnly
+                        style={{ opacity: 0.8 }}
+                        value={
+                          draft.floating_whatsapp?.number && draft.floating_whatsapp.number.length > 6
+                            ? `${draft.floating_whatsapp.number.slice(0, 5)}•••••${draft.floating_whatsapp.number.slice(-3)}`
+                            : "••••"
+                        }
+                      />
+                    )}
                   </div>
                   <div className="form-field">
                     <label className="form-label">موقع الزر</label>

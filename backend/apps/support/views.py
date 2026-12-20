@@ -572,6 +572,28 @@ class FeatureFlagViewSet(viewsets.ModelViewSet):
     serializer_class = FeatureFlagSerializer
     permission_classes = [IsAuthenticated, IsPlatformAdmin]
 
+    DEFAULT_FLAGS = [
+        ("cod_payment_enabled", True, "تفعيل الدفع عند الاستلام (نطاق التجربة المغلقة)", False),
+        ("partner_restaurants_only", True, "حصر الطلبات في المطاعم الشريكة المعتمدة", False),
+        ("live_order_tracking", True, "تتبع الطلبات والمندوبين المباشر على الخريطة", False),
+        ("zone_based_dispatch", True, "توزيع الطلبات والتسعير حسب الزونات الجغرافية", False),
+        ("admin_mfa_enforced", True, "إلزامية التحقق الثنائي MFA لحسابات الإدارة", True),
+        ("audit_ledger_integrity", True, "حماية سجل التدقيق وسلامة القيود المالية", True),
+    ]
+
+    def get_queryset(self):
+        if not FeatureFlag.objects.exists():
+            for key, enabled, desc, protected in self.DEFAULT_FLAGS:
+                FeatureFlag.objects.get_or_create(
+                    key=key,
+                    defaults={
+                        "is_enabled": enabled,
+                        "description": desc,
+                        "is_security_protected": protected,
+                    },
+                )
+        return super().get_queryset()
+
     def perform_update(self, serializer):
         flag = serializer.instance
         new_enabled = serializer.validated_data.get("is_enabled", flag.is_enabled)

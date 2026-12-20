@@ -1272,6 +1272,23 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
                         {drawerDetail.loyalty.points_balance.toLocaleString("en-US")}
                       </strong>
                     </button>
+
+                    <button
+                      type="button"
+                      className="customer-profile-kpi-card"
+                      style={{ textAlign: "right", cursor: "pointer" }}
+                      onClick={() => setDrawerTab("support")}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                        <span className="customer-profile-kpi-label">أجهزة الإشعارات (Push)</span>
+                        <Bell size={16} color={(drawerDetail.push_devices_count ?? 0) > 0 ? "#10B981" : "#64748B"} />
+                      </div>
+                      <strong className="customer-profile-kpi-value" style={{ fontSize: "13.5px" }}>
+                        {(drawerDetail.push_devices_count ?? 0) > 0
+                          ? `مسجّل (${drawerDetail.push_devices_count} جهاز)`
+                          : "غير مسجّل (0 أجهزة)"}
+                      </strong>
+                    </button>
                   </div>
 
                   {/* Drawer Tabs */}
@@ -1514,16 +1531,17 @@ export function CustomersPage({ onChanged }: { onChanged?: () => void }) {
                               value={walletEntryType}
                               onChange={(e) => setWalletEntryType(e.target.value)}
                             >
-                              <option value="CREDIT">إيداع رصيد (Credit)</option>
-                              <option value="TOPUP">شحن مباشر (Topup)</option>
-                              <option value="REFUND">استرداد مبلغ (Refund)</option>
-                              <option value="DEBIT">خصم رصيد (Debit)</option>
+                              <option value="CREDIT">إيداع رصيد</option>
+                              <option value="TOPUP">شحن مباشر</option>
+                              <option value="REFUND">استرداد مبلغ</option>
+                              <option value="DEBIT">خصم رصيد</option>
                             </select>
                           </div>
                           <div className="form-field">
                             <label className="form-label">المبلغ (د.ع)</label>
                             <input
                               type="number"
+                              dir="ltr"
                               min={1}
                               className="form-control"
                               placeholder="مثلاً: 10000"

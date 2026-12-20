@@ -1332,51 +1332,56 @@ export function WalletsFinancePage({ onChanged }: { onChanged?: () => void }) {
                   </div>
                 </div>
 
-                {/* Limits & Rules */}
+                {/* Limits & Rules (Read-only outside dedicated financial authority) */}
                 <div className="finance-channel-card">
-                  <strong style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                  <strong style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
                     <Settings size={15} color="#FFC700" /> حدود الشحن والائتمان والعمولة الافتراضية
+                    <span className="status-badge badge-slate" style={{ fontSize: "11px" }}>للقراءة فقط — محمية مالياً</span>
                   </strong>
                   <div className="form-grid-2">
                     <div className="form-field">
                       <label className="form-label">الحد الأدنى للشحن (د.ع)</label>
                       <input
                         type="number"
+                        dir="ltr"
+                        readOnly
+                        style={{ opacity: 0.78, cursor: "not-allowed" }}
                         className="form-control"
                         value={settings.min_topup_iqd}
-                        onChange={(e) => setSettings({ ...settings, min_topup_iqd: Number(e.target.value) })}
                       />
                     </div>
                     <div className="form-field">
                       <label className="form-label">الحد الأقصى للشحن (د.ع)</label>
                       <input
                         type="number"
+                        dir="ltr"
+                        readOnly
+                        style={{ opacity: 0.78, cursor: "not-allowed" }}
                         className="form-control"
                         value={settings.max_topup_iqd}
-                        onChange={(e) => setSettings({ ...settings, max_topup_iqd: Number(e.target.value) })}
                       />
                     </div>
                     <div className="form-field">
                       <label className="form-label">سقف الرصيد الآجل الافتراضي للمندوب (د.ع)</label>
                       <input
                         type="number"
+                        dir="ltr"
+                        readOnly
+                        style={{ opacity: 0.78, cursor: "not-allowed" }}
                         className="form-control"
                         value={settings.default_rider_credit_limit_iqd}
-                        onChange={(e) =>
-                          setSettings({ ...settings, default_rider_credit_limit_iqd: Number(e.target.value) })
-                        }
                       />
                     </div>
                     <div className="form-field">
                       <label className="form-label">نسبة العمولة الافتراضية (%)</label>
                       <input
                         type="number"
+                        dir="ltr"
                         step="0.5"
+                        readOnly
+                        style={{ opacity: 0.78, cursor: "not-allowed" }}
                         className="form-control"
                         value={settings.default_commission_percent}
-                        onChange={(e) =>
-                          setSettings({ ...settings, default_commission_percent: Number(e.target.value) })
-                        }
                       />
                     </div>
                   </div>

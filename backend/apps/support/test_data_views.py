@@ -403,63 +403,9 @@ def seed_platform_test_data(*, actor=None, request=None) -> dict:
                 thread.save(update_fields=["unread_admin_count", "last_message_preview", "last_message_at", "updated_at"])
             thread_ids.add(str(thread.id))
 
-        # 8. Seed 2 tagged TEST Delivery Zones + Districts & Geofences (single source of truth)
+        # 8. Seed 2 tagged TEST Delivery Zones + unify Districts, Geofences, ServiceAreas, and Riders from ONE source of truth (get_dispatch_zones)
         from apps.dispatch.pricing_zones import get_dispatch_zones, save_dispatch_zones
-        from apps.merchants.models import District, Geofence
-
-        karada_dist, _ = District.objects.get_or_create(
-            city=baghdad_city,
-            name_ar="الكرادة",
-            defaults={"name_en": "Karrada", "is_active": True},
-        )
-        mansour_dist, _ = District.objects.get_or_create(
-            city=baghdad_city,
-            name_ar="المنصور",
-            defaults={"name_en": "Mansour", "is_active": True},
-        )
-        amiriya_dist, _ = District.objects.get_or_create(
-            city=baghdad_city,
-            name_ar="العامرية",
-            defaults={"name_en": "Amiriya", "is_active": True},
-        )
-        jadriya_dist, _ = District.objects.get_or_create(
-            city=baghdad_city,
-            name_ar="الجادرية",
-            defaults={"name_en": "Jadriya", "is_active": True},
-        )
-        dora_dist, _ = District.objects.get_or_create(
-            city=baghdad_city,
-            name_ar="الدورة",
-            defaults={"name_en": "Dora", "is_active": True},
-        )
-        fallujah_dist, _ = District.objects.get_or_create(
-            city=anbar_city,
-            name_ar="الفلوجة",
-            defaults={"name_en": "Fallujah", "is_active": True},
-        )
-        ramadi_dist, _ = District.objects.get_or_create(
-            city=anbar_city,
-            name_ar="الرمادي",
-            defaults={"name_en": "Ramadi", "is_active": True},
-        )
-        for g_city, g_dist, g_name, g_lng, g_lat in [
-            (baghdad_city, karada_dist, "[TEST] نطاق الكرادة — بغداد", 44.4215, 33.3065),
-            (baghdad_city, mansour_dist, "[TEST] نطاق المنصور — بغداد", 44.3490, 33.3152),
-            (baghdad_city, amiriya_dist, "[TEST] نطاق العامرية — بغداد", 44.2920, 33.2980),
-            (baghdad_city, jadriya_dist, "[TEST] نطاق الجادرية — بغداد", 44.3830, 33.2790),
-            (baghdad_city, dora_dist, "[TEST] نطاق الدورة — بغداد", 44.3950, 33.2410),
-            (anbar_city, fallujah_dist, "[TEST] نطاق الفلوجة — الأنبار", 43.7860, 33.3490),
-            (anbar_city, ramadi_dist, "[TEST] نطاق الرمادي — الأنبار", 43.3078, 33.4258),
-        ]:
-            Geofence.objects.get_or_create(
-                city=g_city,
-                district=g_dist,
-                name=g_name,
-                defaults={
-                    "polygon_geojson": {"type": "Point", "coordinates": [g_lng, g_lat]},
-                    "is_active": True,
-                },
-            )
+        from apps.merchants.models import District, Geofence, ServiceArea
 
         existing_zones = [
             z for z in get_dispatch_zones() if not str(z.get("id", "")).startswith("test-zone-")
@@ -467,7 +413,7 @@ def seed_platform_test_data(*, actor=None, request=None) -> dict:
         test_zones = [
             {
                 "id": "test-zone-karada",
-                "name_ar": "[TEST] زونة الكرادة — بغداد",
+                "name_ar": "[TEST] الكرادة — بغداد",
                 "city_name": "بغداد",
                 "color": "#FFC700",
                 "shape": "circle",
@@ -478,7 +424,7 @@ def seed_platform_test_data(*, actor=None, request=None) -> dict:
             },
             {
                 "id": "test-zone-mansour",
-                "name_ar": "[TEST] زونة المنصور — بغداد",
+                "name_ar": "[TEST] المنصور — بغداد",
                 "city_name": "بغداد",
                 "color": "#38BDF8",
                 "shape": "circle",
@@ -490,26 +436,58 @@ def seed_platform_test_data(*, actor=None, request=None) -> dict:
         ]
         save_dispatch_zones(existing_zones + test_zones)
 
-        # Assign TEST riders to active zones & link TEST branch service areas to all 7 geofences
-        from apps.merchants.models import ServiceArea
+        # Synchronize Districts, Geofences, and ServiceAreas 1-to-1 with all active dispatch zones
+        all_zones = [z for z in get_dispatch_zones() if z.get("id") and z.get("is_active", True)]
+        synced_geofences: list[Geofence] = []
+        for z in all_zones:
+            z_name = str(z.get("name_ar") or z.get("id")).strip()
+            z_city_name = str(z.get("city_name") or "بغداد").strip()
+            z_city = anbar_city if "أنبار" in z_city_name or "الانبار" in z_city_name else baghdad_city
+            z_lat = float(z.get("center_lat") or 33.3152)
+            z_lng = float(z.get("center_lng") or 44.3661)
 
-        all_zones = get_dispatch_zones()
-        zone_ids_all = [str(z["id"]) for z in all_zones if z.get("id")]
-        if zone_ids_all:
-            for r_idx, r_user in enumerate(riders):
-                rp = RiderProfile.objects.filter(user=r_user).first()
-                if rp:
-                    assigned_id = zone_ids_all[r_idx % len(zone_ids_all)]
-                    if assigned_id not in (rp.working_zone_ids or []):
-                        rp.working_zone_ids = [assigned_id]
-                        rp.save(update_fields=["working_zone_ids", "updated_at"])
+            dist_obj, _ = District.objects.get_or_create(
+                city=z_city,
+                name_ar=z_name,
+                defaults={"name_en": str(z.get("id")), "is_active": True},
+            )
+            gf_obj, _ = Geofence.objects.get_or_create(
+                city=z_city,
+                district=dist_obj,
+                name=z_name,
+                defaults={
+                    "polygon_geojson": {"type": "Point", "coordinates": [z_lng, z_lat]},
+                    "is_active": True,
+                },
+            )
+            synced_geofences.append(gf_obj)
 
-        all_test_geofences = list(Geofence.objects.filter(name__startswith="[TEST]"))
-        if stores and all_test_geofences:
-            primary_test_branch = stores[0][1]
-            for gf in all_test_geofences:
+        # Assign TEST riders evenly across ALL active zones (both working_zone_ids AND working_areas)
+        if all_zones:
+            # Ensure every zone has at least 1 TEST rider assigned, and every TEST rider has district coverage
+            rider_profiles = [
+                rp
+                for r_user in riders
+                for rp in [RiderProfile.objects.filter(user=r_user).first()]
+                if rp is not None
+            ]
+            if rider_profiles:
+                # Clear stale TEST zone assignments first so distribution is clean
+                zone_buckets: dict[int, list[dict]] = {i: [] for i in range(len(rider_profiles))}
+                for z_idx, z in enumerate(all_zones):
+                    zone_buckets[z_idx % len(rider_profiles)].append(z)
+                for r_idx, rp in enumerate(rider_profiles):
+                    assigned = zone_buckets[r_idx] or [all_zones[r_idx % len(all_zones)]]
+                    rp.working_zone_ids = [str(z["id"]) for z in assigned]
+                    rp.working_areas = [str(z.get("name_ar") or z["id"]) for z in assigned]
+                    rp.save(update_fields=["working_zone_ids", "working_areas", "updated_at"])
+
+        # Link ServiceAreas for ALL active store branches so Service Areas never shows 0 for any selected store
+        all_branches = list(StoreBranch.objects.all()[:15])
+        for br in all_branches:
+            for gf in synced_geofences:
                 ServiceArea.objects.get_or_create(
-                    branch=primary_test_branch,
+                    branch=br,
                     geofence=gf,
                     defaults={"is_active": True},
                 )

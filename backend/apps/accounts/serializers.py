@@ -123,8 +123,39 @@ class UserMeSerializer(serializers.ModelSerializer):
         return profile.status if profile else None
 
 
+def _mask_ip_address(ip: str | None) -> str:
+    raw = str(ip or "").strip()
+    if not raw:
+        return "—"
+    if "." in raw:
+        parts = raw.split(".")
+        if len(parts) == 4:
+            return f"{parts[0]}.{parts[1]}.•••.•••"
+    if ":" in raw:
+        parts = raw.split(":")
+        return f"{parts[0]}:••••:••••"
+    return "•••.•••.•••.•••"
+
+
+def _mask_device_id(device_id: str | None) -> str:
+    raw = str(device_id or "").strip()
+    if not raw:
+        return "—"
+    if len(raw) <= 4:
+        return "••••"
+    return f"••••{raw[-4:]}"
+
+
 class UserSessionSerializer(serializers.ModelSerializer):
     is_valid = serializers.BooleanField(read_only=True)
+    device_id = serializers.SerializerMethodField()
+    ip_address = serializers.SerializerMethodField()
+
+    def get_device_id(self, obj: UserSession) -> str:
+        return _mask_device_id(obj.device_id)
+
+    def get_ip_address(self, obj: UserSession) -> str:
+        return _mask_ip_address(obj.ip_address)
 
     class Meta:
         model = UserSession
@@ -192,6 +223,12 @@ def _redact_phones_in_json(value):
                 out[k] = mask_phone_number(v)
             elif "email" in kl and isinstance(v, str) and "@" in v:
                 out[k] = _mask_email(v)
+            elif any(tok in kl for tok in ("password", "secret", "token", "api_key", "otp", "totp")):
+                out[k] = "••••••••"
+            elif kl in ("ip", "ip_address", "client_ip") and isinstance(v, str) and v.strip():
+                out[k] = _mask_ip_address(v)
+            elif kl in ("device_id", "fcm_token", "app_id") and isinstance(v, str) and v.strip():
+                out[k] = _mask_device_id(v)
             else:
                 out[k] = _redact_phones_in_json(v)
         return out
@@ -208,6 +245,7 @@ class AdminAuditLogSerializer(serializers.ModelSerializer):
     actor_phone = serializers.SerializerMethodField()
     before_json = serializers.SerializerMethodField()
     after_json = serializers.SerializerMethodField()
+    ip_address = serializers.SerializerMethodField()
 
     def get_actor_phone(self, obj: AdminAuditLog) -> str | None:
         from apps.accounts.rbac import mask_phone_number
@@ -219,6 +257,9 @@ class AdminAuditLogSerializer(serializers.ModelSerializer):
 
     def get_after_json(self, obj: AdminAuditLog):
         return _redact_phones_in_json(obj.after_json)
+
+    def get_ip_address(self, obj: AdminAuditLog) -> str:
+        return _mask_ip_address(obj.ip_address)
 
     class Meta:
         model = AdminAuditLog
@@ -271,8 +312,13 @@ class AdminUserListSerializer(serializers.ModelSerializer):
 class RiderDocumentSerializer(serializers.ModelSerializer):
     rider_id = serializers.UUIDField(source="rider.id", read_only=True)
     rider_name = serializers.SerializerMethodField()
-    rider_phone = serializers.CharField(source="rider.user.phone", read_only=True)
+    rider_phone = serializers.SerializerMethodField()
     rider_status = serializers.CharField(source="rider.status", read_only=True)
+
+    def get_rider_phone(self, obj: RiderDocument) -> str:
+        from apps.accounts.rbac import mask_phone_number
+
+        return mask_phone_number(obj.rider.user.phone) if obj.rider and obj.rider.user else ""
     doc_type_ar = serializers.CharField(source="get_doc_type_display", read_only=True)
     status_ar = serializers.CharField(source="get_status_display", read_only=True)
     file_url = serializers.SerializerMethodField()

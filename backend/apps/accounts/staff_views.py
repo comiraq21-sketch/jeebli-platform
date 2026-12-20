@@ -687,15 +687,17 @@ class AdminGlobalSessionsView(APIView):
             .select_related("user")
             .order_by("-created_at")[:80]
         )
+        from apps.accounts.serializers import _mask_device_id, _mask_ip_address
+
         data = [
             {
                 "id": str(s.id),
                 "user_id": str(s.user_id),
                 "user_name": s.user.full_name or mask_phone_for_viewer(s.user.phone, request.user),
                 "user_phone": mask_phone_for_viewer(s.user.phone, request.user),
-                "device_id": s.device_id or "—",
+                "device_id": _mask_device_id(s.device_id),
                 "device_platform": s.device_platform or "web",
-                "ip_address": s.ip_address or "—",
+                "ip_address": _mask_ip_address(s.ip_address),
                 "created_at": s.created_at.isoformat(),
                 "expires_at": s.expires_at.isoformat(),
             }
